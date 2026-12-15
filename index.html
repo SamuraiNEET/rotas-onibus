@@ -148,15 +148,28 @@ const pref = {
 /* ========== mapa ========== */
 const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([-20.4697,-54.6201], 12);
 const TILE = {
-  dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:20, crossOrigin:true, attribution:'© OpenStreetMap © CARTO'}),
-  light: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, crossOrigin:true, attribution:'© OpenStreetMap'})
+  dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:20, attribution:'© OpenStreetMap © CARTO'}),
+  light: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'})
 };
-let tileName = pref.get('tiles','dark'); if(!TILE[tileName]) tileName='dark';
+let tileName = pref.get('tiles','light'); if(!TILE[tileName]) tileName='light';
 TILE[tileName].addTo(map);
-$('#bTiles').onclick = () => {
+function switchTiles(){
   map.removeLayer(TILE[tileName]); tileName = tileName==='dark' ? 'light' : 'dark';
   TILE[tileName].addTo(map); pref.set('tiles', tileName);
-};
+}
+$('#bTiles').onclick = switchTiles;
+let tileErrs=0, autoSwitched=0;
+Object.values(TILE).forEach(l => {
+  l.on('tileload', () => { tileErrs=0; });
+  l.on('tileerror', () => {
+    tileErrs++;
+    if(tileErrs===8){
+      tileErrs=0;
+      if(autoSwitched<2){ autoSwitched++; toast('O mapa não carregou. Tentando outro estilo…'); switchTiles(); }
+      else toast('O mapa não carrega. Confira a internet do celular.', 5000);
+    }
+  });
+});
 const overview = L.layerGroup().addTo(map);
 const editLayer = L.layerGroup().addTo(map);
 const navLayer = L.layerGroup().addTo(map);
