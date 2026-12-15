@@ -84,6 +84,7 @@ input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--pane
 .me b{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-bottom:12px solid #2f7bff;display:none}
 .me.dir b{display:block}
 .leaflet-container{font-family:var(--font)}
+.dark-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.7)}
 .leaflet-control-attribution{font-size:10px!important}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -147,29 +148,14 @@ const pref = {
 
 /* ========== mapa ========== */
 const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([-20.4697,-54.6201], 12);
-const TILE = {
-  dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:20, attribution:'© OpenStreetMap © CARTO'}),
-  light: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'})
-};
-let tileName = pref.get('tiles','light'); if(!TILE[tileName]) tileName='light';
-TILE[tileName].addTo(map);
-function switchTiles(){
-  map.removeLayer(TILE[tileName]); tileName = tileName==='dark' ? 'light' : 'dark';
-  TILE[tileName].addTo(map); pref.set('tiles', tileName);
-}
-$('#bTiles').onclick = switchTiles;
-let tileErrs=0, autoSwitched=0;
-Object.values(TILE).forEach(l => {
-  l.on('tileload', () => { tileErrs=0; });
-  l.on('tileerror', () => {
-    tileErrs++;
-    if(tileErrs===8){
-      tileErrs=0;
-      if(autoSwitched<2){ autoSwitched++; toast('O mapa não carregou. Tentando outro estilo…'); switchTiles(); }
-      else toast('O mapa não carrega. Confira a internet do celular.', 5000);
-    }
-  });
-});
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+let dark = pref.get('tiles','light')==='dark';
+function applyTiles(){ document.body.classList.toggle('dark-map', dark); pref.set('tiles', dark?'dark':'light'); }
+applyTiles();
+$('#bTiles').onclick = () => { dark = !dark; applyTiles(); };
+let tileErrs=0;
+osm.on('tileload', () => { tileErrs=0; });
+osm.on('tileerror', () => { if(++tileErrs===8){ tileErrs=0; toast('O mapa não carregou. Confira a internet do celular.', 5000); } });
 const overview = L.layerGroup().addTo(map);
 const editLayer = L.layerGroup().addTo(map);
 const navLayer = L.layerGroup().addTo(map);
