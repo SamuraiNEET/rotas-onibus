@@ -312,7 +312,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 8</p>`;
+    <p class="ver">Versão 9</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click();
@@ -671,15 +671,18 @@ function syncHtml(){
   if(!sync.on) return '';
   if(!sync.ready) return '<div class="sync"><p class="info">Sincronização: conectando…</p></div>';
   if(!sync.db) return `<div class="sync"><p class="info">${esc(sync.err || 'Sincronização indisponível agora.')}</p></div>`;
-  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sOut">Sair</button></div></div>`;
+  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div></div>`;
   return `<div class="sync"><p class="info"><b>Sincronizar PC e celular.</b> Use o mesmo e-mail e senha nos dois. Na primeira vez, toque em Criar conta.</p>
     <input type="email" id="sEmail" placeholder="E-mail" autocomplete="email" aria-label="E-mail">
     <input type="password" id="sPass" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" aria-label="Senha">
-    <div class="row"><button class="primary" id="sIn">Entrar</button><button id="sNew">Criar conta</button></div></div>`;
+    <div class="row"><button class="primary" id="sIn">Entrar</button><button id="sNew">Criar conta</button></div><div class="foot"><button class="ghost" id="sForgot">Esqueci a senha</button></div></div>`;
 }
 function bindSync(){
   const a = (id, fn) => { const b=$(id); if(b) b.onclick = fn; };
   a('#sIn', () => doAuth('in')); a('#sNew', () => doAuth('new'));
+  const reset = async email => { try{ await firebase.auth().sendPasswordResetEmail(email); toast('Enviei um link para ' + email + '. Veja também a caixa de spam.', 6000); }catch(e){ toast(authMsg(e), 4000); } };
+  a('#sForgot', () => { const email = $('#sEmail').value.trim(); if(!email){ toast('Digite seu e-mail no campo acima e toque de novo.', 4000); return; } reset(email); });
+  a('#sReset', () => reset(sync.user.email));
   a('#sOut', async () => { try{ await firebase.auth().signOut(); known = {}; knownSave(); toast('Saiu da sincronização. Seus dados continuam neste aparelho.'); }catch(e){} });
 }
 async function doAuth(mode){
