@@ -42,6 +42,8 @@ button[disabled]{opacity:.45}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .row>button{flex:1;min-width:92px}
+select{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:44px}
+#nextRow label{display:block;color:var(--muted);font-size:14px;margin:10px 0 6px}
 input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
 .swatches{display:flex;gap:10px;margin:12px 0}
 .swatches label{position:relative;width:34px;height:34px}
@@ -250,7 +252,7 @@ function renderList(){
       <div class="sub">
         <button class="ghost" data-act="see">Ver</button>
         <button class="ghost" data-act="edit">Editar</button>
-        <button class="ghost" data-act="rev">Criar volta</button>
+        ${r.next && routes.some(x=>x.id===r.next) ? '' : '<button class="ghost" data-act="rev">Criar volta</button>'}
         <button class="ghost" data-act="del">Excluir</button>
       </div>
     </div>`).join('');
@@ -261,7 +263,7 @@ function renderList(){
       <button class="ghost" id="bExp">Salvar backup</button>
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
-    <p class="ver">Versão 5</p>`;
+    <p class="ver">Versão 6</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click();
@@ -273,7 +275,7 @@ sheet.addEventListener('click', e => {
   if(act==='go') startNav(r);
   else if(act==='see'){ drawOverview(id); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
   else if(act==='edit') startEdit(r);
-  else if(act==='rev') startEdit({name:r.name+' (volta)', color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k])}, true);
+  else if(act==='rev') startEdit({name:r.name+' (volta)', color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), linkTo:r.id}, true);
   else if(act==='del'){
     if(b.dataset.sure){ routes = routes.filter(x => x.id!==id); saveRoutes(); renderList(); }
     else { b.dataset.sure='1'; b.textContent='Confirmar?'; b.classList.add('danger'); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.textContent='Excluir'; b.classList.remove('danger'); } }, 3500); }
@@ -315,6 +317,7 @@ function startEdit(r, isNew){
     name: r ? r.name : '',
     color: r ? r.color : COLORS[routes.length % COLORS.length],
     snap: r ? r.snap!==false : true,
+    next: r ? (r.next || r.linkTo || null) : null,
     points: r ? r.points.map(p=>p.slice()) : [],
     free: r ? r.points.map((_,k) => !!(r.free||[])[k]) : [], nextFree:false,
     stops: r && r.stops ? r.stops.map(s=>({...s})) : [], mode:'route',
@@ -331,6 +334,7 @@ function renderEdit(){
     <input type="text" id="eName" placeholder="Nome (ex.: 100 Aero Rancho → Morenão)" value="${esc(edit.name)}" maxlength="60" aria-label="Nome da linha">
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
+    <div id="nextRow"><label for="eNext">Linha seguinte: ao chegar ao fim, o app muda sozinho para ela</label><select id="eNext"><option value="">Nenhuma</option>${routes.filter(x => x.id!==edit.id).map(x => `<option value="${x.id}" ${x.id===edit.next?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
     <label class="switch" id="straightRow"><input type="checkbox" id="eStraight"> Próximos pontos em linha reta (contramão, faixa exclusiva)</label>
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos de ônibus</button></div>
     <div id="stopsList" hidden></div>
@@ -343,6 +347,7 @@ function renderEdit(){
   sheet.querySelectorAll('input[name=col]').forEach(i => i.onchange = () => { edit.color=i.value; drawEdit(); });
   $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); recompute(); };
   $('#eStraight').onchange = e => { edit.nextFree = e.target.checked; };
+  $('#eNext').onchange = e => { edit.next = e.target.value || null; };
   $('#eUndo').onclick = undo;
   $('#eClear').onclick = () => { if(edit.mode==='stops'){ if(edit.stops.length){ push(); edit.stops=[]; renderStops(); drawEdit(); updateInfo(); } return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
@@ -374,7 +379,7 @@ function undo(){
 function setMode(m){
   edit.mode=m;
   $('#mRoute').classList.toggle('on', m==='route'); $('#mStops').classList.toggle('on', m==='stops');
-  $('#stopsList').hidden = m!=='stops'; $('#straightRow').hidden = m==='stops';
+  $('#stopsList').hidden = m!=='stops'; $('#straightRow').hidden = m==='stops'; $('#nextRow').hidden = m==='stops';
   renderStops(); drawEdit(); updateInfo();
 }
 function renderStops(){
@@ -442,10 +447,11 @@ function saveEdit(){
   if(edit.points.length<2){ toast('Marque pelo menos 2 pontos.'); return; }
   const rec = {
     id: edit.id || uid(), name: (edit.name||'').trim() || 'Linha sem nome', color: edit.color, snap: edit.snap,
-    points: edit.points, free: edit.free, stops: edit.stops, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
+    next: edit.next || null, points: edit.points, free: edit.free, stops: edit.stops, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
   };
   const i = routes.findIndex(x => x.id===rec.id);
   if(i>=0) routes[i]=rec; else routes.push(rec);
+  if(rec.next){ const o = routes.find(x => x.id===rec.next); if(o && !o.next) o.next = rec.id; }
   saveRoutes(); abortRoute();
   const warn = edit.snap && !edit.snapped; edit=null; renderList();
   toast(warn ? 'Salva sem as ruas ajustadas. Edite com internet para guiar as curvas.' : 'Linha salva.');
@@ -489,7 +495,7 @@ function say(t){
 async function lockScreen(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange', () => { if(nav && document.visibilityState==='visible') lockScreen(); });
 
-function startNav(r){
+function startNav(r, quiet){
   stopNav(true); startGPS(); lockScreen();
   const g = r.geometry;
   nav = {route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
@@ -508,7 +514,7 @@ function startNav(r){
   setHud('↑', fmtDist(nav.total), 'Siga a linha no mapa', r.name);
   map.fitBounds(L.latLngBounds(g), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, 260]});
   renderNav();
-  say('Navegação iniciada. ' + r.name);
+  if(!quiet) say('Navegação iniciada. ' + r.name);
   if(me) navUpdate();
 }
 function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove('on'); } }
@@ -529,11 +535,13 @@ function renderNav(){
     <div class="row">
       <button id="nVoice">${voiceOn?'Voz ligada':'Voz desligada'}</button>
       <button id="nFit">Ver linha toda</button>
+      ${routes.some(x => x.id===r.next) ? '<button id="nSwap">Trocar sentido</button>' : ''}
       <button id="nStop" class="danger">Parar</button>
     </div>`;
   $('#nVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); $('#nVoice').textContent = voiceOn?'Voz ligada':'Voz desligada'; if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
   $('#nFit').onclick = () => { nav.follow=false; $('#bLocate').classList.remove('on'); map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]}); };
   $('#nStop').onclick = () => stopNav(false);
+  const sw = $('#nSwap'); if(sw) sw.onclick = () => startNav(routes.find(x => x.id===r.next), true);
 }
 function setHud(arrow, dist, what, street){
   $('#hArrow').textContent=arrow; $('#hDist').textContent=dist; $('#hWhat').textContent=what; $('#hStreet').textContent=street||''; $('#hStop').textContent='';
@@ -569,8 +577,13 @@ function navUpdate(){
   if(nav.wasOff && !offRoute){ nav.wasOff=false; say('De volta ao trajeto'); }
 
   if(remaining<40 && nav.along>20){
-    if(!nav.arrived){ nav.arrived=true; say('Você chegou ao fim da linha'); try{navigator.vibrate&&navigator.vibrate(400);}catch(e){} }
-    setHud('●','Fim','Você chegou ao fim da linha',''); $('#nInfo').textContent='Chegou ao destino.'; return;
+    const nx = routes.find(x => x.id===r.next);
+    if(!nav.arrived){
+      nav.arrived=true; try{navigator.vibrate&&navigator.vibrate(400);}catch(e){}
+      if(nx){ say('Fim da linha. Iniciando ' + nx.name); setTimeout(() => { if(nav && nav.route===r) startNav(nx, true); }, 3500); }
+      else say('Você chegou ao fim da linha');
+    }
+    setHud('●','Fim', nx ? 'Iniciando ' + nx.name : 'Você chegou ao fim da linha',''); $('#nInfo').textContent = nx ? 'Trocando para a próxima linha…' : 'Chegou ao destino.'; return;
   }
   const steps = r.steps||[];
   const ni = steps.findIndex(s => s.at > nav.along + 15);
