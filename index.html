@@ -86,6 +86,17 @@ input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--pane
 .leaflet-container{font-family:var(--font)}
 .dark-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.7)}
 .leaflet-control-attribution{font-size:10px!important}
+
+.seg{display:flex;gap:6px;margin:12px 0 4px;background:var(--panel2);padding:4px;border-radius:14px}
+.seg button{flex:1;background:transparent;min-height:40px;padding:8px}
+.seg button.on{background:var(--accent);color:#1a1200;font-weight:700}
+.stoprow{display:flex;gap:8px;margin-top:8px}
+.stoprow input{flex:1;min-width:0}
+.stoprow button{flex:none;min-width:44px;padding:0}
+.stp{width:24px;height:24px;border-radius:7px;background:#2f7bff;border:2px solid #fff;display:grid;place-items:center;box-shadow:0 1px 6px #0008}
+.stp svg{width:14px;height:14px;fill:#fff}
+#hud .stop{font-size:13px;color:#7db4ff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ver{color:var(--muted);font-size:12px;margin:10px 0 0}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -93,7 +104,7 @@ input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--pane
 <div id="map"></div>
 <div id="hud" hidden>
   <div class="arrow" id="hArrow">↑</div>
-  <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div></div>
+  <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div></div>
 </div>
 <div id="toast" role="status"></div>
 <div id="fabs">
@@ -112,6 +123,7 @@ const COLORS = ['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#c084fc','#2dd4bf'];
 const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
+const stopIcon = () => L.divIcon({className:'', iconSize:[24,24], iconAnchor:[12,12], html:'<div class="stp"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/></svg></div>'});
 const letter = i => i < 26 ? String.fromCharCode(65+i) : String(i+1);
 
 function hav(a,b){
@@ -215,7 +227,7 @@ function renderList(){
     <div class="card" data-id="${r.id}">
       <div class="top">
         <span class="dot" style="background:${r.color}"></span>
-        <div class="meta"><strong>${esc(r.name)}</strong><small>${fmtDist(routeLen(r))} · ${r.points.length} pontos${r.steps&&r.steps.length?' · com curvas guiadas':''}</small></div>
+        <div class="meta"><strong>${esc(r.name)}</strong><small>${fmtDist(routeLen(r))} · ${r.points.length} pontos${r.stops&&r.stops.length?' · '+r.stops.length+' pts de ônibus':''}${r.steps&&r.steps.length?' · com curvas guiadas':''}</small></div>
         <button class="primary" data-act="go">Seguir</button>
       </div>
       <div class="sub">
@@ -231,7 +243,8 @@ function renderList(){
     <div class="foot">
       <button class="ghost" id="bExp">Salvar backup</button>
       <button class="ghost" id="bImp">Importar backup</button>
-    </div>`;
+    </div>
+    <p class="ver">Versão 4</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click();
@@ -255,6 +268,8 @@ function drawOverview(focusId){
     const dim = focusId && r.id!==focusId;
     L.polyline(r.geometry, {color:r.color, weight: dim?3:6, opacity: dim?.35:.9}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview);
   });
+  const f = routes.find(r => r.id===focusId);
+  if(f) (f.stops||[]).forEach(s => L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false}).addTo(overview));
 }
 function exportBackup(){
   const blob = new Blob([JSON.stringify({app:'rotas-onibus', v:1, routes}, null, 1)], {type:'application/json'});
@@ -284,6 +299,7 @@ function startEdit(r, isNew){
     color: r ? r.color : COLORS[routes.length % COLORS.length],
     snap: r ? r.snap!==false : true,
     points: r ? r.points.map(p=>p.slice()) : [],
+    stops: r && r.stops ? r.stops.map(s=>({...s})) : [], mode:'route',
     geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
     steps: r && r.steps ? r.steps : [], dist: r && r.dist || 0, snapped: !!(r && r.steps && r.steps.length)
   };
@@ -297,6 +313,8 @@ function renderEdit(){
     <input type="text" id="eName" placeholder="Nome (ex.: 100 Aero Rancho → Morenão)" value="${esc(edit.name)}" maxlength="60" aria-label="Nome da linha">
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
+    <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos de ônibus</button></div>
+    <div id="stopsList" hidden></div>
     <p class="info" id="eInfo"></p>
     <div class="row">
       <button id="eUndo">Desfazer</button><button id="eClear">Limpar</button>
@@ -306,24 +324,42 @@ function renderEdit(){
   sheet.querySelectorAll('input[name=col]').forEach(i => i.onchange = () => { edit.color=i.value; drawEdit(); });
   $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); recompute(); };
   $('#eUndo').onclick = undo;
-  $('#eClear').onclick = () => { if(edit.points.length){ push(); edit.points=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
+  $('#eClear').onclick = () => { if(edit.mode==='stops'){ if(edit.stops.length){ push(); edit.stops=[]; renderStops(); drawEdit(); updateInfo(); } return; } if(edit.points.length){ push(); edit.points=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
   $('#eSave').onclick = saveEdit;
-  updateInfo();
+  $('#mRoute').onclick = () => setMode('route');
+  $('#mStops').onclick = () => setMode('stops');
+  $('#stopsList').oninput = e => { const i=e.target.dataset.i; if(i!==undefined && edit.stops[+i]) edit.stops[+i].name=e.target.value; };
+  $('#stopsList').onclick = e => { const b=e.target.closest('button[data-del]'); if(!b) return; push(); edit.stops.splice(+b.dataset.del,1); renderStops(); drawEdit(); updateInfo(); };
+  setMode(edit.mode||'route');
 }
 function updateInfo(msg){
   const el = $('#eInfo'); if(!el || !edit) return;
   if(msg){ el.innerHTML = msg; return; }
+  if(edit.mode==='stops'){
+    el.innerHTML = edit.stops.length ? `<b>${edit.stops.length} ponto(s) de ônibus.</b> Toque no mapa para marcar outro e arraste para mover. Edite os nomes na lista.` : 'Toque no mapa onde fica cada <b>ponto de ônibus</b> da linha. Depois dê um nome a cada um.';
+    return;
+  }
   const n = edit.points.length;
   if(n===0) el.innerHTML = 'Toque no mapa para marcar o <b>início</b> da linha, depois os pontos por onde o ônibus passa, até o <b>fim</b>.';
   else if(n===1) el.innerHTML = 'Agora toque nos próximos pontos do trajeto.';
   else el.innerHTML = `<b>${n} pontos</b> · ${fmtDist(edit.dist || cumulative(edit.geometry.length?edit.geometry:edit.points).at(-1))}. Toque no mapa para continuar, arraste um ponto para mover, toque num ponto para remover.`;
 }
-function push(){ hist.push({points:edit.points.map(p=>p.slice()), snap:edit.snap}); if(hist.length>60) hist.shift(); }
+function push(){ hist.push({points:edit.points.map(p=>p.slice()), stops:edit.stops.map(s=>({...s})), snap:edit.snap}); if(hist.length>60) hist.shift(); }
 function undo(){
   const h = hist.pop(); if(!h) return;
-  edit.points = h.points; edit.snap = h.snap; const s=$('#eSnap'); if(s) s.checked = edit.snap;
-  recompute();
+  edit.points = h.points; edit.stops = h.stops || []; edit.snap = h.snap; const s=$('#eSnap'); if(s) s.checked = edit.snap;
+  renderStops(); recompute();
+}
+function setMode(m){
+  edit.mode=m;
+  $('#mRoute').classList.toggle('on', m==='route'); $('#mStops').classList.toggle('on', m==='stops');
+  $('#stopsList').hidden = m!=='stops';
+  renderStops(); drawEdit(); updateInfo();
+}
+function renderStops(){
+  const box=$('#stopsList'); if(!box || !edit) return;
+  box.innerHTML = edit.stops.map((s,i) => `<div class="stoprow"><input type="text" data-i="${i}" value="${esc(s.name)}" maxlength="50" aria-label="Nome do ponto ${i+1}"><button data-del="${i}" aria-label="Remover ponto ${i+1}">✕</button></div>`).join('');
 }
 function drawEdit(){
   editLayer.clearLayers(); if(!edit) return;
@@ -334,15 +370,22 @@ function drawEdit(){
   }
   edit.points.forEach((p,i) => {
     const last = i===edit.points.length-1 && i>0, first = i===0;
-    const m = L.marker(p, {draggable:true, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13],
+    const m = L.marker(p, {draggable:edit.mode!=='stops', interactive:edit.mode!=='stops', icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13],
       html:`<div class="pt ${last?'end':''}" style="--c:${edit.color}">${first?'A':last?'B':i+1}</div>`})}).addTo(editLayer);
     m.on('dragend', () => { push(); const ll=m.getLatLng(); edit.points[i]=[ll.lat,ll.lng]; recompute(); });
     m.on('click', () => { push(); edit.points.splice(i,1); recompute(); });
   });
+  edit.stops.forEach((s,i) => {
+    const sm = L.marker([s.lat,s.lng], {icon:stopIcon(), draggable:edit.mode==='stops', interactive:edit.mode==='stops', zIndexOffset:500}).addTo(editLayer);
+    sm.on('dragend', () => { push(); const ll=sm.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; });
+    sm.on('click', () => { const inp=document.querySelector('#stopsList input[data-i="'+i+'"]'); if(inp){ inp.focus(); inp.select(); } });
+  });
 }
 map.on('click', e => {
   if(view!=='edit' || !edit) return;
-  push(); edit.points.push([e.latlng.lat, e.latlng.lng]); recompute();
+  push();
+  if(edit.mode==='stops'){ edit.stops.push({id:uid(), name:'Ponto '+(edit.stops.length+1), lat:e.latlng.lat, lng:e.latlng.lng}); renderStops(); drawEdit(); updateInfo(); return; }
+  edit.points.push([e.latlng.lat, e.latlng.lng]); recompute();
 });
 function abortRoute(){ if(ctrl) ctrl.abort(); clearTimeout(debounce); seq++; }
 function recompute(){
@@ -370,7 +413,7 @@ function saveEdit(){
   if(edit.points.length<2){ toast('Marque pelo menos 2 pontos.'); return; }
   const rec = {
     id: edit.id || uid(), name: (edit.name||'').trim() || 'Linha sem nome', color: edit.color, snap: edit.snap,
-    points: edit.points, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
+    points: edit.points, stops: edit.stops, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
   };
   const i = routes.findIndex(x => x.id===rec.id);
   if(i>=0) routes[i]=rec; else routes.push(rec);
@@ -422,12 +465,14 @@ function startNav(r){
   const g = r.geometry;
   nav = {route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
   nav.total = nav.cum.at(-1);
+  nav.stops = (r.stops||[]).map(s => ({...s, along: project(g, nav.cum, [s.lat,s.lng], 0, g.length-1).along})).sort((a,b) => a.along-b.along); nav.stopSaid = {};
   view='nav'; overview.clearLayers(); editLayer.clearLayers();
   nav.base = L.polyline(g, {color:'#000', weight:10, opacity:.5, interactive:false}).addTo(navLayer);
   nav.rest = L.polyline(g, {color:r.color, weight:7, opacity:.95, interactive:false}).addTo(navLayer);
   nav.done = L.polyline([], {color:'#8190a3', weight:7, opacity:.9, interactive:false}).addTo(navLayer);
   const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
   mk(g[0],'A'); mk(g.at(-1),'B');
+  nav.stops.forEach(s => L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false}).addTo(navLayer));
   map.on('dragstart', onUserDrag);
   $('#bLocate').classList.add('on');
   $('#hud').hidden=false; $('#hud').classList.remove('off');
@@ -462,7 +507,7 @@ function renderNav(){
   $('#nStop').onclick = () => stopNav(false);
 }
 function setHud(arrow, dist, what, street){
-  $('#hArrow').textContent=arrow; $('#hDist').textContent=dist; $('#hWhat').textContent=what; $('#hStreet').textContent=street||'';
+  $('#hArrow').textContent=arrow; $('#hDist').textContent=dist; $('#hWhat').textContent=what; $('#hStreet').textContent=street||''; $('#hStop').textContent='';
 }
 function navUpdate(){
   if(!nav || !me) return;
@@ -513,6 +558,14 @@ function navUpdate(){
     else if(d<=130 && !f.mid){ f.mid=f.far=true; say('Em 100 metros, '+phrase); }
     else if(d<=420 && !f.far){ f.far=true; say('Em 400 metros, '+phrase); }
   }
+  showNextStop();
+}
+function showNextStop(){
+  const s = nav.stops.find(x => x.along > nav.along + 10);
+  if(!s){ $('#hStop').textContent=''; return; }
+  const d = s.along - nav.along;
+  $('#hStop').textContent = 'Ponto: ' + s.name + ' · ' + fmtDist(d);
+  if(d<=150 && !nav.stopSaid[s.id]){ nav.stopSaid[s.id]=true; say('Ponto de ônibus: ' + s.name); }
 }
 
 /* ========== início ========== */
