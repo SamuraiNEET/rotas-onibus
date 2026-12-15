@@ -105,11 +105,15 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .sync{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .sync input{margin-top:8px}
 .sync .row{margin-top:8px}
+#detBar{position:absolute;left:10px;right:10px;top:calc(128px + env(safe-area-inset-top));z-index:960;background:#0c1420;border:1px solid #ff9f43;border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:15px;line-height:1.4}
+#detBar[hidden]{display:none}
+body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="detBar" hidden></div>
 <div id="hud" hidden>
   <div class="arrow" id="hArrow">↑</div>
   <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div></div>
@@ -280,6 +284,69 @@ async function buildRoute(points, free, signal){
   return {geometry, steps, dist: cumulative(geometry).at(-1)};
 }
 
+/* ========== desvios (trajetos diferentes gravados pelo GPS) ========== */
+const detTemp = L.layerGroup().addTo(map);
+let pendingDets = [], curDetRoute = null;
+const pad2 = n => String(n).padStart(2,'0');
+function simplify(pts, tol){
+  if(pts.length<3) return pts;
+  const k=Math.cos(pts[0][0]*Math.PI/180), m=111320, xy=pts.map(p => [p[1]*k*m, p[0]*m]);
+  const keep=new Uint8Array(pts.length); keep[0]=keep[pts.length-1]=1;
+  const stack=[[0,pts.length-1]];
+  while(stack.length){
+    const [a,b]=stack.pop(); let max=0, idx=-1;
+    const [ax,ay]=xy[a], [bx,by]=xy[b], dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
+    for(let i=a+1;i<b;i++){
+      const [px,py]=xy[i]; const t=L2 ? Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/L2)) : 0;
+      const d=Math.hypot(px-(ax+t*dx), py-(ay+t*dy)); if(d>max){ max=d; idx=i; }
+    }
+    if(max>tol && idx>0){ keep[idx]=1; stack.push([a,idx],[idx,b]); }
+  }
+  return pts.filter((_,i) => keep[i]).map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]);
+}
+function drawDetours(r, layer, focusId){
+  (r.detours||[]).forEach(d => L.polyline(d.geometry, {color:'#ff9f43', weight: focusId===d.id?7:4, opacity: focusId && focusId!==d.id ? .4 : .95, dashArray:'8 8', interactive:false}).addTo(layer));
+}
+function finalizeDet(){
+  const d = nav && nav.det; if(!nav) return; nav.det = null; if(!d || d.pts.length<3) return;
+  const len = cumulative(d.pts).at(-1); if(len<80) return;
+  pendingDets.push({id:uid(), routeId:d.routeId, geometry:simplify(d.pts, 4), d:len});
+  say('Desvio registrado. Confirme na tela se quer gravar.'); showDetBar();
+}
+function showDetBar(){
+  const bar = $('#detBar'); detTemp.clearLayers();
+  while(pendingDets.length && !routes.some(x => x.id===pendingDets[0].routeId)) pendingDets.shift();
+  if(!pendingDets.length){ bar.hidden = true; return; }
+  const p = pendingDets[0], r = routes.find(x => x.id===p.routeId);
+  L.polyline(p.geometry, {color:'#ff9f43', weight:6, opacity:.95, dashArray:'8 8', interactive:false}).addTo(detTemp);
+  bar.hidden = false;
+  bar.innerHTML = `<div><b>Desvio de ${fmtDist(p.d)}</b> na linha ${esc(r.name)}. Gravar como desvio?${pendingDets.length>1 ? ' (' + pendingDets.length + ' para revisar)' : ''}</div><div class="row"><button class="primary" id="dSave">Gravar</button><button id="dDrop">Descartar</button></div>`;
+  $('#dSave').onclick = () => {
+    const t = new Date();
+    r.detours = (r.detours||[]).concat([{id:p.id, name:`Desvio ${pad2(t.getDate())}/${pad2(t.getMonth()+1)} ${pad2(t.getHours())}:${pad2(t.getMinutes())}`, geometry:p.geometry, d:p.d, savedAt:Date.now()}]);
+    saveRoutes(); pendingDets.shift(); toast('Desvio gravado.');
+    if(nav && nav.route.id===r.id) drawDetours(r, navLayer);
+    showDetBar(); if(view==='list') renderList();
+  };
+  $('#dDrop').onclick = () => { pendingDets.shift(); showDetBar(); };
+}
+function renderDetours(id){
+  const r = routes.find(x => x.id===id); if(!r){ renderList(); return; }
+  curDetRoute = id; view='det'; $('#hud').hidden = true; navLayer.clearLayers(); editLayer.clearLayers();
+  drawOverview(id); drawDetours(r, overview); drawStopsLayer();
+  sheet.innerHTML = `<header><h1>Desvios de ${esc(r.name)}</h1><button id="dBack">Voltar</button></header>` +
+    ((r.detours||[]).map(d => `<div class="card" data-did="${d.id}"><div class="top"><span class="dot" style="background:#ff9f43"></span><div class="meta"><strong>${esc(d.name)}</strong><small>${fmtDist(d.d)}</small></div><button class="ghost" data-dact="see">Ver</button><button class="ghost" data-dact="del">Excluir</button></div></div>`).join('') || '<p class="empty">Nenhum desvio gravado.</p>');
+  $('#dBack').onclick = renderList;
+}
+$('#sheet').addEventListener('click', e => {
+  const b = e.target.closest('button[data-dact]'); if(!b || view!=='det') return;
+  const r = routes.find(x => x.id===curDetRoute); if(!r) return;
+  const did = b.closest('.card').dataset.did, d = (r.detours||[]).find(x => x.id===did); if(!d) return;
+  if(b.dataset.dact==='see'){ overview.clearLayers(); drawOverview(r.id); drawDetours(r, overview, did); map.fitBounds(L.latLngBounds(d.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
+  else if(b.dataset.sure){ r.detours = r.detours.filter(x => x.id!==did); saveRoutes(); renderDetours(r.id); }
+  else { b.dataset.sure='1'; b.textContent='Confirmar?'; b.classList.add('danger'); setTimeout(() => { if(b.isConnected){ delete b.dataset.sure; b.textContent='Excluir'; b.classList.remove('danger'); } }, 3500); }
+});
+
 /* ========== painel: lista de linhas ========== */
 let view='list';
 const sheet = $('#sheet');
@@ -299,6 +366,7 @@ function renderList(){
       <div class="sub">
         <button class="ghost" data-act="see">Ver</button>
         <button class="ghost" data-act="edit">Editar</button>
+        ${r.detours && r.detours.length ? `<button class="ghost" data-act="det">Desvios (${r.detours.length})</button>` : ''}
         <button class="ghost" data-act="dup">Duplicar</button>
         ${r.next && routes.some(x=>x.id===r.next) ? '' : '<button class="ghost" data-act="rev">Criar volta</button>'}
         <button class="ghost" data-act="del">Excluir</button>
@@ -312,7 +380,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 9</p>`;
+    <p class="ver">Versão 10</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click();
@@ -323,7 +391,8 @@ sheet.addEventListener('click', e => {
   const id = b.closest('.card').dataset.id, r = routes.find(x => x.id===id); if(!r) return;
   const act = b.dataset.act;
   if(act==='go') startNav(r);
-  else if(act==='see'){ drawOverview(id); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
+  else if(act==='det') renderDetours(id);
+  else if(act==='see'){ drawOverview(id); drawDetours(r, overview); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
   else if(act==='edit') startEdit(r);
   else if(act==='dup') startEdit({name:r.name+' (cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice()}, true);
   else if(act==='rev') startEdit({name:r.name+' (volta)', color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), linkTo:r.id}, true);
@@ -492,7 +561,8 @@ function saveEdit(){
   if(edit.points.length<2){ toast('Marque pelo menos 2 pontos.'); return; }
   const rec = {
     id: edit.id || uid(), name: (edit.name||'').trim() || 'Linha sem nome', color: edit.color, snap: edit.snap,
-    next: edit.next || null, points: edit.points, free: edit.free, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
+    next: edit.next || null, points: edit.points, free: edit.free, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
+    detours: (routes.find(x => x.id===edit.id) || {}).detours || []
   };
   const i = routes.findIndex(x => x.id===rec.id);
   if(i>=0) routes[i]=rec; else routes.push(rec);
@@ -543,12 +613,13 @@ document.addEventListener('visibilitychange', () => { if(nav && document.visibil
 function startNav(r, quiet){
   stopNav(true); startGPS(); lockScreen();
   const g = r.geometry;
-  nav = {route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
+  nav = {lastOn:null, det:null, route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
   nav.total = nav.cum.at(-1);
   nav.stops = stopsLib.map(s => { const pr = project(g, nav.cum, [s.lat,s.lng], 0, g.length-1); return {...s, along:pr.along, d:pr.d}; }).filter(s => s.d<=35).sort((a,b) => a.along-b.along); nav.stopSaid = {};
   view='nav'; overview.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
   nav.base = L.polyline(g, {color:'#000', weight:10, opacity:.5, interactive:false}).addTo(navLayer);
   nav.rest = L.polyline(g, {color:r.color, weight:7, opacity:.95, interactive:false}).addTo(navLayer);
+  drawDetours(r, navLayer);
   nav.done = L.polyline([], {color:'#8190a3', weight:7, opacity:.9, interactive:false}).addTo(navLayer);
   const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
   mk(g[0],'A'); mk(g.at(-1),'B');
@@ -565,6 +636,7 @@ function startNav(r, quiet){
 function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove('on'); } }
 function stopNav(silent){
   if(!nav) return;
+  if(nav.det) finalizeDet();
   map.off('dragstart', onUserDrag); navLayer.clearLayers(); nav=null;
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
@@ -611,7 +683,10 @@ function navUpdate(){
 
   if(nav.follow) map.panTo(p, {animate:true, duration:.6});
 
+  if(!offRoute){ nav.lastOn = p; if(nav.det) finalizeDet(); }
   if(nav.off>=2){
+    if(!nav.det) nav.det = {routeId:r.id, pts: nav.lastOn ? [nav.lastOn] : []};
+    { const last = nav.det.pts.at(-1); if(!last || hav(last, p)>=8) nav.det.pts.push(p); }
     hud.classList.add('off'); nav.wasOff=true;
     setHud('!', fmtDist(pr.d), 'Fora do trajeto', 'Volte para a linha no mapa');
     $('#nInfo').textContent='Você está fora do trajeto desta linha.';
