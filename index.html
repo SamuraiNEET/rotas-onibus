@@ -114,6 +114,7 @@ input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--pane
 <div id="toast" role="status"></div>
 <div id="fabs">
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
+  <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
   <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
 </div>
 <section id="sheet" aria-live="polite"></section>
@@ -163,6 +164,15 @@ const pref = {
   set(k,v){ try{ localStorage.setItem('rotas.'+k, v); }catch(e){} }
 };
 
+/* ========== biblioteca de pontos de ônibus (vale para todas as linhas) ========== */
+const SKEY='rotas.stops.v1';
+function loadStops(){ try{ const r=JSON.parse(localStorage.getItem(SKEY)); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
+let stopsLib = loadStops();
+function saveStops(){ try{ localStorage.setItem(SKEY, JSON.stringify(stopsLib)); }catch(e){ toast('Não consegui salvar os pontos.'); } }
+function nearStop(lat,lng,maxM){ return stopsLib.find(s => hav([s.lat,s.lng],[lat,lng])<=maxM); }
+function addToLib(s){ if(nearStop(s.lat,s.lng,12)) return false; stopsLib.push({id:s.id||uid(), name:s.name||'Ponto', lat:s.lat, lng:s.lng}); return true; }
+if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s => addToLib(s))); saveStops(); pref.set('stopsMig','1'); }
+
 /* ========== mapa ========== */
 const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([-20.4697,-54.6201], 12);
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
@@ -176,6 +186,33 @@ osm.on('tileerror', () => { if(++tileErrs===8){ tileErrs=0; toast('O mapa não c
 const overview = L.layerGroup().addTo(map);
 const editLayer = L.layerGroup().addTo(map);
 const navLayer = L.layerGroup().addTo(map);
+const stopsLayer = L.layerGroup().addTo(map);
+let showStops = pref.get('showStops','1')==='1';
+$('#bStops').classList.toggle('on', showStops);
+$('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops', showStops?'1':'0'); $('#bStops').classList.toggle('on', showStops); drawStopsLayer(); toast(showStops ? 'Pontos de ônibus visíveis.' : 'Pontos de ônibus ocultos.'); };
+function drawStopsLayer(){
+  stopsLayer.clearLayers();
+  if(view==='nav') return;
+  const editing = view==='edit' && edit && edit.mode==='stops';
+  if(!editing && !showStops) return;
+  stopsLib.forEach(s => {
+    const m = L.marker([s.lat,s.lng], {icon:stopIcon(), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
+    if(editing){
+      m.on('dragend', () => { const ll=m.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; saveStops(); });
+      m.on('click', () => openStopPopup(s, m));
+    } else if(view==='list') m.bindPopup(esc(s.name), {closeButton:false, offset:[0,-8]});
+  });
+}
+function openStopPopup(s, m){
+  const box = document.createElement('div'); L.DomEvent.disableClickPropagation(box);
+  const inp = document.createElement('input'); inp.type='text'; inp.value=s.name; inp.maxLength=50; inp.setAttribute('aria-label','Nome do ponto');
+  const ok = document.createElement('button'); ok.textContent='Salvar nome'; ok.className='primary';
+  ok.onclick = () => { s.name = inp.value.trim() || 'Ponto'; saveStops(); map.closePopup(); };
+  const del = document.createElement('button'); del.textContent='Excluir ponto'; del.className='danger';
+  del.onclick = () => { stopsLib = stopsLib.filter(x => x.id!==s.id); saveStops(); map.closePopup(); drawStopsLayer(); updateInfo(); };
+  box.append(inp, ok, del);
+  L.popup({closeButton:false, offset:[0,-8]}).setLatLng(m.getLatLng()).setContent(box).openOn(map);
+}
 
 function toast(msg, ms=2600){
   const t=$('#toast'); t.textContent=msg; t.classList.add('show');
@@ -241,17 +278,18 @@ function routeLen(r){ return r.dist || cumulative(r.geometry||r.points).at(-1) |
 
 function renderList(){
   view='list'; $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers();
-  drawOverview();
+  drawOverview(); drawStopsLayer();
   const cards = routes.map(r => `
     <div class="card" data-id="${r.id}">
       <div class="top">
         <span class="dot" style="background:${r.color}"></span>
-        <div class="meta"><strong>${esc(r.name)}</strong><small>${fmtDist(routeLen(r))} · ${r.points.length} pontos${r.stops&&r.stops.length?' · '+r.stops.length+' pts de ônibus':''}${r.steps&&r.steps.length?' · com curvas guiadas':''}</small></div>
+        <div class="meta"><strong>${esc(r.name)}</strong><small>${fmtDist(routeLen(r))} · ${r.points.length} pontos${r.steps&&r.steps.length?' · com curvas guiadas':''}</small></div>
         <button class="primary" data-act="go">Seguir</button>
       </div>
       <div class="sub">
         <button class="ghost" data-act="see">Ver</button>
         <button class="ghost" data-act="edit">Editar</button>
+        <button class="ghost" data-act="dup">Duplicar</button>
         ${r.next && routes.some(x=>x.id===r.next) ? '' : '<button class="ghost" data-act="rev">Criar volta</button>'}
         <button class="ghost" data-act="del">Excluir</button>
       </div>
@@ -263,7 +301,7 @@ function renderList(){
       <button class="ghost" id="bExp">Salvar backup</button>
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
-    <p class="ver">Versão 6</p>`;
+    <p class="ver">Versão 7</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click();
@@ -275,6 +313,7 @@ sheet.addEventListener('click', e => {
   if(act==='go') startNav(r);
   else if(act==='see'){ drawOverview(id); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
   else if(act==='edit') startEdit(r);
+  else if(act==='dup') startEdit({name:r.name+' (cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice()}, true);
   else if(act==='rev') startEdit({name:r.name+' (volta)', color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), linkTo:r.id}, true);
   else if(act==='del'){
     if(b.dataset.sure){ routes = routes.filter(x => x.id!==id); saveRoutes(); renderList(); }
@@ -287,11 +326,10 @@ function drawOverview(focusId){
     const dim = focusId && r.id!==focusId;
     L.polyline(r.geometry, {color:r.color, weight: dim?3:6, opacity: dim?.35:.9}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview);
   });
-  const f = routes.find(r => r.id===focusId);
-  if(f) (f.stops||[]).forEach(s => L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false}).addTo(overview));
 }
+function drawRefs(exceptId){ overview.clearLayers(); routes.forEach(r => { if(r.id!==exceptId) L.polyline(r.geometry, {color:r.color, weight:3, opacity:.4, interactive:false}).addTo(overview); }); }
 function exportBackup(){
-  const blob = new Blob([JSON.stringify({app:'rotas-onibus', v:1, routes}, null, 1)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify({app:'rotas-onibus', v:2, routes, stops: stopsLib}, null, 1)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = 'rotas-onibus-backup.json'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000); toast('Backup salvo na pasta de downloads.');
@@ -303,7 +341,9 @@ $('#fileIn').onchange = async ev => {
     if(!Array.isArray(list)) throw 0;
     let n=0;
     list.forEach(r => { if(r && Array.isArray(r.points) && Array.isArray(r.geometry) && !routes.some(x=>x.id===r.id)){ routes.push(r); n++; } });
-    saveRoutes(); renderList(); toast(n ? `${n} linha(s) importada(s).` : 'Nada novo para importar.');
+    let m=0; (Array.isArray(j.stops) ? j.stops : []).forEach(s => { if(s && typeof s.lat==='number' && typeof s.lng==='number' && addToLib(s)) m++; });
+    if(m) saveStops();
+    saveRoutes(); renderList(); toast(n||m ? `${n} linha(s) e ${m} ponto(s) importados.` : 'Nada novo para importar.');
   }catch(e){ toast('Arquivo inválido.'); }
 };
 
@@ -320,11 +360,11 @@ function startEdit(r, isNew){
     next: r ? (r.next || r.linkTo || null) : null,
     points: r ? r.points.map(p=>p.slice()) : [],
     free: r ? r.points.map((_,k) => !!(r.free||[])[k]) : [], nextFree:false,
-    stops: r && r.stops ? r.stops.map(s=>({...s})) : [], mode:'route',
+    mode:'route',
     geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
     steps: r && r.steps ? r.steps : [], dist: r && r.dist || 0, snapped: !!(r && r.steps && r.steps.length)
   };
-  hist=[]; view='edit'; $('#hud').hidden=true; overview.clearLayers();
+  hist=[]; view='edit'; $('#hud').hidden=true; drawRefs(edit.id);
   renderEdit(); drawEdit();
   if(edit.points.length>=2){ if(isNew || !edit.geometry.length) recompute(); map.fitBounds(L.latLngBounds(edit.points), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
 }
@@ -337,7 +377,6 @@ function renderEdit(){
     <div id="nextRow"><label for="eNext">Linha seguinte: ao chegar ao fim, o app muda sozinho para ela</label><select id="eNext"><option value="">Nenhuma</option>${routes.filter(x => x.id!==edit.id).map(x => `<option value="${x.id}" ${x.id===edit.next?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
     <label class="switch" id="straightRow"><input type="checkbox" id="eStraight"> Próximos pontos em linha reta (contramão, faixa exclusiva)</label>
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos de ônibus</button></div>
-    <div id="stopsList" hidden></div>
     <p class="info" id="eInfo"></p>
     <div class="row">
       <button id="eUndo">Desfazer</button><button id="eClear">Limpar</button>
@@ -349,20 +388,18 @@ function renderEdit(){
   $('#eStraight').onchange = e => { edit.nextFree = e.target.checked; };
   $('#eNext').onchange = e => { edit.next = e.target.value || null; };
   $('#eUndo').onclick = undo;
-  $('#eClear').onclick = () => { if(edit.mode==='stops'){ if(edit.stops.length){ push(); edit.stops=[]; renderStops(); drawEdit(); updateInfo(); } return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
+  $('#eClear').onclick = () => { if(edit.mode==='stops'){ toast('Para excluir um ponto de ônibus, toque nele no mapa.'); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
   $('#eSave').onclick = saveEdit;
   $('#mRoute').onclick = () => setMode('route');
   $('#mStops').onclick = () => setMode('stops');
-  $('#stopsList').oninput = e => { const i=e.target.dataset.i; if(i!==undefined && edit.stops[+i]) edit.stops[+i].name=e.target.value; };
-  $('#stopsList').onclick = e => { const b=e.target.closest('button[data-del]'); if(!b) return; push(); edit.stops.splice(+b.dataset.del,1); renderStops(); drawEdit(); updateInfo(); };
   setMode(edit.mode||'route');
 }
 function updateInfo(msg){
   const el = $('#eInfo'); if(!el || !edit) return;
   if(msg){ el.innerHTML = msg; return; }
   if(edit.mode==='stops'){
-    el.innerHTML = edit.stops.length ? `<b>${edit.stops.length} ponto(s) de ônibus.</b> Toque no mapa para marcar outro e arraste para mover. Edite os nomes na lista.` : 'Toque no mapa onde fica cada <b>ponto de ônibus</b> da linha. Depois dê um nome a cada um.';
+    el.innerHTML = `<b>${stopsLib.length} ponto(s) no mapa</b>, valem para todas as linhas. Toque no mapa para marcar um novo, toque num ponto para dar nome ou excluir, arraste para mover.`;
     return;
   }
   const n = edit.points.length;
@@ -370,21 +407,17 @@ function updateInfo(msg){
   else if(n===1) el.innerHTML = 'Agora toque nos próximos pontos do trajeto.';
   else el.innerHTML = `<b>${n} pontos</b> · ${fmtDist(edit.dist || cumulative(edit.geometry.length?edit.geometry:edit.points).at(-1))}. Toque no mapa para continuar, arraste um ponto para mover, toque num ponto para remover.`;
 }
-function push(){ hist.push({points:edit.points.map(p=>p.slice()), free:edit.free.slice(), stops:edit.stops.map(s=>({...s})), snap:edit.snap}); if(hist.length>60) hist.shift(); }
+function push(){ hist.push({points:edit.points.map(p=>p.slice()), free:edit.free.slice(), snap:edit.snap}); if(hist.length>60) hist.shift(); }
 function undo(){
   const h = hist.pop(); if(!h) return;
-  edit.points = h.points; edit.free = h.free || h.points.map(() => false); edit.stops = h.stops || []; edit.snap = h.snap; const s=$('#eSnap'); if(s) s.checked = edit.snap;
-  renderStops(); recompute();
+  edit.points = h.points; edit.free = h.free || h.points.map(() => false); edit.snap = h.snap; const s=$('#eSnap'); if(s) s.checked = edit.snap;
+  recompute();
 }
 function setMode(m){
   edit.mode=m;
   $('#mRoute').classList.toggle('on', m==='route'); $('#mStops').classList.toggle('on', m==='stops');
-  $('#stopsList').hidden = m!=='stops'; $('#straightRow').hidden = m==='stops'; $('#nextRow').hidden = m==='stops';
-  renderStops(); drawEdit(); updateInfo();
-}
-function renderStops(){
-  const box=$('#stopsList'); if(!box || !edit) return;
-  box.innerHTML = edit.stops.map((s,i) => `<div class="stoprow"><input type="text" data-i="${i}" value="${esc(s.name)}" maxlength="50" aria-label="Nome do ponto ${i+1}"><button data-del="${i}" aria-label="Remover ponto ${i+1}">✕</button></div>`).join('');
+  $('#straightRow').hidden = m==='stops'; $('#nextRow').hidden = m==='stops';
+  drawEdit(); drawStopsLayer(); updateInfo();
 }
 function drawEdit(){
   editLayer.clearLayers(); if(!edit) return;
@@ -403,22 +436,22 @@ function drawEdit(){
       const box = document.createElement('div');
       const mk = (label, fn) => { const b=document.createElement('button'); b.textContent=label; b.onclick = () => { map.closePopup(); push(); fn(); recompute(); }; box.appendChild(b); };
       if(i>0) mk(edit.free[i] ? 'Trecho até aqui: seguir ruas' : 'Trecho até aqui: linha reta', () => { edit.free[i] = !edit.free[i]; });
+      if(i<edit.points.length-1) mk('Apagar daqui para frente', () => { edit.points.splice(i+1); edit.free.splice(i+1); });
       mk('Remover ponto', () => { edit.points.splice(i,1); edit.free.splice(i,1); });
       L.popup({closeButton:false, offset:[0,-6]}).setLatLng(m.getLatLng()).setContent(box).openOn(map);
     });
-  });
-  edit.stops.forEach((s,i) => {
-    const sm = L.marker([s.lat,s.lng], {icon:stopIcon(), draggable:edit.mode==='stops', interactive:edit.mode==='stops', zIndexOffset:500}).addTo(editLayer);
-    sm.on('dragend', () => { push(); const ll=sm.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; });
-    sm.on('click', () => { const inp=document.querySelector('#stopsList input[data-i="'+i+'"]'); if(inp){ inp.focus(); inp.select(); } });
   });
 }
 let lastPopupClose=0; map.on('popupclose', () => { lastPopupClose=Date.now(); });
 map.on('click', e => {
   if(view!=='edit' || !edit) return;
   if(Date.now()-lastPopupClose<400) return;
+  if(edit.mode==='stops'){
+    const {lat,lng} = e.latlng;
+    if(nearStop(lat,lng,12)){ toast('Já existe um ponto aqui.'); return; }
+    stopsLib.push({id:uid(), name:'Ponto '+(stopsLib.length+1), lat, lng}); saveStops(); drawStopsLayer(); updateInfo(); return;
+  }
   push();
-  if(edit.mode==='stops'){ edit.stops.push({id:uid(), name:'Ponto '+(edit.stops.length+1), lat:e.latlng.lat, lng:e.latlng.lng}); renderStops(); drawEdit(); updateInfo(); return; }
   edit.points.push([e.latlng.lat, e.latlng.lng]); edit.free.push(edit.points.length>1 && edit.nextFree); recompute();
 });
 function abortRoute(){ if(ctrl) ctrl.abort(); clearTimeout(debounce); seq++; }
@@ -447,7 +480,7 @@ function saveEdit(){
   if(edit.points.length<2){ toast('Marque pelo menos 2 pontos.'); return; }
   const rec = {
     id: edit.id || uid(), name: (edit.name||'').trim() || 'Linha sem nome', color: edit.color, snap: edit.snap,
-    next: edit.next || null, points: edit.points, free: edit.free, stops: edit.stops, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
+    next: edit.next || null, points: edit.points, free: edit.free, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
   };
   const i = routes.findIndex(x => x.id===rec.id);
   if(i>=0) routes[i]=rec; else routes.push(rec);
@@ -500,8 +533,8 @@ function startNav(r, quiet){
   const g = r.geometry;
   nav = {route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
   nav.total = nav.cum.at(-1);
-  nav.stops = (r.stops||[]).map(s => ({...s, along: project(g, nav.cum, [s.lat,s.lng], 0, g.length-1).along})).sort((a,b) => a.along-b.along); nav.stopSaid = {};
-  view='nav'; overview.clearLayers(); editLayer.clearLayers();
+  nav.stops = stopsLib.map(s => { const pr = project(g, nav.cum, [s.lat,s.lng], 0, g.length-1); return {...s, along:pr.along, d:pr.d}; }).filter(s => s.d<=35).sort((a,b) => a.along-b.along); nav.stopSaid = {};
+  view='nav'; overview.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
   nav.base = L.polyline(g, {color:'#000', weight:10, opacity:.5, interactive:false}).addTo(navLayer);
   nav.rest = L.polyline(g, {color:r.color, weight:7, opacity:.95, interactive:false}).addTo(navLayer);
   nav.done = L.polyline([], {color:'#8190a3', weight:7, opacity:.9, interactive:false}).addTo(navLayer);
