@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rotas de ônibus</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1722">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Mapa em tela cheia, painel inferior para linhas/edição/GPS, cartão de instrução no topo. */
+:root{
+  --bg:#0f1722; --panel:#17212f; --panel2:#1f2c3f; --line:#2c3d55;
+  --text:#e8eef6; --muted:#9aabc0; --accent:#ffb020; --ok:#3ddc97; --bad:#ff5d5d;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;color-scheme:dark}
+#map{position:absolute;inset:0;background:#0b121b}
+button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:#1a1200;font-weight:700}
+button.danger{background:#3a1d22;color:#ffb3b3}
+button.ghost{background:transparent;color:var(--muted);padding:8px 10px;min-height:36px}
+button[disabled]{opacity:.45}
+
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:56%;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;
+  padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.45);z-index:900}
+#sheet h1{font-size:18px;margin:0}
+#sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.card{background:var(--panel2);border-radius:14px;padding:12px;margin-bottom:10px}
+.card .top{display:flex;align-items:center;gap:12px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.meta{flex:1;min-width:0}
+.meta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta small{color:var(--muted)}
+.card .sub{display:flex;gap:2px;margin-top:8px;flex-wrap:wrap}
+.empty{color:var(--muted);line-height:1.5;margin:8px 0 14px}
+.foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row>button{flex:1;min-width:92px}
+input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.swatches{display:flex;gap:10px;margin:12px 0}
+.swatches label{position:relative;width:34px;height:34px}
+.swatches input{position:absolute;opacity:0;inset:0;margin:0}
+.swatches span{display:block;width:100%;height:100%;border-radius:50%;border:3px solid transparent}
+.swatches input:checked+span{border-color:#fff}
+.swatches input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.switch{display:flex;align-items:center;gap:10px;margin:6px 0;color:var(--text)}
+.switch input{width:22px;height:22px;accent-color:var(--accent)}
+.info{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}
+.info b{color:var(--text)}
+.stats{display:flex;gap:18px;margin-bottom:4px}
+.stats div{display:flex;flex-direction:column}
+.stats b{font-size:22px;font-variant-numeric:tabular-nums}
+.stats small{color:var(--muted)}
+
+#hud{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;z-index:950;background:#0c1420;border:1px solid var(--line);
+  border-radius:16px;padding:12px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#hud[hidden]{display:none}
+#hud .arrow{font-size:40px;line-height:1;width:52px;text-align:center;color:var(--accent);flex:none}
+#hud .txt{min-width:0;flex:1}
+#hud .dist{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+#hud .what{font-size:16px;overflow:hidden;text-overflow:ellipsis}
+#hud .street{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud.off{border-color:var(--bad);background:#2a1216}
+#hud.off .arrow{color:var(--bad)}
+
+#fabs{position:absolute;right:10px;bottom:calc(var(--sheetH,220px) + 12px);z-index:920;display:flex;flex-direction:column;gap:10px}
+#fabs button{width:48px;height:48px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
+#fabs button.on{background:var(--accent);color:#1a1200}
+#fabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#toast{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:990;background:#000c;color:#fff;
+  padding:10px 14px;border-radius:12px;max-width:86%;text-align:center;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+
+.pt{width:26px;height:26px;border-radius:50%;background:#fff;color:#111;font-weight:700;font-size:12px;display:grid;place-items:center;border:3px solid var(--c,#ffb020);box-shadow:0 1px 6px #0008}
+.pt.end{background:var(--c,#ffb020);color:#111}
+.me{position:relative;width:22px;height:22px}
+.me i{position:absolute;inset:3px;border-radius:50%;background:#2f7bff;border:3px solid #fff;box-shadow:0 0 0 2px #2f7bff55,0 2px 8px #0009}
+.me b{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-bottom:12px solid #2f7bff;display:none}
+.me.dir b{display:block}
+.leaflet-container{font-family:var(--font)}
+.leaflet-control-attribution{font-size:10px!important}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hud" hidden>
+  <div class="arrow" id="hArrow">↑</div>
+  <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="fabs">
+  <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
+  <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
+</div>
+<section id="sheet" aria-live="polite"></section>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+/* ========== utilidades ========== */
+const $ = s => document.querySelector(s);
+const COLORS = ['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#c084fc','#2dd4bf'];
+const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
+const letter = i => i < 26 ? String.fromCharCode(65+i) : String(i+1);
+
+function hav(a,b){
+  const R=6371000, rad=Math.PI/180, dLat=(b[0]-a[0])*rad, dLng=(b[1]-a[1])*rad;
+  const s=Math.sin(dLat/2)**2 + Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function cumulative(line){ const c=[0]; for(let i=1;i<line.length;i++) c.push(c[i-1]+hav(line[i-1],line[i])); return c; }
+
+/* ponto mais próximo da linha, dentro do intervalo de segmentos [from,to) */
+function project(line, cum, p, from, to){
+  let best={d:Infinity,i:0,along:0};
+  const k=Math.cos(p[0]*Math.PI/180), m=111320;
+  for(let i=from;i<to;i++){
+    const a=line[i], b=line[i+1];
+    const ax=(a[1]-p[1])*k*m, ay=(a[0]-p[0])*m, bx=(b[1]-p[1])*k*m, by=(b[0]-p[0])*m;
+    const dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
+    const t=L2 ? Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L2)) : 0;
+    const d=Math.hypot(ax+t*dx, ay+t*dy);
+    if(d<best.d) best={d, i, along:cum[i]+t*Math.sqrt(L2)};
+  }
+  return best;
+}
+
+/* ========== dados (salvos só neste aparelho) ========== */
+const KEY='rotas.v1';
+function loadRoutes(){ try{ const r=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
+function saveRoutes(){ try{ localStorage.setItem(KEY, JSON.stringify(routes)); }catch(e){ toast('Não consegui salvar neste navegador.'); } }
+let routes = loadRoutes();
+const pref = {
+  get(k,d){ try{ const v=localStorage.getItem('rotas.'+k); return v===null?d:v; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('rotas.'+k, v); }catch(e){} }
+};
+
+/* ========== mapa ========== */
+const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([-20.4697,-54.6201], 12);
+const TILE = {
+  dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:20, crossOrigin:true, attribution:'© OpenStreetMap © CARTO'}),
+  light: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, crossOrigin:true, attribution:'© OpenStreetMap'})
+};
+let tileName = pref.get('tiles','dark'); if(!TILE[tileName]) tileName='dark';
+TILE[tileName].addTo(map);
+$('#bTiles').onclick = () => {
+  map.removeLayer(TILE[tileName]); tileName = tileName==='dark' ? 'light' : 'dark';
+  TILE[tileName].addTo(map); pref.set('tiles', tileName);
+};
+const overview = L.layerGroup().addTo(map);
+const editLayer = L.layerGroup().addTo(map);
+const navLayer = L.layerGroup().addTo(map);
+
+function toast(msg, ms=2600){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'), ms);
+}
+new ResizeObserver(() => document.documentElement.style.setProperty('--sheetH', $('#sheet').offsetHeight+'px')).observe($('#sheet'));
+
+/* ========== rota pelas ruas (OSRM público) ========== */
+function maneuverInfo(m){
+  const t=m.type, mod=m.modifier||'';
+  if(t==='depart'||t==='arrive'||t==='exit roundabout'||t==='exit rotary') return null;
+  if(t==='roundabout'||t==='rotary'||t==='roundabout turn'){
+    const n=m.exit; return {text: n ? `Na rotatória, pegue a ${n}ª saída` : 'Entre na rotatória', icon:'↻'};
+  }
+  if(mod==='uturn') return {text:'Faça o retorno', icon:'↶'};
+  if(mod==='straight'||mod==='') return null;
+  const side = mod.includes('left') ? 'à esquerda' : 'à direita';
+  const L = mod.includes('left');
+  if(t==='fork') return {text:`Na bifurcação, mantenha-se ${side}`, icon: L?'↖':'↗'};
+  if(mod.startsWith('slight')) return {text:`Mantenha-se ${side}`, icon: L?'↖':'↗'};
+  if(mod.startsWith('sharp')) return {text:`Faça curva fechada ${side}`, icon: L?'↰':'↱'};
+  return {text:`Vire ${side}`, icon: L?'↰':'↱'};
+}
+async function snapRoute(points, signal){
+  const coords = points.map(p => p[1].toFixed(6)+','+p[0].toFixed(6)).join(';');
+  const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
+  const res = await fetch(url, {signal});
+  if(!res.ok) throw new Error('osrm '+res.status);
+  const j = await res.json();
+  if(j.code!=='Ok' || !j.routes[0]) throw new Error('osrm '+j.code);
+  const r = j.routes[0];
+  const geometry = r.geometry.coordinates.map(c => [c[1], c[0]]);
+  const glen = cumulative(geometry).at(-1);
+  const k = r.distance ? glen/r.distance : 1;
+  const steps = []; let acc = 0;
+  r.legs.forEach(leg => leg.steps.forEach(s => {
+    const info = maneuverInfo(s.maneuver);
+    if(info) steps.push({at: acc*k, text: info.text, icon: info.icon, name: s.name||''});
+    acc += s.distance;
+  }));
+  return {geometry, steps, dist: glen};
+}
+
+/* ========== painel: lista de linhas ========== */
+let view='list';
+const sheet = $('#sheet');
+
+function routeLen(r){ return r.dist || cumulative(r.geometry||r.points).at(-1) || 0; }
+
+function renderList(){
+  view='list'; $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers();
+  drawOverview();
+  const cards = routes.map(r => `
+    <div class="card" data-id="${r.id}">
+      <div class="top">
+        <span class="dot" style="background:${r.color}"></span>
+        <div class="meta"><strong>${esc(r.name)}</strong><small>${fmtDist(routeLen(r))} · ${r.points.length} pontos${r.steps&&r.steps.length?' · com curvas guiadas':''}</small></div>
+        <button class="primary" data-act="go">Seguir</button>
+      </div>
+      <div class="sub">
+        <button class="ghost" data-act="see">Ver</button>
+        <button class="ghost" data-act="edit">Editar</button>
+        <button class="ghost" data-act="rev">Criar volta</button>
+        <button class="ghost" data-act="del">Excluir</button>
+      </div>
+    </div>`).join('');
+  sheet.innerHTML = `
+    <header><h1>Minhas linhas</h1><button class="primary" id="bNew">+ Nova linha</button></header>
+    ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>Nova linha</b> e marque no mapa os pontos por onde o ônibus passa. O app ajusta o desenho às ruas.</p>'}
+    <div class="foot">
+      <button class="ghost" id="bExp">Salvar backup</button>
+      <button class="ghost" id="bImp">Importar backup</button>
+    </div>`;
+  $('#bNew').onclick = () => startEdit(null);
+  $('#bExp').onclick = exportBackup;
+  $('#bImp').onclick = () => $('#fileIn').click();
+}
+sheet.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const id = b.closest('.card').dataset.id, r = routes.find(x => x.id===id); if(!r) return;
+  const act = b.dataset.act;
+  if(act==='go') startNav(r);
+  else if(act==='see'){ drawOverview(id); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
+  else if(act==='edit') startEdit(r);
+  else if(act==='rev') startEdit({name:r.name+' (volta)', color:r.color, snap:r.snap!==false, points:r.points.slice().reverse()}, true);
+  else if(act==='del'){
+    if(b.dataset.sure){ routes = routes.filter(x => x.id!==id); saveRoutes(); renderList(); }
+    else { b.dataset.sure='1'; b.textContent='Confirmar?'; b.classList.add('danger'); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.textContent='Excluir'; b.classList.remove('danger'); } }, 3500); }
+  }
+});
+function drawOverview(focusId){
+  overview.clearLayers();
+  routes.forEach(r => {
+    const dim = focusId && r.id!==focusId;
+    L.polyline(r.geometry, {color:r.color, weight: dim?3:6, opacity: dim?.35:.9}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview);
+  });
+}
+function exportBackup(){
+  const blob = new Blob([JSON.stringify({app:'rotas-onibus', v:1, routes}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'rotas-onibus-backup.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000); toast('Backup salvo na pasta de downloads.');
+}
+$('#fileIn').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value=''; if(!f) return;
+  try{
+    const j = JSON.parse(await f.text()); const list = Array.isArray(j) ? j : j.routes;
+    if(!Array.isArray(list)) throw 0;
+    let n=0;
+    list.forEach(r => { if(r && Array.isArray(r.points) && Array.isArray(r.geometry) && !routes.some(x=>x.id===r.id)){ routes.push(r); n++; } });
+    saveRoutes(); renderList(); toast(n ? `${n} linha(s) importada(s).` : 'Nada novo para importar.');
+  }catch(e){ toast('Arquivo inválido.'); }
+};
+
+/* ========== editor de linha ========== */
+let edit=null, hist=[], ctrl=null, seq=0, debounce=null;
+
+function startEdit(r, isNew){
+  stopNav(true);
+  edit = {
+    id: r && r.id || null,
+    name: r ? r.name : '',
+    color: r ? r.color : COLORS[routes.length % COLORS.length],
+    snap: r ? r.snap!==false : true,
+    points: r ? r.points.map(p=>p.slice()) : [],
+    geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
+    steps: r && r.steps ? r.steps : [], dist: r && r.dist || 0, snapped: !!(r && r.steps && r.steps.length)
+  };
+  hist=[]; view='edit'; $('#hud').hidden=true; overview.clearLayers();
+  renderEdit(); drawEdit();
+  if(edit.points.length>=2){ if(isNew || !edit.geometry.length) recompute(); map.fitBounds(L.latLngBounds(edit.points), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
+}
+function renderEdit(){
+  sheet.innerHTML = `
+    <header><h1>${edit.id?'Editar linha':'Nova linha'}</h1></header>
+    <input type="text" id="eName" placeholder="Nome (ex.: 100 Aero Rancho → Morenão)" value="${esc(edit.name)}" maxlength="60" aria-label="Nome da linha">
+    <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
+    <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
+    <p class="info" id="eInfo"></p>
+    <div class="row">
+      <button id="eUndo">Desfazer</button><button id="eClear">Limpar</button>
+      <button id="eCancel">Cancelar</button><button id="eSave" class="primary">Salvar</button>
+    </div>`;
+  $('#eName').oninput = e => edit.name = e.target.value;
+  sheet.querySelectorAll('input[name=col]').forEach(i => i.onchange = () => { edit.color=i.value; drawEdit(); });
+  $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); recompute(); };
+  $('#eUndo').onclick = undo;
+  $('#eClear').onclick = () => { if(edit.points.length){ push(); edit.points=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
+  $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
+  $('#eSave').onclick = saveEdit;
+  updateInfo();
+}
+function updateInfo(msg){
+  const el = $('#eInfo'); if(!el || !edit) return;
+  if(msg){ el.innerHTML = msg; return; }
+  const n = edit.points.length;
+  if(n===0) el.innerHTML = 'Toque no mapa para marcar o <b>início</b> da linha, depois os pontos por onde o ônibus passa, até o <b>fim</b>.';
+  else if(n===1) el.innerHTML = 'Agora toque nos próximos pontos do trajeto.';
+  else el.innerHTML = `<b>${n} pontos</b> · ${fmtDist(edit.dist || cumulative(edit.geometry.length?edit.geometry:edit.points).at(-1))}. Toque no mapa para continuar, arraste um ponto para mover, toque num ponto para remover.`;
+}
+function push(){ hist.push({points:edit.points.map(p=>p.slice()), snap:edit.snap}); if(hist.length>60) hist.shift(); }
+function undo(){
+  const h = hist.pop(); if(!h) return;
+  edit.points = h.points; edit.snap = h.snap; const s=$('#eSnap'); if(s) s.checked = edit.snap;
+  recompute();
+}
+function drawEdit(){
+  editLayer.clearLayers(); if(!edit) return;
+  const line = edit.geometry.length ? edit.geometry : edit.points;
+  if(line.length>1){
+    L.polyline(line, {color:'#000', weight:9, opacity:.45, interactive:false}).addTo(editLayer);
+    L.polyline(line, {color:edit.color, weight:6, opacity:.95, interactive:false}).addTo(editLayer);
+  }
+  edit.points.forEach((p,i) => {
+    const last = i===edit.points.length-1 && i>0, first = i===0;
+    const m = L.marker(p, {draggable:true, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13],
+      html:`<div class="pt ${last?'end':''}" style="--c:${edit.color}">${first?'A':last?'B':i+1}</div>`})}).addTo(editLayer);
+    m.on('dragend', () => { push(); const ll=m.getLatLng(); edit.points[i]=[ll.lat,ll.lng]; recompute(); });
+    m.on('click', () => { push(); edit.points.splice(i,1); recompute(); });
+  });
+}
+map.on('click', e => {
+  if(view!=='edit' || !edit) return;
+  push(); edit.points.push([e.latlng.lat, e.latlng.lng]); recompute();
+});
+function abortRoute(){ if(ctrl) ctrl.abort(); clearTimeout(debounce); seq++; }
+function recompute(){
+  if(!edit) return;
+  drawEdit(); updateInfo();
+  clearTimeout(debounce);
+  debounce = setTimeout(async () => {
+    if(!edit) return;
+    const pts = edit.points;
+    if(pts.length<2 || !edit.snap){ edit.geometry = pts.map(p=>p.slice()); edit.steps=[]; edit.dist = cumulative(pts).at(-1)||0; edit.snapped=false; drawEdit(); updateInfo(); return; }
+    if(ctrl) ctrl.abort(); ctrl = new AbortController(); const my = ++seq;
+    updateInfo('Ajustando às ruas…');
+    try{
+      const r = await snapRoute(pts, ctrl.signal); if(my!==seq || !edit) return;
+      edit.geometry=r.geometry; edit.steps=r.steps; edit.dist=r.dist; edit.snapped=true;
+    }catch(err){
+      if(err.name==='AbortError' || my!==seq || !edit) return;
+      edit.geometry = pts.map(p=>p.slice()); edit.steps=[]; edit.dist=cumulative(pts).at(-1)||0; edit.snapped=false;
+      toast('Sem conexão com o serviço de ruas. Desenhei linhas retas.');
+    }
+    drawEdit(); updateInfo();
+  }, 350);
+}
+function saveEdit(){
+  if(edit.points.length<2){ toast('Marque pelo menos 2 pontos.'); return; }
+  const rec = {
+    id: edit.id || uid(), name: (edit.name||'').trim() || 'Linha sem nome', color: edit.color, snap: edit.snap,
+    points: edit.points, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now()
+  };
+  const i = routes.findIndex(x => x.id===rec.id);
+  if(i>=0) routes[i]=rec; else routes.push(rec);
+  saveRoutes(); abortRoute();
+  const warn = edit.snap && !edit.snapped; edit=null; renderList();
+  toast(warn ? 'Salva sem as ruas ajustadas. Edite com internet para guiar as curvas.' : 'Linha salva.');
+}
+
+/* ========== GPS ========== */
+let gpsId=null, me=null, meMarker=null, meCircle=null, firstFix=false;
+function startGPS(){
+  if(gpsId!==null) return;
+  if(!navigator.geolocation){ toast('Este navegador não tem GPS.'); return; }
+  gpsId = navigator.geolocation.watchPosition(onPos, err => {
+    toast(err.code===1 ? 'Permita a localização no navegador para usar o GPS.' : 'Sem sinal de GPS por enquanto.');
+  }, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+}
+function onPos(pos){
+  const c = pos.coords;
+  me = {lat:c.latitude, lng:c.longitude, acc:c.accuracy, heading:c.heading, speed:c.speed};
+  const ll = [me.lat, me.lng];
+  if(!meMarker){
+    meMarker = L.marker(ll, {icon:L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:'<div class="me" id="meEl"><b></b><i></i></div>'}), interactive:false, zIndexOffset:1000}).addTo(map);
+    meCircle = L.circle(ll, {radius:me.acc, color:'#2f7bff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
+  } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
+  const el = $('#meEl');
+  if(el){ const dir = c.heading!=null && !isNaN(c.heading) && (c.speed||0)>1.2; el.classList.toggle('dir', dir); if(dir) el.style.transform=`rotate(${c.heading}deg)`; }
+  if(!firstFix){ firstFix=true; if(view==='list' && !routes.length) map.setView(ll, 16); }
+  if(nav) navUpdate();
+}
+$('#bLocate').onclick = () => {
+  startGPS();
+  if(nav){ nav.follow=true; $('#bLocate').classList.add('on'); if(me) map.setView([me.lat,me.lng], Math.max(map.getZoom(),16)); }
+  else if(me) map.setView([me.lat,me.lng], 16);
+  else toast('Procurando sua posição…');
+};
+
+/* ========== navegação seguindo a linha ========== */
+let nav=null, wake=null, voiceOn = pref.get('voz','1')==='1';
+function say(t){
+  if(!voiceOn || !('speechSynthesis' in window)) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='pt-BR'; speechSynthesis.speak(u); }catch(e){}
+}
+async function lockScreen(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange', () => { if(nav && document.visibilityState==='visible') lockScreen(); });
+
+function startNav(r){
+  stopNav(true); startGPS(); lockScreen();
+  const g = r.geometry;
+  nav = {route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
+  nav.total = nav.cum.at(-1);
+  view='nav'; overview.clearLayers(); editLayer.clearLayers();
+  nav.base = L.polyline(g, {color:'#000', weight:10, opacity:.5, interactive:false}).addTo(navLayer);
+  nav.rest = L.polyline(g, {color:r.color, weight:7, opacity:.95, interactive:false}).addTo(navLayer);
+  nav.done = L.polyline([], {color:'#8190a3', weight:7, opacity:.9, interactive:false}).addTo(navLayer);
+  const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
+  mk(g[0],'A'); mk(g.at(-1),'B');
+  map.on('dragstart', onUserDrag);
+  $('#bLocate').classList.add('on');
+  $('#hud').hidden=false; $('#hud').classList.remove('off');
+  setHud('↑', fmtDist(nav.total), 'Siga a linha no mapa', r.name);
+  map.fitBounds(L.latLngBounds(g), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, 260]});
+  renderNav();
+  say('Navegação iniciada. ' + r.name);
+  if(me) navUpdate();
+}
+function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove('on'); } }
+function stopNav(silent){
+  if(!nav) return;
+  map.off('dragstart', onUserDrag); navLayer.clearLayers(); nav=null;
+  try{ if(wake) wake.release(); }catch(e){} wake=null;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  $('#bLocate').classList.remove('on'); $('#hud').hidden=true;
+  if(!silent) renderList();
+}
+function renderNav(){
+  const r = nav.route;
+  sheet.innerHTML = `
+    <header><h1 style="display:flex;gap:10px;align-items:center"><span class="dot" style="background:${r.color}"></span>${esc(r.name)}</h1></header>
+    <div class="stats"><div><b id="nRest">--</b><small>restante</small></div><div><b id="nSpeed">--</b><small>km/h</small></div><div><b id="nGps">--</b><small>precisão GPS</small></div></div>
+    <p class="info" id="nInfo">Aguardando sinal de GPS…</p>
+    <div class="row">
+      <button id="nVoice">${voiceOn?'Voz ligada':'Voz desligada'}</button>
+      <button id="nFit">Ver linha toda</button>
+      <button id="nStop" class="danger">Parar</button>
+    </div>`;
+  $('#nVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); $('#nVoice').textContent = voiceOn?'Voz ligada':'Voz desligada'; if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
+  $('#nFit').onclick = () => { nav.follow=false; $('#bLocate').classList.remove('on'); map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]}); };
+  $('#nStop').onclick = () => stopNav(false);
+}
+function setHud(arrow, dist, what, street){
+  $('#hArrow').textContent=arrow; $('#hDist').textContent=dist; $('#hWhat').textContent=what; $('#hStreet').textContent=street||'';
+}
+function navUpdate(){
+  if(!nav || !me) return;
+  const r=nav.route, g=r.geometry, p=[me.lat,me.lng];
+  let pr = project(g, nav.cum, p, Math.max(0,nav.idx-3), Math.min(g.length-1, nav.idx+150));
+  if(pr.d>80){ const full=project(g, nav.cum, p, 0, g.length-1); if(full.d<pr.d) pr=full; }
+  nav.idx=pr.i; nav.along=pr.along;
+  const remaining = Math.max(0, nav.total - nav.along);
+  const offRoute = pr.d > 60;
+  nav.off = offRoute ? nav.off+1 : 0;
+  const hud = $('#hud');
+  $('#nRest').textContent = fmtDist(remaining);
+  $('#nSpeed').textContent = me.speed!=null && !isNaN(me.speed) ? Math.round(me.speed*3.6) : '--';
+  $('#nGps').textContent = '±' + Math.round(me.acc) + ' m';
+
+  // parte já percorrida em cinza
+  const upto = g.slice(0, nav.idx+1); upto.push(p);
+  nav.done.setLatLngs(upto); nav.rest.setLatLngs([p].concat(g.slice(nav.idx+1)));
+
+  if(nav.follow) map.panTo(p, {animate:true, duration:.6});
+
+  if(nav.off>=2){
+    hud.classList.add('off'); nav.wasOff=true;
+    setHud('!', fmtDist(pr.d), 'Fora do trajeto', 'Volte para a linha no mapa');
+    $('#nInfo').textContent='Você está fora do trajeto desta linha.';
+    const now=Date.now(); if(now-nav.offSaid>25000){ nav.offSaid=now; say('Você saiu do trajeto'); try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){} }
+    return;
+  }
+  hud.classList.remove('off');
+  if(nav.wasOff && !offRoute){ nav.wasOff=false; say('De volta ao trajeto'); }
+
+  if(remaining<40 && nav.along>20){
+    if(!nav.arrived){ nav.arrived=true; say('Você chegou ao fim da linha'); try{navigator.vibrate&&navigator.vibrate(400);}catch(e){} }
+    setHud('●','Fim','Você chegou ao fim da linha',''); $('#nInfo').textContent='Chegou ao destino.'; return;
+  }
+  const steps = r.steps||[];
+  const ni = steps.findIndex(s => s.at > nav.along + 15);
+  if(ni<0){
+    setHud('↑', fmtDist(remaining), 'Siga em frente até o fim da linha', '');
+    $('#nInfo').textContent='Sem mais curvas até o fim.';
+  } else {
+    const s=steps[ni], d=s.at-nav.along;
+    setHud(s.icon, fmtDist(d), s.text, s.name);
+    $('#nInfo').innerHTML = `<b>${esc(s.text)}</b>${s.name?' em '+esc(s.name):''}`;
+    const f = nav.flags[ni] || (nav.flags[ni]={});
+    const phrase = s.text + (s.name ? ' em '+s.name : '');
+    if(d<=35 && !f.now){ f.now=f.mid=f.far=true; say(phrase+' agora'); }
+    else if(d<=130 && !f.mid){ f.mid=f.far=true; say('Em 100 metros, '+phrase); }
+    else if(d<=420 && !f.far){ f.far=true; say('Em 400 metros, '+phrase); }
+  }
+}
+
+/* ========== início ========== */
+renderList();
+if(routes.length){ const all = routes.flatMap(r=>r.geometry); map.fitBounds(L.latLngBounds(all), {padding:[30,30], paddingBottomRight:[30, 280]}); }
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+</script>
+</body>
+</html>
