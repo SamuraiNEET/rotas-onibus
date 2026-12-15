@@ -44,7 +44,7 @@ button[disabled]{opacity:.45}
 .row>button{flex:1;min-width:92px}
 select{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:44px}
 #nextRow label{display:block;color:var(--muted);font-size:14px;margin:10px 0 6px}
-input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
 .swatches{display:flex;gap:10px;margin:12px 0}
 .swatches label{position:relative;width:34px;height:34px}
 .swatches input{position:absolute;opacity:0;inset:0;margin:0}
@@ -102,6 +102,9 @@ input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--pane
 .stp svg{width:14px;height:14px;fill:#fff}
 #hud .stop{font-size:13px;color:#7db4ff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ver{color:var(--muted);font-size:12px;margin:10px 0 0}
+.sync{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sync input{margin-top:8px}
+.sync .row{margin-top:8px}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -121,6 +124,7 @@ input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--pane
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 'use strict';
 /* ========== utilidades ========== */
@@ -157,7 +161,12 @@ function project(line, cum, p, from, to){
 /* ========== dados (salvos só neste aparelho) ========== */
 const KEY='rotas.v1';
 function loadRoutes(){ try{ const r=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
-function saveRoutes(){ try{ localStorage.setItem(KEY, JSON.stringify(routes)); }catch(e){ toast('Não consegui salvar neste navegador.'); } }
+const sync = {on: !!window.FIREBASE_CONFIG, ready:false, user:null, db:null, err:'', busy:false};
+let known = (() => { try{ return JSON.parse(localStorage.getItem('rotas.sync.known')) || {}; }catch(e){ return {}; } })();
+function knownSave(){ try{ localStorage.setItem('rotas.sync.known', JSON.stringify(known)); }catch(e){} }
+let pushTimer=null, unsubs=[];
+function writeRoutes(){ try{ localStorage.setItem(KEY, JSON.stringify(routes)); }catch(e){ toast('Não consegui salvar neste navegador.'); } }
+function saveRoutes(){ writeRoutes(); syncPush(); }
 let routes = loadRoutes();
 const pref = {
   get(k,d){ try{ const v=localStorage.getItem('rotas.'+k); return v===null?d:v; }catch(e){ return d; } },
@@ -168,7 +177,8 @@ const pref = {
 const SKEY='rotas.stops.v1';
 function loadStops(){ try{ const r=JSON.parse(localStorage.getItem(SKEY)); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
 let stopsLib = loadStops();
-function saveStops(){ try{ localStorage.setItem(SKEY, JSON.stringify(stopsLib)); }catch(e){ toast('Não consegui salvar os pontos.'); } }
+function writeStops(){ try{ localStorage.setItem(SKEY, JSON.stringify(stopsLib)); }catch(e){ toast('Não consegui salvar os pontos.'); } }
+function saveStops(){ writeStops(); syncPush(); }
 function nearStop(lat,lng,maxM){ return stopsLib.find(s => hav([s.lat,s.lng],[lat,lng])<=maxM); }
 function addToLib(s){ if(nearStop(s.lat,s.lng,12)) return false; stopsLib.push({id:s.id||uid(), name:s.name||'Ponto', lat:s.lat, lng:s.lng}); return true; }
 if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s => addToLib(s))); saveStops(); pref.set('stopsMig','1'); }
@@ -301,10 +311,12 @@ function renderList(){
       <button class="ghost" id="bExp">Salvar backup</button>
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
-    <p class="ver">Versão 7</p>`;
+    ${syncHtml()}
+    <p class="ver">Versão 8</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click();
+  bindSync();
 }
 sheet.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if(!b) return;
@@ -643,9 +655,115 @@ function showNextStop(){
   if(d<=150 && !nav.stopSaid[s.id]){ nav.stopSaid[s.id]=true; say('Ponto de ônibus: ' + s.name); }
 }
 
+/* ========== sincronização entre aparelhos (Firebase) ========== */
+function loadScript(src){ return new Promise((ok, fail) => { const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=fail; document.head.appendChild(s); }); }
+function authMsg(e){
+  const c = e && e.code || '';
+  if(c==='auth/invalid-credential' || c==='auth/wrong-password' || c==='auth/user-not-found') return 'E-mail ou senha incorretos.';
+  if(c==='auth/email-already-in-use') return 'Esse e-mail já tem conta. Toque em Entrar.';
+  if(c==='auth/weak-password') return 'Senha fraca. Use pelo menos 6 caracteres.';
+  if(c==='auth/invalid-email') return 'E-mail inválido.';
+  if(c==='auth/network-request-failed') return 'Sem internet.';
+  if(c==='auth/operation-not-allowed') return 'Ative o login por e-mail e senha no Firebase.';
+  return 'Não deu certo (' + (c || 'erro') + ').';
+}
+function syncHtml(){
+  if(!sync.on) return '';
+  if(!sync.ready) return '<div class="sync"><p class="info">Sincronização: conectando…</p></div>';
+  if(!sync.db) return `<div class="sync"><p class="info">${esc(sync.err || 'Sincronização indisponível agora.')}</p></div>`;
+  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sOut">Sair</button></div></div>`;
+  return `<div class="sync"><p class="info"><b>Sincronizar PC e celular.</b> Use o mesmo e-mail e senha nos dois. Na primeira vez, toque em Criar conta.</p>
+    <input type="email" id="sEmail" placeholder="E-mail" autocomplete="email" aria-label="E-mail">
+    <input type="password" id="sPass" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" aria-label="Senha">
+    <div class="row"><button class="primary" id="sIn">Entrar</button><button id="sNew">Criar conta</button></div></div>`;
+}
+function bindSync(){
+  const a = (id, fn) => { const b=$(id); if(b) b.onclick = fn; };
+  a('#sIn', () => doAuth('in')); a('#sNew', () => doAuth('new'));
+  a('#sOut', async () => { try{ await firebase.auth().signOut(); known = {}; knownSave(); toast('Saiu da sincronização. Seus dados continuam neste aparelho.'); }catch(e){} });
+}
+async function doAuth(mode){
+  const email = $('#sEmail').value.trim(), pass = $('#sPass').value;
+  if(!email || !pass){ toast('Preencha e-mail e senha.'); return; }
+  try{
+    const au = firebase.auth();
+    if(mode==='new') await au.createUserWithEmailAndPassword(email, pass); else await au.signInWithEmailAndPassword(email, pass);
+    toast('Sincronizando…');
+  }catch(e){ toast(authMsg(e), 4000); }
+}
+async function syncInit(){
+  if(!sync.on) return;
+  try{
+    const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    await loadScript(base + 'firebase-app-compat.js'); await loadScript(base + 'firebase-auth-compat.js'); await loadScript(base + 'firebase-firestore-compat.js');
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    sync.db = firebase.firestore();
+    firebase.auth().onAuthStateChanged(u => {
+      sync.user = u; sync.ready = true; sync.err = '';
+      if(u) startListen(); else stopListen();
+      if(view==='list') renderList();
+    });
+  }catch(e){ sync.ready = true; sync.err = 'Sincronização indisponível (sem internet?).'; if(view==='list') renderList(); }
+}
+function stopListen(){ unsubs.forEach(f => { try{ f(); }catch(e){} }); unsubs = []; }
+function startListen(){
+  stopListen();
+  const base = sync.db.collection('users').doc(sync.user.uid);
+  const onErr = e => { sync.err = 'Erro ao sincronizar (' + (e.code || '') + ').'; if(view==='list') renderList(); };
+  unsubs.push(base.collection('routes').onSnapshot(s => { applyRemote('r', s); syncPush(); }, onErr));
+  unsubs.push(base.collection('stops').onSnapshot(s => { applyRemote('s', s); syncPush(); }, onErr));
+}
+function syncPush(){ if(!sync.user) return; clearTimeout(pushTimer); pushTimer = setTimeout(doPush, 600); }
+async function doPush(){
+  if(!sync.user || !sync.db) return;
+  if(sync.busy){ syncPush(); return; }
+  sync.busy = true;
+  try{
+    const base = sync.db.collection('users').doc(sync.user.uid), jobs = [], seen = new Set();
+    const put = (kind, item) => {
+      const k = kind + ':' + item.id, str = JSON.stringify(item); seen.add(k);
+      if(known[k] && !known[k].deleted && known[k].str===str) return;
+      const u = Date.now();
+      jobs.push(base.collection(kind==='r' ? 'routes' : 'stops').doc(item.id).set({data:str, u, deleted:false}).then(() => { known[k] = {str, u}; }));
+    };
+    routes.forEach(r => put('r', r)); stopsLib.forEach(s => put('s', s));
+    Object.keys(known).forEach(k => {
+      if(seen.has(k) || known[k].deleted) return;
+      const u = Date.now();
+      jobs.push(base.collection(k[0]==='r' ? 'routes' : 'stops').doc(k.slice(2)).set({data:'', u, deleted:true}).then(() => { known[k] = {deleted:true, u}; }));
+    });
+    await Promise.all(jobs); knownSave();
+    if(sync.err){ sync.err=''; if(view==='list') renderList(); }
+  }catch(e){ sync.err = 'Sem conexão. Tento de novo quando voltar.'; }
+  sync.busy = false;
+}
+function applyRemote(kind, snap){
+  let changed = false;
+  snap.docChanges().forEach(ch => {
+    if(ch.type==='removed') return;
+    const id = ch.doc.id, d = ch.doc.data(), k = kind + ':' + id, list = kind==='r' ? routes : stopsLib;
+    if(known[k] && known[k].u >= d.u) return;
+    const cur = list.find(x => x.id===id);
+    if(cur && known[k] && !known[k].deleted && JSON.stringify(cur)!==known[k].str) return;   // alteração local ainda não enviada vence
+    if(d.deleted){
+      if(cur){ const nl = list.filter(x => x.id!==id); if(kind==='r') routes = nl; else stopsLib = nl; changed = true; }
+      known[k] = {deleted:true, u:d.u}; return;
+    }
+    let obj; try{ obj = JSON.parse(d.data); }catch(e){ return; }
+    if(cur){ const i = list.indexOf(cur); list[i] = obj; } else list.push(obj);
+    known[k] = {str:d.data, u:d.u}; changed = true;
+  });
+  if(changed){
+    writeRoutes(); writeStops(); knownSave();
+    if(view==='list') renderList(); else if(view==='edit') drawStopsLayer();
+  }
+}
+window.addEventListener('online', syncPush);
+
 /* ========== início ========== */
 renderList();
 if(routes.length){ const all = routes.flatMap(r=>r.geometry); map.fitBounds(L.latLngBounds(all), {padding:[30,30], paddingBottomRight:[30, 280]}); }
+syncInit();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
 </body>
