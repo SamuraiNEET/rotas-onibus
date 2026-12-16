@@ -489,9 +489,10 @@ function renderList(){
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
-      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button></div>` : ''}
+      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="share">Enviar para outra conta</button></div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
+    ${inboxHtml()}
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
     <div class="foot">
@@ -499,7 +500,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 12</p>`;
+    <p class="ver">Versão 13</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec;
   $('#bExp').onclick = exportBackup;
@@ -507,6 +508,8 @@ function renderList(){
   bindSync();
 }
 sheet.addEventListener('click', e => {
+  const sb = e.target.closest('button[data-sh]');
+  if(sb){ const sh = (sync.inbox||[]).find(x => x.id===sb.dataset.sid); if(sh) sb.dataset.sh==='imp' ? importShare(sh) : dropShare(sh.id, true); return; }
   const lb = e.target.closest('button[data-lact]');
   if(lb){
     const key = lb.closest('.card').dataset.line, items = routes.filter(r => lineKey(r)===key), act = lb.dataset.lact;
@@ -515,6 +518,7 @@ sheet.addEventListener('click', e => {
       openLine = openLine===key ? null : key; renderList();
       if(openLine && items.length) map.fitBounds(L.latLngBounds(items.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
     }
+    else if(act==='share') shareLine(key);
     else if(act==='add' && items.length) startEdit({line:items[0].line, type:'ida', label:'', color:items[0].color, snap:true, points:[], free:[]});
     return;
   }
@@ -1103,6 +1107,42 @@ async function syncInit(){
     });
   }catch(e){ sync.ready = true; sync.err = 'Sincronização indisponível (sem internet?).'; if(view==='list') renderList(); }
 }
+/* ---- enviar linha para outra conta ---- */
+function inboxHtml(){
+  const l = sync.inbox || []; if(!l.length) return '';
+  return '<div class="card"><strong>Linhas recebidas</strong>' + l.map(x => {
+    let n = 0; try{ n = JSON.parse(x.data).routes.length; }catch(e){}
+    return `<div class="var"><div class="vtop"><span class="vl">Linha ${esc(x.line)}</span><small>${n} trajeto(s)</small></div><small>de ${esc(x.from)}</small>
+      <div class="sub"><button class="primary" data-sh="imp" data-sid="${esc(x.id)}">Importar</button><button class="ghost" data-sh="no" data-sid="${esc(x.id)}">Recusar</button></div></div>`; }).join('') + '</div>';
+}
+async function shareLine(key){
+  if(!sync.user){ toast('Entre na sincronização (no fim da lista) para poder enviar.', 4500); return; }
+  const items = routes.filter(r => lineKey(r)===key); if(!items.length) return;
+  const to = (prompt('E-mail da conta que vai receber a linha ' + items[0].line + ':', pref.get('shareTo','')) || '').trim().toLowerCase();
+  if(!to) return;
+  if(!/^\S+@\S+\.\S+$/.test(to)){ toast('E-mail inválido.'); return; }
+  if(to===String(sync.user.email).toLowerCase()){ toast('Esse é o seu próprio e-mail. A sua conta já sincroniza sozinha.', 4500); return; }
+  const near = st => items.some(r => r.geometry.some(g => hav([st.lat,st.lng], g) <= 35));
+  const st = stopsLib.filter(near), data = JSON.stringify({routes:items, stops:st});
+  if(data.length > 900000){ toast('Linha grande demais para enviar.', 4000); return; }
+  try{
+    await sync.db.collection('shares').add({to, from:sync.user.email, fromUid:sync.user.uid, line:items[0].line, data, ts:Date.now()});
+    pref.set('shareTo', to); toast('Enviei a linha ' + items[0].line + ' para ' + to + '. Ela aparece lá em "Linhas recebidas".', 6000);
+  }catch(e){ toast(e.code==='permission-denied' ? 'O Firebase ainda não liberou o envio (falta atualizar as regras).' : 'Não consegui enviar (sem internet?).', 6000); }
+}
+function importShare(sh){
+  let d; try{ d = JSON.parse(sh.data); }catch(e){ toast('Envio corrompido.'); return; }
+  const base = Date.now();
+  (d.routes||[]).forEach((r,i) => { routes.push({...r, id:uid(), savedAt:base+i}); });
+  let ns = 0; (d.stops||[]).forEach(s => { if(addToLib(s)) ns++; });
+  migrateRoutes(); saveRoutes(); saveStops(); dropShare(sh.id, false);
+  openLine = lineKey({line:sh.line}); toast('Importei a linha ' + sh.line + ' (' + (d.routes||[]).length + ' trajetos, ' + ns + ' pontos novos).', 5000); renderList();
+}
+async function dropShare(id, say){
+  sync.inbox = (sync.inbox||[]).filter(x => x.id!==id);
+  try{ await sync.db.collection('shares').doc(id).delete(); if(say) toast('Recusado.'); }catch(e){}
+  if(view==='list') renderList();
+}
 function stopListen(){ unsubs.forEach(f => { try{ f(); }catch(e){} }); unsubs = []; }
 function startListen(){
   stopListen();
@@ -1110,6 +1150,11 @@ function startListen(){
   const onErr = e => { sync.err = 'Erro ao sincronizar (' + (e.code || '') + ').'; if(view==='list') renderList(); };
   unsubs.push(base.collection('routes').onSnapshot(s => { applyRemote('r', s); syncPush(); }, onErr));
   unsubs.push(base.collection('stops').onSnapshot(s => { applyRemote('s', s); syncPush(); }, onErr));
+  sync.inbox = [];
+  unsubs.push(sync.db.collection('shares').where('to','==',String(sync.user.email||'').toLowerCase()).onSnapshot(s => {
+    sync.inbox = s.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.ts||0)-(a.ts||0)); sync.shareErr = '';
+    if(view==='list') renderList();
+  }, e => { sync.shareErr = e.code || 'erro'; }));
 }
 function syncPush(){ if(!sync.user) return; clearTimeout(pushTimer); pushTimer = setTimeout(doPush, 600); }
 async function doPush(){
