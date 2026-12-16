@@ -125,6 +125,14 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .badge.volta{background:#4a3a1c;color:#ffd48a}
 .sinfo{font-size:13px;color:var(--muted);text-align:center}
 .hdr-btns{display:flex;gap:8px}
+.seg button{font-size:14px}
+.pal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.pal button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;min-height:58px}
+.pal button.on{background:var(--accent);color:#1a1200;font-weight:700}
+.pal b{font-size:22px;line-height:1}.pal small{font-size:12px}
+.trn{width:26px;height:26px;border-radius:50%;background:#7c3aed;color:#fff;font-size:16px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 6px #0008;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1));transition:transform .6s linear}
+.arr{width:0;height:0;border:6px solid transparent;border-bottom:12px solid #fff;margin:-6px 0 0 -6px;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000)}
+#eFree{margin-top:8px;width:100%}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -156,6 +164,16 @@ const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
 const stopIcon = () => L.divIcon({className:'', iconSize:[24,24], iconAnchor:[12,12], html:'<div class="stp"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/></svg></div>'});
+const TURN = {
+  'straight':   {icon:'↑', label:'Em frente', text:'Siga em frente'},
+  'open-left':  {icon:'↖', label:'Aberta esq.', text:'Faça a curva aberta à esquerda'},
+  'open-right': {icon:'↗', label:'Aberta dir.', text:'Faça a curva aberta à direita'},
+  'sharp-left': {icon:'↰', label:'Fechada esq.', text:'Faça a curva fechada à esquerda'},
+  'sharp-right':{icon:'↱', label:'Fechada dir.', text:'Faça a curva fechada à direita'},
+  'uturn':      {icon:'↶', label:'Retorno', text:'Faça o retorno'}
+};
+const flipTurn = k => k.includes('left') ? k.replace('left','right') : k.includes('right') ? k.replace('right','left') : k;
+const turnIcon = k => L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="trn">${(TURN[k]||TURN.straight).icon}</div>`});
 const letter = i => i < 26 ? String.fromCharCode(65+i) : String(i+1);
 
 function hav(a,b){
@@ -252,6 +270,25 @@ const overview = L.layerGroup().addTo(map);
 const editLayer = L.layerGroup().addTo(map);
 const navLayer = L.layerGroup().addTo(map);
 const stopsLayer = L.layerGroup().addTo(map);
+const arrowLayer = L.layerGroup().addTo(map);
+let arrowSrc = [];
+function setArrows(list){ arrowSrc = list; drawArrows(); }
+function drawArrows(){
+  arrowLayer.clearLayers();
+  if(!arrowSrc.length || view==='nav' || view==='rec') return;
+  const mpp = 156543.03 * Math.cos(map.getCenter().lat*Math.PI/180) / Math.pow(2, map.getZoom());
+  let step = Math.max(30, 110*mpp), total = arrowSrc.reduce((s,x) => s + (x.g.length>1 ? cumulative(x.g).at(-1) : 0), 0);
+  if(total/step > 160) step = total/160;
+  arrowSrc.forEach(({g}) => {
+    if(g.length<2) return; const cum = cumulative(g); let next = step/2;
+    for(let i=1;i<g.length;i++) while(cum[i]>=next){
+      const t = (next-cum[i-1]) / ((cum[i]-cum[i-1]) || 1), a=g[i-1], b=g[i];
+      L.marker([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t], {interactive:false, keyboard:false, icon:L.divIcon({className:'', iconSize:[0,0], html:`<div class="arr" style="transform:rotate(${bearing(a,b).toFixed(0)}deg)"></div>`})}).addTo(arrowLayer);
+      next += step;
+    }
+  });
+}
+map.on('zoomend', drawArrows);
 let showStops = pref.get('showStops2','0')==='1';
 $('#bStops').classList.toggle('on', showStops);
 $('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops2', showStops?'1':'0'); $('#bStops').classList.toggle('on', showStops); drawStopsLayer(); toast(showStops ? 'Pontos de ônibus visíveis.' : 'Pontos de ônibus ocultos.'); };
@@ -327,21 +364,22 @@ async function snapRoute(points, signal){
     if(info) steps.push({at: acc*k, text: info.text, icon: info.icon, name: s.name||''});
     acc += s.distance;
   }));
-  return {geometry, steps, dist: glen};
+  return {geometry, steps, dist: glen, legs: r.legs.map(l => l.distance)};
 }
 
 async function buildRoute(points, free, signal){
-  let geometry = [points[0].slice()], steps = [], i = 1;
+  let geometry = [points[0].slice()], steps = [], legs = [], i = 1;
   while(i < points.length){
     if(free[i]){ geometry.push(points[i].slice()); i++; continue; }
     let j = i; while(j+1 < points.length && !free[j+1]) j++;
     const r = await snapRoute(points.slice(i-1, j+1), signal);
+    r.legs.forEach((d, k) => { legs[i+k] = {routed:d, straight:hav(points[i+k-1], points[i+k])}; });
     const off = cumulative(geometry.concat([r.geometry[0]])).at(-1);
     r.steps.forEach(s => steps.push({...s, at: s.at+off}));
     geometry = geometry.concat(r.geometry);
     i = j+1;
   }
-  return {geometry, steps, dist: cumulative(geometry).at(-1)};
+  return {geometry, steps, dist: cumulative(geometry).at(-1), legs};
 }
 
 /* ========== desvios (trajetos diferentes gravados pelo GPS) ========== */
@@ -435,12 +473,12 @@ function variantsHtml(g){
     </div>`).join('');
 }
 function drawLine(key){
-  overview.clearLayers();
+  overview.clearLayers(); setArrows(routes.filter(r => lineKey(r)===key).map(r => ({g:r.geometry})));
   routes.filter(r => lineKey(r)===key).forEach(r => L.polyline(r.geometry, {color:r.color, weight:r.type==='volta'?5:6, opacity:.9, dashArray:r.type==='volta'?'12 8':null}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview));
 }
 function renderList(){
   view='list'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); resetStage(); $('#bCompass').hidden=true;
-  overview.clearLayers(); if(openLine) drawLine(openLine);
+  overview.clearLayers(); if(openLine) drawLine(openLine); else setArrows([]);
   drawStopsLayer();
   const cards = groupLines().map(g => {
     const vol = g.items.filter(r => r.type==='volta').length, ida = g.items.length - vol, open = openLine===g.key;
@@ -461,7 +499,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 11</p>`;
+    <p class="ver">Versão 12</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec;
   $('#bExp').onclick = exportBackup;
@@ -486,15 +524,15 @@ sheet.addEventListener('click', e => {
   if(act==='det') renderDetours(id);
   else if(act==='see'){ drawOverview(id); drawDetours(r, overview); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
   else if(act==='edit') startEdit(r);
-  else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice()}, true);
-  else if(act==='rev') startEdit({line:r.line, type:r.type==='volta' ? 'ida' : 'volta', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k])}, true);
+  else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice(), turns:(r.turns||[]).map(t => ({...t, id:uid()}))}, true);
+  else if(act==='rev') startEdit({line:r.line, type:r.type==='volta' ? 'ida' : 'volta', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), turns:(r.turns||[]).map(t => ({...t, id:uid(), k:flipTurn(t.k)}))}, true);
   else if(act==='del'){
     if(b.dataset.sure){ routes = routes.filter(x => x.id!==id); saveRoutes(); renderList(); }
     else { b.dataset.sure='1'; b.textContent='Confirmar?'; b.classList.add('danger'); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.textContent='Excluir'; b.classList.remove('danger'); } }, 3500); }
   }
 });
 function drawOverview(focusId){
-  overview.clearLayers(); const r = routes.find(x => x.id===focusId); if(!r) return;
+  overview.clearLayers(); const r = routes.find(x => x.id===focusId); setArrows(r ? [{g:r.geometry}] : []); if(!r) return;
   L.polyline(r.geometry, {color:r.color, weight:6, opacity:.95}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview);
 }
 function drawRefs(exceptId, line){ overview.clearLayers(); routes.forEach(r => { if(r.id!==exceptId && lineKey({line})===lineKey(r)) L.polyline(r.geometry, {color:r.color, weight:3, opacity:.4, interactive:false}).addTo(overview); }); }
@@ -537,7 +575,7 @@ function renderCombo(key){
     <div class="seg"><button id="cStartIda" class="${c.start==='ida'?'on':''}">Ida</button><button id="cStartVolta" class="${c.start==='volta'?'on':''}">Volta</button></div>
     <button class="primary" id="cGo" style="width:100%;margin-top:14px">Iniciar</button>`;
   const draw = () => {
-    overview.clearLayers();
+    overview.clearLayers(); setArrows([c.ida, c.volta].map(id => routes.find(x => x.id===id)).filter(Boolean).map(r => ({g:r.geometry})));
     [['ida', c.ida], ['volta', c.volta]].forEach(([t, id]) => { const r = routes.find(x => x.id===id); if(r) L.polyline(r.geometry, {color:r.color, weight:t==='volta'?5:6, opacity:.9, dashArray:t==='volta'?'12 8':null}).addTo(overview); });
   };
   draw();
@@ -567,7 +605,7 @@ function startEdit(r, isNew){
     snap: r ? r.snap!==false : true,
     points: r ? r.points.map(p=>p.slice()) : [],
     free: r ? r.points.map((_,k) => !!(r.free||[])[k]) : [], nextFree:false,
-    mode:'route',
+    mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'open-right', longLeg:null,
     geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
     steps: r && r.steps ? r.steps : [], dist: r && r.dist || 0, snapped: !!(r && r.steps && r.steps.length)
   };
@@ -585,8 +623,9 @@ function renderEdit(){
     <input type="text" id="eLabel" placeholder="Nome do trajeto (opcional, ex.: via Centro)" value="${esc(edit.label)}" maxlength="60" aria-label="Nome do trajeto" style="margin-top:8px">
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
-    <label class="switch" id="straightRow"><input type="checkbox" id="eStraight"> Próximos pontos em linha reta (contramão, faixa exclusiva)</label>
-    <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos de ônibus</button></div>
+    <div id="drawRow"><label class="lbl">Ao tocar no mapa</label><div class="seg"><button id="dRuas" class="${edit.nextFree?'':'on'}">Seguir as ruas</button><button id="dLivre" class="${edit.nextFree?'on':''}">Desenho livre</button></div></div>
+    <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos</button><button id="mTurns">Curvas</button></div>
+    <div id="turnPal" class="pal" hidden>${Object.entries(TURN).map(([k,t]) => `<button data-k="${k}" class="${k===edit.turnKind?'on':''}"><b>${t.icon}</b><small>${t.label}</small></button>`).join('')}</div>
     <p class="info" id="eInfo"></p>
     <div class="row">
       <button id="eUndo">Desfazer</button><button id="eClear">Limpar</button>
@@ -597,14 +636,16 @@ function renderEdit(){
   const setType = t => { edit.type = t; $('#tIda').classList.toggle('on', t==='ida'); $('#tVolta').classList.toggle('on', t==='volta'); };
   $('#tIda').onclick = () => setType('ida'); $('#tVolta').onclick = () => setType('volta');
   sheet.querySelectorAll('input[name=col]').forEach(i => i.onchange = () => { edit.color=i.value; drawEdit(); });
-  $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); recompute(); };
-  $('#eStraight').onchange = e => { edit.nextFree = e.target.checked; };
+  $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); syncRows(); recompute(); };
+  const setDraw = free => { edit.nextFree = free; $('#dRuas').classList.toggle('on', !free); $('#dLivre').classList.toggle('on', free); updateInfo(); };
+  $('#dRuas').onclick = () => setDraw(false); $('#dLivre').onclick = () => setDraw(true);
+  $('#turnPal').onclick = e => { const b = e.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; $('#turnPal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
   $('#eUndo').onclick = undo;
-  $('#eClear').onclick = () => { if(edit.mode==='stops'){ toast('Para excluir um ponto de ônibus, toque nele no mapa.'); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
+  $('#eClear').onclick = () => { if(edit.mode==='turns'){ if(edit.turns.length){ push(); edit.turns=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='stops'){ toast('Para excluir um ponto de ônibus, toque nele no mapa.'); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
   $('#eSave').onclick = saveEdit;
   $('#mRoute').onclick = () => setMode('route');
-  $('#mStops').onclick = () => setMode('stops');
+  $('#mStops').onclick = () => setMode('stops'); $('#mTurns').onclick = () => setMode('turns');
   setMode(edit.mode||'route');
 }
 function updateInfo(msg){
@@ -614,22 +655,30 @@ function updateInfo(msg){
     el.innerHTML = `<b>${stopsLib.length} ponto(s) no mapa</b>, valem para todas as linhas. Toque no mapa para marcar um novo, toque num ponto para dar nome ou excluir, arraste para mover.`;
     return;
   }
-  const n = edit.points.length;
-  if(n===0) el.innerHTML = 'Toque no mapa para marcar o <b>início</b> da linha, depois os pontos por onde o ônibus passa, até o <b>fim</b>.';
-  else if(n===1) el.innerHTML = 'Agora toque nos próximos pontos do trajeto.';
-  else el.innerHTML = `<b>${n} pontos</b> · ${fmtDist(edit.dist || cumulative(edit.geometry.length?edit.geometry:edit.points).at(-1))}. Toque no mapa para continuar, arraste um ponto para mover, toque num ponto para remover.`;
+  if(edit.mode==='turns'){
+    el.innerHTML = `<b>${edit.turns.length} curva(s) marcada(s).</b> Escolha o tipo acima e toque na linha onde fica a curva. O app avisa por voz antes dela. Toque numa curva para excluir. Serve principalmente nos trechos em desenho livre.`;
+    return;
+  }
+  const n = edit.points.length, free = edit.snap && edit.nextFree ? ' <b>Desenho livre:</b> o app liga os pontos em linha reta, sem seguir a rua. Marque as curvas na aba Curvas.' : '';
+  if(n===0) el.innerHTML = 'Toque no mapa para marcar o <b>início</b> da linha, depois os pontos por onde o ônibus passa, até o <b>fim</b>.' + free;
+  else if(n===1) el.innerHTML = 'Agora toque nos próximos pontos do trajeto.' + free;
+  else el.innerHTML = `<b>${n} pontos</b> · ${fmtDist(edit.dist || cumulative(edit.geometry.length?edit.geometry:edit.points).at(-1))}. Toque no mapa para continuar, arraste um ponto para mover, toque num ponto para opções.` + free;
+  if(edit.longLeg!==null && edit.longLeg===n-1 && !edit.free[n-1]){
+    el.innerHTML += `<br><b>O mapa deu uma volta grande para chegar neste ponto.</b> Se o ônibus vira direto, desenhe esse trecho livre.<button id="eFree">Desenhar este trecho livre</button>`;
+    $('#eFree').onclick = () => { push(); edit.free[n-1] = true; recompute(); };
+  }
 }
-function push(){ hist.push({points:edit.points.map(p=>p.slice()), free:edit.free.slice(), snap:edit.snap}); if(hist.length>60) hist.shift(); }
+function push(){ hist.push({points:edit.points.map(p=>p.slice()), free:edit.free.slice(), turns:edit.turns.map(t => ({...t})), snap:edit.snap}); if(hist.length>60) hist.shift(); }
 function undo(){
   const h = hist.pop(); if(!h) return;
-  edit.points = h.points; edit.free = h.free || h.points.map(() => false); edit.snap = h.snap; const s=$('#eSnap'); if(s) s.checked = edit.snap;
-  recompute();
+  edit.points = h.points; edit.free = h.free || h.points.map(() => false); edit.snap = h.snap; edit.turns = h.turns || []; const s=$('#eSnap'); if(s) s.checked = edit.snap;
+  syncRows(); recompute();
 }
+function syncRows(){ $('#drawRow').hidden = !(edit.mode==='route' && edit.snap); $('#turnPal').hidden = edit.mode!=='turns'; }
 function setMode(m){
-  edit.mode=m;
-  $('#mRoute').classList.toggle('on', m==='route'); $('#mStops').classList.toggle('on', m==='stops');
-  $('#straightRow').hidden = m==='stops';
-  drawEdit(); drawStopsLayer(); updateInfo();
+  edit.mode = m;
+  $('#mRoute').classList.toggle('on', m==='route'); $('#mStops').classList.toggle('on', m==='stops'); $('#mTurns').classList.toggle('on', m==='turns');
+  syncRows(); drawEdit(); drawStopsLayer(); updateInfo();
 }
 function drawEdit(){
   editLayer.clearLayers(); if(!edit) return;
@@ -639,9 +688,18 @@ function drawEdit(){
     L.polyline(line, {color:edit.color, weight:6, opacity:.95, interactive:false}).addTo(editLayer);
   }
   if(edit.snap) edit.points.forEach((p,i) => { if(i>0 && edit.free[i]) L.polyline([edit.points[i-1], p], {color:'#fff', weight:3, dashArray:'2 9', opacity:.95, interactive:false}).addTo(editLayer); });
+  setArrows([{g: line}]);
+  edit.turns.forEach((t,i) => {
+    const tm = L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:edit.mode==='turns', zIndexOffset:400}).addTo(editLayer);
+    tm.on('click', () => {
+      const box = document.createElement('div'), b = document.createElement('button'); b.textContent = 'Excluir curva'; b.className = 'danger';
+      b.onclick = () => { map.closePopup(); push(); edit.turns.splice(i,1); drawEdit(); updateInfo(); };
+      box.appendChild(b); L.popup({closeButton:false, offset:[0,-8]}).setLatLng(tm.getLatLng()).setContent(box).openOn(map);
+    });
+  });
   edit.points.forEach((p,i) => {
     const last = i===edit.points.length-1 && i>0, first = i===0;
-    const m = L.marker(p, {draggable:edit.mode!=='stops', interactive:edit.mode!=='stops', icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13],
+    const m = L.marker(p, {draggable:edit.mode==='route', interactive:edit.mode==='route', icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13],
       html:`<div class="pt ${last?'end':''}" style="--c:${edit.color}">${first?'A':last?'B':i+1}</div>`})}).addTo(editLayer);
     m.on('dragend', () => { push(); const ll=m.getLatLng(); edit.points[i]=[ll.lat,ll.lng]; recompute(); });
     m.on('click', () => {
@@ -667,6 +725,14 @@ map.on('click', e => {
     else toast('Ponto sem sentido. Desenhe o trajeto antes para o app saber o sentido.', 4500);
     stopsLib.push(s); saveStops(); drawStopsLayer(); updateInfo(); return;
   }
+  if(edit.mode==='turns'){
+    const g = edit.geometry.length>1 ? edit.geometry : edit.points;
+    if(g.length<2){ toast('Desenhe o trajeto antes de marcar curvas.'); return; }
+    const cum = cumulative(g), pr = project(g, cum, [e.latlng.lat, e.latlng.lng], 0, g.length-1);
+    if(pr.d>40){ toast('Toque mais perto da linha.'); return; }
+    const a = g[pr.i], b = g[pr.i+1], t = Math.max(0, Math.min(1, (pr.along-cum[pr.i]) / (hav(a,b)||1)));
+    push(); edit.turns.push({id:uid(), lat:a[0]+(b[0]-a[0])*t, lng:a[1]+(b[1]-a[1])*t, k:edit.turnKind}); drawEdit(); updateInfo(); return;
+  }
   push();
   edit.points.push([e.latlng.lat, e.latlng.lng]); edit.free.push(edit.points.length>1 && edit.nextFree); recompute();
 });
@@ -684,6 +750,7 @@ function recompute(){
     try{
       const r = await buildRoute(pts, edit.free, ctrl.signal); if(my!==seq || !edit) return;
       edit.geometry=r.geometry; edit.steps=r.steps; edit.dist=r.dist; edit.snapped=true;
+      { const last = pts.length-1, lg = r.legs[last]; edit.longLeg = lg && lg.straight>=25 && lg.routed>2.2*lg.straight && lg.routed-lg.straight>120 ? last : null; }
     }catch(err){
       if(err.name==='AbortError' || my!==seq || !edit) return;
       edit.geometry = pts.map(p=>p.slice()); edit.steps=[]; edit.dist=cumulative(pts).at(-1)||0; edit.snapped=false;
@@ -698,7 +765,7 @@ function saveEdit(){
   const label = (edit.label||'').trim();
   const rec = {
     id: edit.id || uid(), line, type: edit.type, label, name: routeName(line, edit.type, label), color: edit.color, snap: edit.snap,
-    points: edit.points, free: edit.free, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
+    points: edit.points, free: edit.free, turns: edit.turns, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
     detours: (routes.find(x => x.id===edit.id) || {}).detours || []
   };
   const i = routes.findIndex(x => x.id===rec.id);
@@ -754,7 +821,11 @@ function startNav(r, quiet, combo){
   nav = {combo:combo||null, mode:'north', rotAcc:null, hdg:null, started:false, lastOn:null, det:null, route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
   nav.total = nav.cum.at(-1);
   nav.stops = stopsLib.map(s => { const pr = project(g, nav.cum, [s.lat,s.lng], 0, g.length-1); return {...s, along:pr.along, d:pr.d, rb:bearing(g[pr.i], g[Math.min(pr.i+1, g.length-1)])}; }).filter(s => s.d<=35 && (s.b===undefined || angDiff(s.b, s.rb)<=75)).sort((a,b) => a.along-b.along); nav.stopSaid = {};
-  view='nav'; overview.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
+  nav.steps = (r.steps||[]).concat((r.turns||[]).map(t => {
+    const pr = project(g, nav.cum, [t.lat,t.lng], 0, g.length-1), T = TURN[t.k] || TURN.straight;
+    return pr.d<=60 ? {at:pr.along, text:T.text, icon:T.icon, name:''} : null;
+  }).filter(Boolean)).sort((a,b) => a.at-b.at);
+  view='nav'; overview.clearLayers(); editLayer.clearLayers(); setArrows([]); drawStopsLayer();
   nav.base = L.polyline(g, {color:'#000', weight:10, opacity:.5, interactive:false}).addTo(navLayer);
   nav.rest = L.polyline(g, {color:r.color, weight:7, opacity:.95, interactive:false}).addTo(navLayer);
   drawDetours(r, navLayer);
@@ -762,6 +833,7 @@ function startNav(r, quiet, combo){
   const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
   mk(g[0],'A'); mk(g.at(-1),'B');
   nav.stops.forEach(s => L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false}).addTo(navLayer));
+  (r.turns||[]).forEach(t => L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:false}).addTo(navLayer));
   map.on('dragstart', onUserDrag);
   $('#bLocate').classList.add('on');
   $('#hud').hidden=false; $('#hud').classList.remove('off');
@@ -856,7 +928,7 @@ function navUpdate(){
     }
     setHud('●','Fim', nx ? 'Iniciando ' + nx.name : 'Você chegou ao fim da linha',''); $('#nInfo').textContent = nx ? 'Trocando para a próxima linha…' : 'Chegou ao destino.'; return;
   }
-  const steps = r.steps||[];
+  const steps = nav.steps;
   const ni = steps.findIndex(s => s.at > nav.along + 15);
   if(ni<0){
     setHud('↑', fmtDist(remaining), 'Siga em frente até o fim da linha', '');
@@ -912,7 +984,7 @@ let rc = null;
 function startRec(){
   stopNav(true); startGPS(); lockScreen();
   rc = {pts:[], paused:false, ms:0, dist:0, line:L.polyline([], {color:'#ff4d6d', weight:6, opacity:.95, interactive:false}), timer:null};
-  view='rec'; $('#hud').hidden=true; overview.clearLayers(); editLayer.clearLayers(); navLayer.clearLayers(); resetStage(); $('#bCompass').hidden=true;
+  view='rec'; $('#hud').hidden=true; setArrows([]); overview.clearLayers(); editLayer.clearLayers(); navLayer.clearLayers(); resetStage(); $('#bCompass').hidden=true;
   rc.line.addTo(navLayer); drawStopsLayer();
   rc.timer = setInterval(() => { if(rc && !rc.paused){ rc.ms += 1000; recStats(); } }, 1000);
   renderRec();
