@@ -290,15 +290,40 @@ function drawArrows(){
   });
 }
 map.on('zoomend', drawArrows);
-let showStops = pref.get('showStops2','0')==='1';
+let showStops = pref.get('showStops3','1')==='1';
 $('#bStops').classList.toggle('on', showStops);
-$('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops2', showStops?'1':'0'); $('#bStops').classList.toggle('on', showStops); drawStopsLayer(); toast(showStops ? 'Pontos de ônibus visíveis.' : 'Pontos de ônibus ocultos.'); };
+$('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops3', showStops?'1':'0'); $('#bStops').classList.toggle('on', showStops); drawStopsLayer(); toast(showStops ? 'Pontos da linha selecionada visíveis.' : 'Pontos ocultos.'); };
+/* os pontos só aparecem para a(s) linha(s) em foco: linha aberta, trajeto em "Ver", combinação escolhida ou linha em edição */
+let stopFocus = [];
+const cumCache = new WeakMap();
+function stopsForFocus(list){
+  const out = new Map();
+  list.forEach(r => {
+    const g = r.geometry && r.geometry.length>1 ? r.geometry : r.points; if(!g || g.length<2) return;
+    let cum = cumCache.get(g); if(!cum){ cum = cumulative(g); cumCache.set(g, cum); }
+    let a=90,b=-90,c=180,d=-180; g.forEach(q => { if(q[0]<a)a=q[0]; if(q[0]>b)b=q[0]; if(q[1]<c)c=q[1]; if(q[1]>d)d=q[1]; });
+    const sel = r.sel || {};
+    stopsLib.forEach(st => {
+      if(out.has(st.id)) return;
+      const v = sel[st.id];
+      if(v===1) { out.set(st.id, st); return; }
+      if(st.lat<a-.0006 || st.lat>b+.0006 || st.lng<c-.0006 || st.lng>d+.0006) return;
+      if(project(g, cum, [st.lat,st.lng], 0, g.length-1).d <= 45) out.set(st.id, st);
+    });
+  });
+  return [...out.values()];
+}
 function drawStopsLayer(){
   stopsLayer.clearLayers();
-  if(view==='nav') return;
+  if(!showStops || !['list','combo','edit','det'].includes(view)) return;
   const editing = view==='edit' && edit && edit.mode==='stops';
-  if(!editing && !showStops) return;
-  stopsLib.forEach(s => {
+  let list;
+  if(view==='edit' && edit){
+    const g = edit.geometry.length>1 ? edit.geometry : edit.points;
+    list = stopsForFocus([{geometry:g, sel:edit.sel}]);
+    (edit.recent||[]).forEach(id => { const st = stopsLib.find(x => x.id===id); if(st && !list.includes(st)) list.push(st); });
+  } else list = stopsForFocus(stopFocus);
+  list.forEach(s => {
     const m = L.marker([s.lat,s.lng], {icon:stopIcon(editing ? (edit.sel||{})[s.id] : undefined), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
     if(editing){
       m.on('dragend', () => { const ll=m.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; saveStops(); });
@@ -486,6 +511,7 @@ function drawLine(key){
 }
 function renderList(){
   view='list'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); resetStage(); $('#bCompass').hidden=true;
+  stopFocus = openLine ? routes.filter(r => lineKey(r)===openLine) : [];
   overview.clearLayers(); if(openLine) drawLine(openLine); else setArrows([]);
   drawStopsLayer();
   const cards = groupLines().map(g => {
@@ -507,7 +533,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 17</p>`;
+    <p class="ver">Versão 18</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -559,7 +585,7 @@ sheet.addEventListener('click', e => {
   }
 });
 function drawOverview(focusId){
-  overview.clearLayers(); const r = routes.find(x => x.id===focusId); setArrows(r ? [{g:r.geometry}] : []); if(!r) return;
+  overview.clearLayers(); const r = routes.find(x => x.id===focusId); setArrows(r ? [{g:r.geometry}] : []); stopFocus = r ? [r] : []; drawStopsLayer(); if(!r) return;
   L.polyline(r.geometry, {color:r.color, weight:6, opacity:.95}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview);
 }
 function drawRefs(exceptId, line){ overview.clearLayers(); routes.forEach(r => { if(r.id!==exceptId && lineKey({line})===lineKey(r)) L.polyline(r.geometry, {color:r.color, weight:3, opacity:.4, interactive:false}).addTo(overview); }); }
@@ -602,6 +628,7 @@ function renderCombo(key){
     <div class="seg"><button id="cStartIda" class="${c.start==='ida'?'on':''}">Ida</button><button id="cStartVolta" class="${c.start==='volta'?'on':''}">Volta</button></div>
     <button class="primary" id="cGo" style="width:100%;margin-top:14px">Iniciar</button>`;
   const draw = () => {
+    stopFocus = [c.ida, c.volta].map(id => routes.find(x => x.id===id)).filter(Boolean); drawStopsLayer();
     overview.clearLayers(); setArrows([c.ida, c.volta].map(id => routes.find(x => x.id===id)).filter(Boolean).map(r => ({g:r.geometry})));
     [['ida', c.ida], ['volta', c.volta]].forEach(([t, id]) => { const r = routes.find(x => x.id===id); if(r) L.polyline(r.geometry, {color:r.color, weight:t==='volta'?5:6, opacity:.9, dashArray:t==='volta'?'12 8':null}).addTo(overview); });
   };
@@ -716,7 +743,7 @@ function drawEdit(){
     L.polyline(line, {color:edit.color, weight:6, opacity:.95, interactive:false}).addTo(editLayer);
   }
   if(edit.snap) edit.points.forEach((p,i) => { if(i>0 && edit.free[i]) L.polyline([edit.points[i-1], p], {color:'#fff', weight:3, dashArray:'2 9', opacity:.95, interactive:false}).addTo(editLayer); });
-  setArrows([{g: line}]);
+  setArrows([{g: line}]); drawStopsLayer();
   edit.turns.forEach((t,i) => {
     const tm = L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:edit.mode==='turns', zIndexOffset:400}).addTo(editLayer);
     tm.on('click', () => {
@@ -751,7 +778,7 @@ map.on('click', e => {
     if(nearStop(lat,lng,12,b)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat, lng}; if(b!==undefined) s.b=b;
     else toast('Ponto sem sentido. Desenhe o trajeto antes para o app saber o sentido.', 4500);
-    stopsLib.push(s); if(b!==undefined) edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); return;
+    stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); if(b!==undefined) edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); return;
   }
   if(edit.mode==='turns'){
     const g = edit.geometry.length>1 ? edit.geometry : edit.points;
