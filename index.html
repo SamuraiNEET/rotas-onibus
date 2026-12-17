@@ -507,7 +507,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 14</p>`;
+    <p class="ver">Versão 15</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -519,6 +519,14 @@ sheet.addEventListener('click', e => {
   if(cb){
     const x = cat.items.find(i => i.id===cb.closest('[data-cid]').dataset.cid); if(!x) return;
     if(cb.dataset.cat==='see') seeCatalog(x); else if(cb.dataset.cat==='get') importCatalog(x);
+    else if(cb.dataset.cat==='rep'){
+      const items = routes.filter(r => lineKey(r)===x.lineKey);
+      if(!items.length){ toast('Pegue a linha, edite e depois toque aqui para substituir.', 5000); return; }
+      if(!cb.dataset.sure){ cb.dataset.sure='1'; cb.textContent='Confirmar?'; setTimeout(()=>{ if(cb.isConnected){ delete cb.dataset.sure; cb.textContent='Substituir pela minha cópia'; } }, 3500); return; }
+      const st = stopsOf(items), data = JSON.stringify({routes:items, stops:st});
+      sync.db.collection('catalog').doc(x.id).set({fromUid:x.fromUid, by:x.by, line:x.line, lineKey:x.lineKey, nr:items.length, ns:st.length, data, ts:Date.now()})
+        .then(() => { toast('Publicação substituída.'); renderCatalog(); }).catch(() => toast('Não consegui substituir.'));
+    }
     else if(cb.dataset.cat==='del'){
       if(!cb.dataset.sure){ cb.dataset.sure='1'; cb.textContent='Confirmar?'; cb.classList.add('danger'); setTimeout(()=>{ if(cb.isConnected){ delete cb.dataset.sure; cb.textContent='Apagar'; cb.classList.remove('danger'); } }, 3500); return; }
       sync.db.collection('catalog').doc(x.id).delete().then(() => { cat.items = cat.items.filter(i => i.id!==x.id); if(view==='cat') renderCatalog(); }).catch(() => toast('Não consegui apagar.'));
@@ -1126,6 +1134,8 @@ async function syncInit(){
 }
 /* ---- banco público de linhas ---- */
 const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
+const ADMIN_EMAIL = 'renatobr07@gmail.com';   // só controla os botões; quem manda de verdade são as regras do Firebase
+const isAdmin = () => !!(sync.user && String(sync.user.email).toLowerCase()===ADMIN_EMAIL);
 function needLogin(){ if(sync.user && sync.db) return false; toast('Entre na sincronização (no fim da lista) para usar o banco de linhas.', 4500); return true; }
 function stopsOf(items){
   const ids = new Set(); items.forEach(r => Object.keys(r.sel||{}).forEach(k => ids.add(k)));
@@ -1152,7 +1162,7 @@ async function renderCatalog(q){
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s) · por ${esc(x.by||'?')}</small></div></div>
-        <div class="sub"><button class="ghost" data-cat="see">Ver</button><button class="primary" data-cat="get">Pegar para mim</button>${sync.user && x.fromUid===sync.user.uid ? '<button class="ghost" data-cat="del">Apagar</button>' : ''}</div></div>`).join('')}
+        <div class="sub"><button class="ghost" data-cat="see">Ver</button><button class="primary" data-cat="get">Pegar para mim</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + '<button class="ghost" data-cat="del">Apagar</button>' : ''}</div></div>`).join('')}
       ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar no banco</b>.</p>' : ''}`;
     $('#cBack').onclick = () => renderList();
     const go = () => renderCatalog($('#cQ').value.trim()); $('#cGo').onclick = go; $('#cQ').onkeydown = e => { if(e.key==='Enter') go(); };
@@ -1162,7 +1172,7 @@ async function renderCatalog(q){
   try{
     const col = sync.db.collection('catalog'), key = cat.q.toLowerCase();
     const snap = await (key ? col.where('lineKey','==',key).limit(40) : col.orderBy('ts','desc').limit(40)).get();
-    cat.items = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
+    cat.items = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, lineKey:o.lineKey, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
   }catch(e){ cat.items=[]; cat.err = e.code==='permission-denied' ? 'O Firebase ainda não liberou o banco (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'; }
   cat.busy = false; if(view==='cat') draw();
 }
