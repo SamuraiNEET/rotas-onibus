@@ -27,6 +27,17 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-famil
 button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);color:#1a1200;font-weight:700}
+#sheet .row>button.ibtn{flex:none;width:52px;min-width:0;padding:0;display:grid;place-items:center}
+.ibtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibtn.on{background:var(--accent);color:#1a1200}
+body[data-view=nav] #sheet{max-height:38%;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+body[data-view=nav] #sheet header{margin-bottom:6px}
+body[data-view=nav] .stats{gap:12px;margin-bottom:0}
+body[data-view=nav] .stats b{font-size:19px}
+body[data-view=nav] .stats small{font-size:11px}
+body[data-view=nav] #sheet .info{margin:6px 0 0;font-size:13px}
+body[data-view=nav] #sheet .row{margin-top:8px}
+body[data-view=cat] #sheet{max-height:46%}
 button.danger{background:#3a1d22;color:#ffb3b3}
 button.ghost{background:transparent;color:var(--muted);padding:8px 10px;min-height:36px}
 button[disabled]{opacity:.45}
@@ -134,6 +145,12 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .trn{width:26px;height:26px;border-radius:50%;background:#7c3aed;color:#fff;font-size:16px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 6px #0008;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1));transition:transform .6s linear}
 .arr{width:0;height:0;border:6px solid transparent;border-bottom:12px solid #fff;margin:-6px 0 0 -6px;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000)}
 #eFree{margin-top:8px;width:100%}
+@media (min-width:820px){
+  #sheet{left:12px;right:auto;bottom:12px;width:400px;max-height:calc(100% - 24px);border-radius:18px}
+  body[data-view=nav] #sheet,body[data-view=cat] #sheet{max-height:calc(100% - 24px)}
+  #hud{right:auto;width:420px}
+}
+#sheet header h1{min-width:0}.hdr-btns button{white-space:nowrap;padding-left:12px;padding-right:12px}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -523,17 +540,17 @@ function renderList(){
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
-      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="pub">Publicar no banco</button></div>` : ''}
+      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="pub">Publicar em Linhas</button></div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
-    <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Banco</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
+    <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
     <div class="foot">
       <button class="ghost" id="bExp">Salvar backup</button>
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 18</p>`;
+    <p class="ver">Versão 19</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -856,7 +873,7 @@ function onPos(pos){
 }
 $('#bLocate').onclick = () => {
   startGPS();
-  if(nav){ nav.follow=true; $('#bLocate').classList.add('on'); if(me) map.setView([me.lat,me.lng], Math.max(map.getZoom(),16)); }
+  if(nav){ nav.follow=true; $('#bLocate').classList.add('on'); navBtns(); if(me) map.setView([me.lat,me.lng], Math.max(map.getZoom(),16)); }
   else if(me) map.setView([me.lat,me.lng], 16);
   else toast('Procurando sua posição…');
 };
@@ -900,7 +917,7 @@ function startNav(r, quiet, combo){
   if(!quiet) say('Navegação iniciada. ' + r.name);
   if(me) navUpdate();
 }
-function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove('on'); } }
+function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove('on'); navBtns(); } }
 function stopNav(silent){
   if(!nav) return;
   if(nav.det) finalizeDet();
@@ -910,6 +927,21 @@ function stopNav(silent){
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
   if(!silent) renderList();
 }
+const ICON = {
+  on:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  off:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  fit:'<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  loc:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
+  swap:'<svg viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14"/><path d="M17 20l4-4-4-4M21 16H7"/></svg>'
+};
+function navBtns(){
+  if(!nav) return;
+  const v = $('#nVoice'), f = $('#nFit'); if(!v || !f) return;
+  v.innerHTML = voiceOn ? ICON.on : ICON.off; v.setAttribute('aria-label', voiceOn ? 'Voz ligada. Toque para silenciar' : 'Voz desligada. Toque para ligar'); v.title = voiceOn ? 'Voz ligada' : 'Voz desligada';
+  const back = !nav.follow;
+  f.innerHTML = back ? ICON.loc : ICON.fit; f.classList.toggle('on', back);
+  f.setAttribute('aria-label', back ? 'Voltar para a minha posição' : 'Ver a linha toda'); f.title = back ? 'Voltar para a minha posição' : 'Ver a linha toda';
+}
 function renderNav(){
   const r = nav.route;
   sheet.innerHTML = `
@@ -917,13 +949,23 @@ function renderNav(){
     <div class="stats"><div><b id="nRest">--</b><small>restante</small></div><div><b id="nEta">--</b><small id="nEtaS">chegada B</small></div><div><b id="nSpeed">--</b><small>km/h</small></div><div><b id="nGps">--</b><small>precisão GPS</small></div></div>
     <p class="info" id="nInfo">Aguardando sinal de GPS…</p>
     <div class="row">
-      <button id="nVoice">${voiceOn?'Voz ligada':'Voz desligada'}</button>
-      <button id="nFit">Ver linha toda</button>
-      ${comboOther(nav) ? '<button id="nSwap">Trocar sentido</button>' : ''}
+      <button id="nVoice" class="ibtn"></button>
+      <button id="nFit" class="ibtn"></button>
+      ${comboOther(nav) ? `<button id="nSwap" class="ibtn" aria-label="Trocar sentido (${comboOther(nav).type==='volta'?'ir para a volta':'ir para a ida'})" title="Trocar sentido">${ICON.swap}</button>` : ''}
       <button id="nStop" class="danger">Parar</button>
     </div>`;
-  $('#nVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); $('#nVoice').textContent = voiceOn?'Voz ligada':'Voz desligada'; if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
-  $('#nFit').onclick = () => { setNavView('north'); nav.follow=false; $('#bLocate').classList.remove('on'); map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]}); };
+  navBtns();
+  $('#nVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); navBtns(); if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
+  $('#nFit').onclick = () => {
+    if(nav.follow){
+      nav.prevMode = nav.mode; setNavView('north'); nav.follow=false; $('#bLocate').classList.remove('on');
+      map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]});
+    } else {
+      setNavView(nav.prevMode || 'head'); nav.follow = true; $('#bLocate').classList.add('on');
+      if(me) map.setView([me.lat,me.lng], Math.max(map.getZoom(),17));
+    }
+    navBtns();
+  };
   $('#nStop').onclick = () => stopNav(false);
   const sw = $('#nSwap'); if(sw) sw.onclick = () => startNav(comboOther(nav), true, nav.combo);
 }
@@ -964,7 +1006,7 @@ function navUpdate(){
   nav.off = offRoute ? nav.off+1 : 0;
   const hud = $('#hud');
   $('#nRest').textContent = fmtDist(remaining);
-  showEta(remaining);
+  showEta(remaining); navBtns();
   $('#nSpeed').textContent = me.speed!=null && !isNaN(me.speed) ? Math.round(me.speed*3.6) : '--';
   $('#nGps').textContent = '±' + Math.round(me.acc) + ' m';
 
@@ -1176,7 +1218,7 @@ async function syncInit(){
 const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
 const ADMIN_EMAIL = 'renatobr07@gmail.com';   // só controla os botões; quem manda de verdade são as regras do Firebase
 const isAdmin = () => !!(sync.user && String(sync.user.email).toLowerCase()===ADMIN_EMAIL);
-function needLogin(){ if(sync.user && sync.db) return false; toast('Entre na sincronização (no fim da lista) para usar o banco de linhas.', 4500); return true; }
+function needLogin(){ if(sync.user && sync.db) return false; toast('Entre na sincronização (no fim da lista) para usar as Linhas compartilhadas.', 4500); return true; }
 function stopsOf(items){
   const ids = new Set(); items.forEach(r => Object.keys(r.sel||{}).forEach(k => ids.add(k)));
   return stopsLib.filter(st => ids.has(st.id) || items.some(r => r.geometry.some(g => hav([st.lat,st.lng], g) <= 35)));
@@ -1185,35 +1227,35 @@ async function publishLine(key){
   if(needLogin()) return;
   const items = routes.filter(r => lineKey(r)===key); if(!items.length) return;
   let by = pref.get('nick','');
-  if(!by){ by = (prompt('Como seu nome vai aparecer no banco? Use um apelido, não o e-mail.', '') || '').trim().slice(0,24); if(!by) return; pref.set('nick', by); }
+  if(!by){ by = (prompt('Como seu nome vai aparecer nas Linhas? Use um apelido, não o e-mail.', '') || '').trim().slice(0,24); if(!by) return; pref.set('nick', by); }
   const st = stopsOf(items), data = JSON.stringify({routes:items, stops:st});
   if(data.length > 900000){ toast('Linha grande demais para publicar.', 4000); return; }
   try{
     await sync.db.collection('catalog').doc(catId(key)).set({fromUid:sync.user.uid, by, line:items[0].line, lineKey:key, nr:items.length, ns:st.length, data, ts:Date.now()});
-    toast('Linha ' + items[0].line + ' publicada no banco (' + items.length + ' trajetos, ' + st.length + ' pontos). Publicar de novo atualiza.', 6000);
-  }catch(e){ toast(e.code==='permission-denied' ? 'O Firebase ainda não liberou o banco (falta atualizar as regras).' : 'Não consegui publicar (sem internet?).', 6000); }
+    toast('Linha ' + items[0].line + ' publicada em Linhas (' + items.length + ' trajetos, ' + st.length + ' pontos). Publicar de novo atualiza.', 6000);
+  }catch(e){ toast(e.code==='permission-denied' ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'Não consegui publicar (sem internet?).', 6000); }
 }
 let cat = {items:[], q:'', err:'', busy:false};
 async function renderCatalog(q){
   view='cat'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
   if(q!==undefined) cat.q = q;
   const draw = () => {
-    sheet.innerHTML = `<header><h1>Banco de linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
+    sheet.innerHTML = `<header><h1>Linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s) · por ${esc(x.by||'?')}</small></div></div>
         <div class="sub"><button class="ghost" data-cat="see">Ver</button><button class="primary" data-cat="get">Adicionar linha</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + '<button class="ghost" data-cat="del">Apagar</button>' : ''}</div></div>`).join('')}
-      ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar no banco</b>.</p>' : ''}`;
+      ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar em Linhas</b>.</p>' : ''}`;
     $('#cBack').onclick = () => renderList();
     const go = () => renderCatalog($('#cQ').value.trim()); $('#cGo').onclick = go; $('#cQ').onkeydown = e => { if(e.key==='Enter') go(); };
   };
-  if(needLogin()){ cat.items=[]; cat.err='Entre na sincronização para ver o banco.'; draw(); return; }
+  if(needLogin()){ cat.items=[]; cat.err='Entre na sincronização para ver as Linhas.'; draw(); return; }
   cat.busy = true; cat.err = ''; draw();
   try{
     const col = sync.db.collection('catalog'), key = cat.q.toLowerCase();
     const snap = await (key ? col.where('lineKey','==',key).limit(40) : col.orderBy('ts','desc').limit(40)).get();
     cat.items = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, lineKey:o.lineKey, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
-  }catch(e){ cat.items=[]; cat.err = e.code==='permission-denied' ? 'O Firebase ainda não liberou o banco (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'; }
+  }catch(e){ cat.items=[]; cat.err = e.code==='permission-denied' ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'; }
   cat.busy = false; if(view==='cat') draw();
 }
 function importCatalog(x){
@@ -1297,6 +1339,7 @@ function applyRemote(kind, snap){
 }
 window.addEventListener('online', syncPush);
 
+new MutationObserver(() => { document.body.dataset.view = view; }).observe(sheet, {childList:true});
 /* ========== início ========== */
 renderList();
 syncInit();
