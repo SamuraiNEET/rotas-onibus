@@ -59,7 +59,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .switch input{width:22px;height:22px;accent-color:var(--accent)}
 .info{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}
 .info b{color:var(--text)}
-.stats{display:flex;gap:18px;margin-bottom:4px}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
 .stats div{display:flex;flex-direction:column}
 .stats b{font-size:22px;font-variant-numeric:tabular-nums}
 .stats small{color:var(--muted)}
@@ -507,7 +507,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 16</p>`;
+    <p class="ver">Versão 17</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -887,7 +887,7 @@ function renderNav(){
   const r = nav.route;
   sheet.innerHTML = `
     <header><h1 style="display:flex;gap:10px;align-items:center"><span class="dot" style="background:${r.color}"></span>${esc(r.name)}</h1></header>
-    <div class="stats"><div><b id="nRest">--</b><small>restante</small></div><div><b id="nSpeed">--</b><small>km/h</small></div><div><b id="nGps">--</b><small>precisão GPS</small></div></div>
+    <div class="stats"><div><b id="nRest">--</b><small>restante</small></div><div><b id="nEta">--</b><small id="nEtaS">chegada B</small></div><div><b id="nSpeed">--</b><small>km/h</small></div><div><b id="nGps">--</b><small>precisão GPS</small></div></div>
     <p class="info" id="nInfo">Aguardando sinal de GPS…</p>
     <div class="row">
       <button id="nVoice">${voiceOn?'Voz ligada':'Voz desligada'}</button>
@@ -902,6 +902,18 @@ function renderNav(){
 }
 function setHud(arrow, dist, what, street){
   $('#hArrow').textContent=arrow; $('#hDist').textContent=dist; $('#hWhat').textContent=what; $('#hStreet').textContent=street||''; $('#hStop').textContent='';
+}
+/* previsão de chegada ao ponto B (fim do trajeto): velocidade média real dos últimos minutos */
+function showEta(remaining){
+  const now = Date.now(); nav.tr = nav.tr || [];
+  if(!nav.tr.length || now - nav.tr.at(-1).t >= 5000) nav.tr.push({t:now, a:nav.along});
+  while(nav.tr.length > 2 && now - nav.tr[0].t > 180000) nav.tr.shift();
+  const f = nav.tr[0]; let v = null;
+  if(now - f.t >= 30000 && nav.along - f.a >= 60) v = (nav.along - f.a) / ((now - f.t)/1000);
+  const est = v!==null, spd = Math.min(16, Math.max(2.5, v!==null ? v : ((me && me.speed>2) ? me.speed : 6)));
+  const sec = remaining / spd, min = Math.max(1, Math.round(sec/60));
+  const at = new Date(now + sec*1000), hh = String(at.getHours()).padStart(2,'0') + ':' + String(at.getMinutes()).padStart(2,'0');
+  $('#nEta').textContent = (est ? '' : '~') + hh; $('#nEtaS').textContent = 'em B · ' + (min>=60 ? Math.floor(min/60) + ' h ' + (min%60) + ' min' : min + ' min');
 }
 function navUpdate(){
   if(!nav || !me) return;
@@ -925,6 +937,7 @@ function navUpdate(){
   nav.off = offRoute ? nav.off+1 : 0;
   const hud = $('#hud');
   $('#nRest').textContent = fmtDist(remaining);
+  showEta(remaining);
   $('#nSpeed').textContent = me.speed!=null && !isNaN(me.speed) ? Math.round(me.speed*3.6) : '--';
   $('#nGps').textContent = '±' + Math.round(me.acc) + ' m';
 
