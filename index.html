@@ -105,6 +105,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .stoprow input{flex:1;min-width:0}
 .stoprow button{flex:none;min-width:44px;padding:0}
 .stp{width:24px;height:24px;border-radius:7px;background:#2f7bff;border:2px solid #fff;display:grid;place-items:center;box-shadow:0 1px 6px #0008}
+.stp.y{background:#1fa971}.stp.n{background:#667;opacity:.55}
 .stp svg{width:14px;height:14px;fill:#fff}
 #hud .stop{font-size:13px;color:#7db4ff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ver{color:var(--muted);font-size:12px;margin:10px 0 0}
@@ -163,7 +164,7 @@ const COLORS = ['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#c084fc','#2dd4bf'];
 const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
-const stopIcon = () => L.divIcon({className:'', iconSize:[24,24], iconAnchor:[12,12], html:'<div class="stp"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/></svg></div>'});
+const stopIcon = st => L.divIcon({className:'', iconSize:[24,24], iconAnchor:[12,12], html:'<div class="stp' + (st===1 ? ' y' : st===0 ? ' n' : '') + '"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/></svg></div>'});
 const TURN = {
   'straight':   {icon:'↑', label:'Em frente', text:'Siga em frente'},
   'open-left':  {icon:'↖', label:'Aberta esq.', text:'Faça a curva aberta à esquerda'},
@@ -298,7 +299,7 @@ function drawStopsLayer(){
   const editing = view==='edit' && edit && edit.mode==='stops';
   if(!editing && !showStops) return;
   stopsLib.forEach(s => {
-    const m = L.marker([s.lat,s.lng], {icon:stopIcon(), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
+    const m = L.marker([s.lat,s.lng], {icon:stopIcon(editing ? (edit.sel||{})[s.id] : undefined), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
     if(editing){
       m.on('dragend', () => { const ll=m.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; saveStops(); });
       m.on('click', () => openStopPopup(s, m));
@@ -315,6 +316,13 @@ function openStopPopup(s, m){
   const info = document.createElement('div'); info.className='sinfo';
   info.textContent = s.b===undefined ? 'Vale para qualquer sentido' : `Sentido: ${Math.round(s.b)}° (${cardinal(s.b)})`;
   box.append(info, inp, ok);
+  const eg = edit && (edit.geometry.length>1 ? edit.geometry : edit.points);
+  if(eg && eg.length>1 && project(eg, cumulative(eg), [s.lat,s.lng], 0, eg.length-1).d<=40){
+    const cur = (edit.sel||{})[s.id], q = document.createElement('div'); q.className='sinfo';
+    q.textContent = cur===1 ? 'Nesta linha: PARA aqui' : cur===0 ? 'Nesta linha: IGNORA (oculto)' : 'Nesta linha: automático';
+    const set = (v, label, cls) => { const b = document.createElement('button'); b.textContent = label; if(cls) b.className = cls; b.onclick = () => { if(v===undefined) delete edit.sel[s.id]; else edit.sel[s.id] = v; map.closePopup(); drawStopsLayer(); updateInfo(); }; return b; };
+    box.append(q, set(1,'Para nesta linha','primary'), set(0,'Ignorar nesta linha'), set(undefined,'Automático'));
+  }
   if(edit && edit.geometry.length>1){
     const fix = document.createElement('button'); fix.textContent='Sentido pela linha em edição';
     fix.onclick = () => { const g=edit.geometry, pr=project(g, cumulative(g), [s.lat,s.lng], 0, g.length-1); if(pr.d>60){ toast('O ponto está longe da linha em edição.'); return; } s.b=Math.round(bearing(g[pr.i], g[pr.i+1])); saveStops(); map.closePopup(); };
@@ -489,27 +497,34 @@ function renderList(){
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
-      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="share">Enviar para outra conta</button></div>` : ''}
+      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="pub">Publicar no banco</button></div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
-    ${inboxHtml()}
-    <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
+    <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Banco</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
     <div class="foot">
       <button class="ghost" id="bExp">Salvar backup</button>
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 13</p>`;
+    <p class="ver">Versão 14</p>`;
   $('#bNew').onclick = () => startEdit(null);
-  $('#bRec').onclick = startRec;
+  $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click();
   bindSync();
 }
 sheet.addEventListener('click', e => {
-  const sb = e.target.closest('button[data-sh]');
-  if(sb){ const sh = (sync.inbox||[]).find(x => x.id===sb.dataset.sid); if(sh) sb.dataset.sh==='imp' ? importShare(sh) : dropShare(sh.id, true); return; }
+  const cb = e.target.closest('button[data-cat]');
+  if(cb){
+    const x = cat.items.find(i => i.id===cb.closest('[data-cid]').dataset.cid); if(!x) return;
+    if(cb.dataset.cat==='see') seeCatalog(x); else if(cb.dataset.cat==='get') importCatalog(x);
+    else if(cb.dataset.cat==='del'){
+      if(!cb.dataset.sure){ cb.dataset.sure='1'; cb.textContent='Confirmar?'; cb.classList.add('danger'); setTimeout(()=>{ if(cb.isConnected){ delete cb.dataset.sure; cb.textContent='Apagar'; cb.classList.remove('danger'); } }, 3500); return; }
+      sync.db.collection('catalog').doc(x.id).delete().then(() => { cat.items = cat.items.filter(i => i.id!==x.id); if(view==='cat') renderCatalog(); }).catch(() => toast('Não consegui apagar.'));
+    }
+    return;
+  }
   const lb = e.target.closest('button[data-lact]');
   if(lb){
     const key = lb.closest('.card').dataset.line, items = routes.filter(r => lineKey(r)===key), act = lb.dataset.lact;
@@ -518,7 +533,7 @@ sheet.addEventListener('click', e => {
       openLine = openLine===key ? null : key; renderList();
       if(openLine && items.length) map.fitBounds(L.latLngBounds(items.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
     }
-    else if(act==='share') shareLine(key);
+    else if(act==='pub') publishLine(key);
     else if(act==='add' && items.length) startEdit({line:items[0].line, type:'ida', label:'', color:items[0].color, snap:true, points:[], free:[]});
     return;
   }
@@ -528,7 +543,7 @@ sheet.addEventListener('click', e => {
   if(act==='det') renderDetours(id);
   else if(act==='see'){ drawOverview(id); drawDetours(r, overview); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
   else if(act==='edit') startEdit(r);
-  else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice(), turns:(r.turns||[]).map(t => ({...t, id:uid()}))}, true);
+  else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice(), sel:{...(r.sel||{})}, turns:(r.turns||[]).map(t => ({...t, id:uid()}))}, true);
   else if(act==='rev') startEdit({line:r.line, type:r.type==='volta' ? 'ida' : 'volta', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), turns:(r.turns||[]).map(t => ({...t, id:uid(), k:flipTurn(t.k)}))}, true);
   else if(act==='del'){
     if(b.dataset.sure){ routes = routes.filter(x => x.id!==id); saveRoutes(); renderList(); }
@@ -609,7 +624,7 @@ function startEdit(r, isNew){
     snap: r ? r.snap!==false : true,
     points: r ? r.points.map(p=>p.slice()) : [],
     free: r ? r.points.map((_,k) => !!(r.free||[])[k]) : [], nextFree:false,
-    mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'open-right', longLeg:null,
+    sel: r && r.sel ? {...r.sel} : {}, mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'open-right', longLeg:null,
     geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
     steps: r && r.steps ? r.steps : [], dist: r && r.dist || 0, snapped: !!(r && r.steps && r.steps.length)
   };
@@ -656,7 +671,8 @@ function updateInfo(msg){
   const el = $('#eInfo'); if(!el || !edit) return;
   if(msg){ el.innerHTML = msg; return; }
   if(edit.mode==='stops'){
-    el.innerHTML = `<b>${stopsLib.length} ponto(s) no mapa</b>, valem para todas as linhas. Toque no mapa para marcar um novo, toque num ponto para dar nome ou excluir, arraste para mover.`;
+    const v = Object.values(edit.sel||{}); 
+    el.innerHTML = `<b>${stopsLib.length} ponto(s) no mapa</b>. Nesta linha: <b style="color:#1fa971">${v.filter(x=>x===1).length} param</b> (verde) · <b>${v.filter(x=>x===0).length} ignorados</b> (cinza, ocultos na navegação). Toque num ponto perto da linha para escolher <i>Para</i> ou <i>Ignorar</i>. Toque no mapa para marcar um novo, arraste para mover.`;
     return;
   }
   if(edit.mode==='turns'){
@@ -727,7 +743,7 @@ map.on('click', e => {
     if(nearStop(lat,lng,12,b)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat, lng}; if(b!==undefined) s.b=b;
     else toast('Ponto sem sentido. Desenhe o trajeto antes para o app saber o sentido.', 4500);
-    stopsLib.push(s); saveStops(); drawStopsLayer(); updateInfo(); return;
+    stopsLib.push(s); if(b!==undefined) edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); return;
   }
   if(edit.mode==='turns'){
     const g = edit.geometry.length>1 ? edit.geometry : edit.points;
@@ -769,7 +785,7 @@ function saveEdit(){
   const label = (edit.label||'').trim();
   const rec = {
     id: edit.id || uid(), line, type: edit.type, label, name: routeName(line, edit.type, label), color: edit.color, snap: edit.snap,
-    points: edit.points, free: edit.free, turns: edit.turns, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
+    points: edit.points, free: edit.free, turns: edit.turns, sel: edit.sel, geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
     detours: (routes.find(x => x.id===edit.id) || {}).detours || []
   };
   const i = routes.findIndex(x => x.id===rec.id);
@@ -824,7 +840,8 @@ function startNav(r, quiet, combo){
   const g = r.geometry;
   nav = {combo:combo||null, mode:'north', rotAcc:null, hdg:null, started:false, lastOn:null, det:null, route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
   nav.total = nav.cum.at(-1);
-  nav.stops = stopsLib.map(s => { const pr = project(g, nav.cum, [s.lat,s.lng], 0, g.length-1); return {...s, along:pr.along, d:pr.d, rb:bearing(g[pr.i], g[Math.min(pr.i+1, g.length-1)])}; }).filter(s => s.d<=35 && (s.b===undefined || angDiff(s.b, s.rb)<=75)).sort((a,b) => a.along-b.along); nav.stopSaid = {};
+  const sel = r.sel || {};
+  nav.stops = stopsLib.map(s => { const pr = project(g, nav.cum, [s.lat,s.lng], 0, g.length-1); return {...s, along:pr.along, d:pr.d, rb:bearing(g[pr.i], g[Math.min(pr.i+1, g.length-1)])}; }).filter(s => sel[s.id]===0 ? false : sel[s.id]===1 ? s.d<=60 : (s.d<=35 && (s.b===undefined || angDiff(s.b, s.rb)<=75))).sort((a,b) => a.along-b.along); nav.stopSaid = {};
   nav.steps = (r.steps||[]).concat((r.turns||[]).map(t => {
     const pr = project(g, nav.cum, [t.lat,t.lng], 0, g.length-1), T = TURN[t.k] || TURN.straight;
     return pr.d<=60 ? {at:pr.along, text:T.text, icon:T.icon, name:''} : null;
@@ -1107,41 +1124,72 @@ async function syncInit(){
     });
   }catch(e){ sync.ready = true; sync.err = 'Sincronização indisponível (sem internet?).'; if(view==='list') renderList(); }
 }
-/* ---- enviar linha para outra conta ---- */
-function inboxHtml(){
-  const l = sync.inbox || []; if(!l.length) return '';
-  return '<div class="card"><strong>Linhas recebidas</strong>' + l.map(x => {
-    let n = 0; try{ n = JSON.parse(x.data).routes.length; }catch(e){}
-    return `<div class="var"><div class="vtop"><span class="vl">Linha ${esc(x.line)}</span><small>${n} trajeto(s)</small></div><small>de ${esc(x.from)}</small>
-      <div class="sub"><button class="primary" data-sh="imp" data-sid="${esc(x.id)}">Importar</button><button class="ghost" data-sh="no" data-sid="${esc(x.id)}">Recusar</button></div></div>`; }).join('') + '</div>';
+/* ---- banco público de linhas ---- */
+const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
+function needLogin(){ if(sync.user && sync.db) return false; toast('Entre na sincronização (no fim da lista) para usar o banco de linhas.', 4500); return true; }
+function stopsOf(items){
+  const ids = new Set(); items.forEach(r => Object.keys(r.sel||{}).forEach(k => ids.add(k)));
+  return stopsLib.filter(st => ids.has(st.id) || items.some(r => r.geometry.some(g => hav([st.lat,st.lng], g) <= 35)));
 }
-async function shareLine(key){
-  if(!sync.user){ toast('Entre na sincronização (no fim da lista) para poder enviar.', 4500); return; }
+async function publishLine(key){
+  if(needLogin()) return;
   const items = routes.filter(r => lineKey(r)===key); if(!items.length) return;
-  const to = (prompt('E-mail da conta que vai receber a linha ' + items[0].line + ':', pref.get('shareTo','')) || '').trim().toLowerCase();
-  if(!to) return;
-  if(!/^\S+@\S+\.\S+$/.test(to)){ toast('E-mail inválido.'); return; }
-  if(to===String(sync.user.email).toLowerCase()){ toast('Esse é o seu próprio e-mail. A sua conta já sincroniza sozinha.', 4500); return; }
-  const near = st => items.some(r => r.geometry.some(g => hav([st.lat,st.lng], g) <= 35));
-  const st = stopsLib.filter(near), data = JSON.stringify({routes:items, stops:st});
-  if(data.length > 900000){ toast('Linha grande demais para enviar.', 4000); return; }
+  let by = pref.get('nick','');
+  if(!by){ by = (prompt('Como seu nome vai aparecer no banco? Use um apelido, não o e-mail.', '') || '').trim().slice(0,24); if(!by) return; pref.set('nick', by); }
+  const st = stopsOf(items), data = JSON.stringify({routes:items, stops:st});
+  if(data.length > 900000){ toast('Linha grande demais para publicar.', 4000); return; }
   try{
-    await sync.db.collection('shares').add({to, from:sync.user.email, fromUid:sync.user.uid, line:items[0].line, data, ts:Date.now()});
-    pref.set('shareTo', to); toast('Enviei a linha ' + items[0].line + ' para ' + to + '. Ela aparece lá em "Linhas recebidas".', 6000);
-  }catch(e){ toast(e.code==='permission-denied' ? 'O Firebase ainda não liberou o envio (falta atualizar as regras).' : 'Não consegui enviar (sem internet?).', 6000); }
+    await sync.db.collection('catalog').doc(catId(key)).set({fromUid:sync.user.uid, by, line:items[0].line, lineKey:key, nr:items.length, ns:st.length, data, ts:Date.now()});
+    toast('Linha ' + items[0].line + ' publicada no banco (' + items.length + ' trajetos, ' + st.length + ' pontos). Publicar de novo atualiza.', 6000);
+  }catch(e){ toast(e.code==='permission-denied' ? 'O Firebase ainda não liberou o banco (falta atualizar as regras).' : 'Não consegui publicar (sem internet?).', 6000); }
 }
-function importShare(sh){
-  let d; try{ d = JSON.parse(sh.data); }catch(e){ toast('Envio corrompido.'); return; }
+let cat = {items:[], q:'', err:'', busy:false};
+async function renderCatalog(q){
+  view='cat'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
+  if(q!==undefined) cat.q = q;
+  const draw = () => {
+    sheet.innerHTML = `<header><h1>Banco de linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
+      <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div>
+      ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
+      ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s) · por ${esc(x.by||'?')}</small></div></div>
+        <div class="sub"><button class="ghost" data-cat="see">Ver</button><button class="primary" data-cat="get">Pegar para mim</button>${sync.user && x.fromUid===sync.user.uid ? '<button class="ghost" data-cat="del">Apagar</button>' : ''}</div></div>`).join('')}
+      ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar no banco</b>.</p>' : ''}`;
+    $('#cBack').onclick = () => renderList();
+    const go = () => renderCatalog($('#cQ').value.trim()); $('#cGo').onclick = go; $('#cQ').onkeydown = e => { if(e.key==='Enter') go(); };
+  };
+  if(needLogin()){ cat.items=[]; cat.err='Entre na sincronização para ver o banco.'; draw(); return; }
+  cat.busy = true; cat.err = ''; draw();
+  try{
+    const col = sync.db.collection('catalog'), key = cat.q.toLowerCase();
+    const snap = await (key ? col.where('lineKey','==',key).limit(40) : col.orderBy('ts','desc').limit(40)).get();
+    cat.items = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
+  }catch(e){ cat.items=[]; cat.err = e.code==='permission-denied' ? 'O Firebase ainda não liberou o banco (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'; }
+  cat.busy = false; if(view==='cat') draw();
+}
+function importCatalog(x){
+  let d; try{ d = JSON.parse(x.data); }catch(e){ toast('Linha corrompida.'); return; }
+  const map_ = {}; let ns = 0;
+  (d.stops||[]).forEach(st => {
+    if(!st || typeof st.lat!=='number' || typeof st.lng!=='number') return;
+    const ex = nearStop(st.lat, st.lng, 12, st.b);
+    if(ex){ map_[st.id] = ex.id; return; }
+    const o = {...st, id:uid()}; stopsLib.push(o); map_[st.id] = o.id; ns++;
+  });
   const base = Date.now();
-  (d.routes||[]).forEach((r,i) => { routes.push({...r, id:uid(), savedAt:base+i}); });
-  let ns = 0; (d.stops||[]).forEach(s => { if(addToLib(s)) ns++; });
-  migrateRoutes(); saveRoutes(); saveStops(); dropShare(sh.id, false);
-  openLine = lineKey({line:sh.line}); toast('Importei a linha ' + sh.line + ' (' + (d.routes||[]).length + ' trajetos, ' + ns + ' pontos novos).', 5000); renderList();
+  (d.routes||[]).forEach((r,i) => {
+    const sel = {}; Object.keys(r.sel||{}).forEach(k => { if(map_[k]) sel[map_[k]] = r.sel[k]; });
+    const o = {...r, id:uid(), savedAt:base+i, sel}; delete o.next; routes.push(o);
+  });
+  migrateRoutes(); saveRoutes(); saveStops();
+  openLine = lineKey({line:x.line}); toast('Peguei a linha ' + x.line + ': ' + (d.routes||[]).length + ' trajetos e ' + ns + ' pontos novos. Agora ela é sua e pode editar.', 6000); renderList();
 }
-async function dropShare(id, say){
-  sync.inbox = (sync.inbox||[]).filter(x => x.id!==id);
-  try{ await sync.db.collection('shares').doc(id).delete(); if(say) toast('Recusado.'); }catch(e){}
-  if(view==='list') renderList();
+function seeCatalog(x){
+  let d; try{ d = JSON.parse(x.data); }catch(e){ return; }
+  overview.clearLayers(); const all = [];
+  (d.routes||[]).forEach(r => { L.polyline(r.geometry, {color:r.color, weight:5, opacity:.9, dashArray:r.type==='volta'?'12 8':null}).bindTooltip(esc(r.name||r.line), {sticky:true}).addTo(overview); all.push(...r.geometry); });
+  (d.stops||[]).forEach(st => L.marker([st.lat,st.lng], {icon:stopIcon(), interactive:false}).addTo(overview));
+  setArrows((d.routes||[]).map(r => ({g:r.geometry})));
+  if(all.length) map.fitBounds(L.latLngBounds(all), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
 }
 function stopListen(){ unsubs.forEach(f => { try{ f(); }catch(e){} }); unsubs = []; }
 function startListen(){
@@ -1150,11 +1198,7 @@ function startListen(){
   const onErr = e => { sync.err = 'Erro ao sincronizar (' + (e.code || '') + ').'; if(view==='list') renderList(); };
   unsubs.push(base.collection('routes').onSnapshot(s => { applyRemote('r', s); syncPush(); }, onErr));
   unsubs.push(base.collection('stops').onSnapshot(s => { applyRemote('s', s); syncPush(); }, onErr));
-  sync.inbox = [];
-  unsubs.push(sync.db.collection('shares').where('to','==',String(sync.user.email||'').toLowerCase()).onSnapshot(s => {
-    sync.inbox = s.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.ts||0)-(a.ts||0)); sync.shareErr = '';
-    if(view==='list') renderList();
-  }, e => { sync.shareErr = e.code || 'erro'; }));
+
 }
 function syncPush(){ if(!sync.user) return; clearTimeout(pushTimer); pushTimer = setTimeout(doPush, 600); }
 async function doPush(){
