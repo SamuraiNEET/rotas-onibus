@@ -507,7 +507,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 15</p>`;
+    <p class="ver">Versão 16</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -521,7 +521,7 @@ sheet.addEventListener('click', e => {
     if(cb.dataset.cat==='see') seeCatalog(x); else if(cb.dataset.cat==='get') importCatalog(x);
     else if(cb.dataset.cat==='rep'){
       const items = routes.filter(r => lineKey(r)===x.lineKey);
-      if(!items.length){ toast('Pegue a linha, edite e depois toque aqui para substituir.', 5000); return; }
+      if(!items.length){ toast('Adicione a linha, edite e depois toque aqui para substituir.', 5000); return; }
       if(!cb.dataset.sure){ cb.dataset.sure='1'; cb.textContent='Confirmar?'; setTimeout(()=>{ if(cb.isConnected){ delete cb.dataset.sure; cb.textContent='Substituir pela minha cópia'; } }, 3500); return; }
       const st = stopsOf(items), data = JSON.stringify({routes:items, stops:st});
       sync.db.collection('catalog').doc(x.id).set({fromUid:x.fromUid, by:x.by, line:x.line, lineKey:x.lineKey, nr:items.length, ns:st.length, data, ts:Date.now()})
@@ -1162,7 +1162,7 @@ async function renderCatalog(q){
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s) · por ${esc(x.by||'?')}</small></div></div>
-        <div class="sub"><button class="ghost" data-cat="see">Ver</button><button class="primary" data-cat="get">Pegar para mim</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + '<button class="ghost" data-cat="del">Apagar</button>' : ''}</div></div>`).join('')}
+        <div class="sub"><button class="ghost" data-cat="see">Ver</button><button class="primary" data-cat="get">Adicionar linha</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + '<button class="ghost" data-cat="del">Apagar</button>' : ''}</div></div>`).join('')}
       ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar no banco</b>.</p>' : ''}`;
     $('#cBack').onclick = () => renderList();
     const go = () => renderCatalog($('#cQ').value.trim()); $('#cGo').onclick = go; $('#cQ').onkeydown = e => { if(e.key==='Enter') go(); };
@@ -1191,7 +1191,7 @@ function importCatalog(x){
     const o = {...r, id:uid(), savedAt:base+i, sel}; delete o.next; routes.push(o);
   });
   migrateRoutes(); saveRoutes(); saveStops();
-  openLine = lineKey({line:x.line}); toast('Peguei a linha ' + x.line + ': ' + (d.routes||[]).length + ' trajetos e ' + ns + ' pontos novos. Agora ela é sua e pode editar.', 6000); renderList();
+  openLine = lineKey({line:x.line}); toast('Adicionei a linha ' + x.line + ': ' + (d.routes||[]).length + ' trajetos e ' + ns + ' pontos novos. Agora ela é sua e pode editar.', 6000); renderList();
 }
 function seeCatalog(x){
   let d; try{ d = JSON.parse(x.data); }catch(e){ return; }
