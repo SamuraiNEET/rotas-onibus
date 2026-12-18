@@ -575,7 +575,7 @@ function renderList(){
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 26</p>`;
+    <p class="ver">Versão 27</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -904,9 +904,9 @@ function saveEdit(){
 const VEH = {
   dot:   {n:'Ponto'},
   arrow: {n:'Seta',            src:'icones/seta.png',            w:30, rot:true},
-  bus:   {n:'Ônibus',          src:'icones/onibus.png',          w:76},
-  truck: {n:'Caminhão',        src:'icones/caminhao.png',        w:70},
-  moto:  {n:'Moto',            src:'icones/moto.png',            w:58},
+  bus:   {n:'Ônibus',          flip:1, src:'icones/onibus.png',          w:76},
+  truck: {n:'Caminhão',        flip:1, src:'icones/caminhao.png',        w:70},
+  moto:  {n:'Moto',            flip:1, src:'icones/moto.png',            w:58},
   sport: {n:'Carro esportivo', src:'icones/carro-esportivo.png', w:66}
 };
 /* duas cores: corpo + detalhe (parte clara/branca). "Original" = sem recolorir */
@@ -1444,7 +1444,7 @@ function renderIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), same = (a,b) => a.toLowerCase()===b.toLowerCase();
   sheet.innerHTML = `<header><h1>Ícone do mapa</h1><div class="hdr-btns"><button id="iBack">Voltar</button></div></header>
     <p class="info">Escolha como você aparece no mapa. Vale neste aparelho, com ou sem conta.</p>
-    <div class="ic-grid">${Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c||'#2f7bff'}"></div>` : `<img src="${vehSrc(id, c, d)}" alt="">`}</div></button>`).join('')}</div>
+    <div class="ic-grid">${Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c||'#2f7bff'}"></div>` : `<img src="${vehSrc(id, c, d)}" alt="" ${VEH[id].flip?'style="transform:scaleX(-1)"':''}>`}</div></button>`).join('')}</div>
     <label class="lbl">Cores (corpo e detalhe)</label>
     <div class="swatches"><button data-c1="" class="${!c?'on':''}" style="background:conic-gradient(#ff4d4f,#ffb020,#1fa971,#2f7bff,#a855f7,#ff4d4f)" aria-label="Cores originais do ícone" title="Original"></button>${PALETTE.map(([a,b]) => `<button data-c1="${a}" data-c2="${b}" class="${c&&same(a,c)&&same(b,d)?'on':''}" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)" aria-label="Cores ${a} e ${b}"></button>`).join('')}</div>
     <label class="lbl">Personalizada</label>
