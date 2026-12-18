@@ -99,6 +99,12 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .pt.end{background:var(--c,#ffb020);color:#111}
 .me{position:relative;width:22px;height:22px;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) rotate(calc(var(--mh,0)*1deg));transition:transform .6s linear}
 .pt,.stp{transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1));transition:transform .6s linear}
+.me.p{width:72px;height:72px;display:grid;place-items:center;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1))}
+.me.p img{position:relative;z-index:1;display:block;filter:drop-shadow(0 3px 3px #000a);transform:scaleX(var(--fx,1));transition:transform .25s}
+.me.p.rot img{transform:rotate(calc(var(--mh,0)*1deg));transition:transform .6s linear}
+.me.p .hdg{position:absolute;inset:0;display:none;transform:rotate(calc(var(--mh,0)*1deg));background:linear-gradient(to top,var(--vc) 0%,transparent 100%);clip-path:polygon(50% 50%,18% 0,82% 0);opacity:.8}
+.me.p.dir .hdg{display:block}
+.me.p.rot .hdg{display:none!important}
 .me.v{width:64px;height:64px;display:grid;place-items:center}
 .me.v svg{display:block;filter:drop-shadow(0 2px 3px #000a)}
 .me i{position:absolute;inset:3px;border-radius:50%;background:var(--vc,#2f7bff);border:3px solid #fff;box-shadow:0 0 0 2px #2f7bff55,0 2px 8px #0009}
@@ -107,7 +113,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .ic-grid button{display:flex;align-items:center;justify-content:center;min-height:76px;padding:8px 4px}
 .ic-grid button.on{outline:2px solid var(--accent);background:#2a3447}
 .ic-box{height:56px;display:grid;place-items:center}
-.ic-box svg{max-height:54px}
+.ic-box img{max-height:56px;max-width:100%;object-fit:contain}
 .ic-dot{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0008}
 .swatches{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .swatches button{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
@@ -563,7 +569,7 @@ function renderList(){
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 24</p>`;
+    <p class="ver">Versão 25</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -864,27 +870,58 @@ function saveEdit(){
 /* ========== GPS ========== */
 /* ---- ícone do veículo no mapa ---- */
 const VEH = {
-  dot:   {n:'Ponto',        w:22, h:22},
-  arrow: {n:'Seta',         w:28, h:32, svg:(c,d) => `<path d="M14 2L25 29L14 23L3 29Z" fill="${c}"/>`},
-  bus:   {n:'Ônibus',       w:22, h:52, svg:(c,d) => `<path d="M1 26V6a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v20z" fill="${c}" stroke="none"/><path d="M1 26v20a5 5 0 0 0 5 5h10a5 5 0 0 0 5-5V26z" fill="${d}" stroke="none"/><rect x="1" y="1" width="20" height="50" rx="5" fill="none"/><rect x="3" y="3" width="16" height="7" rx="2" fill="#0d1b2a" stroke="none"/><rect x="5" y="15" width="12" height="7" rx="1.5" fill="#000" fill-opacity=".28" stroke="none"/><rect x="5" y="27" width="12" height="7" rx="1.5" fill="#000" fill-opacity=".28" stroke="none"/><rect x="5" y="39" width="12" height="7" rx="1.5" fill="#000" fill-opacity=".28" stroke="none"/>`},
-  truck: {n:'Caminhão',     w:22, h:48, svg:(c,d) => `<rect x="3" y="1" width="16" height="14" rx="4" fill="${c}"/><rect x="5" y="3" width="12" height="5" rx="1.5" fill="#0d1b2a" stroke="none"/><rect x="1" y="17" width="20" height="30" rx="2" fill="${d}"/><path d="M5 21v22M11 21v22M17 21v22" stroke="#000" stroke-opacity=".2" stroke-width="1"/>`},
-  moto:  {n:'Moto',         w:14, h:34, svg:(c,d) => `<rect x="5.5" y="1" width="3" height="8" rx="1.5" fill="#222"/><rect x="5.5" y="25" width="3" height="8" rx="1.5" fill="#222"/><path d="M7 5C10 5 11.5 11 11.5 15L10 25H4L2.5 15C2.5 11 4 5 7 5Z" fill="${c}"/><rect x="0.5" y="11" width="13" height="2" rx="1" fill="#222"/><ellipse cx="7" cy="17" rx="2.6" ry="3.4" fill="#0d1b2a" stroke="none"/><rect x="5" y="22" width="4" height="4" rx="1" fill="${d}" stroke="none"/>`},
-  sport: {n:'Carro esportivo', w:18, h:34, svg:(c,d) => `<path d="M9 1C14 1 17 8 17 14V28C17 32 13 33 9 33C5 33 1 32 1 28V14C1 8 4 1 9 1Z" fill="${c}"/><rect x="3.5" y="11" width="11" height="5" rx="2" fill="#0d1b2a" stroke="none"/><rect x="8" y="2" width="2" height="30" fill="${d}" stroke="none"/><rect x="2" y="29" width="14" height="3" rx="1" fill="#000" fill-opacity=".45" stroke="none"/>`}
+  dot:   {n:'Ponto'},
+  arrow: {n:'Seta',            src:'icones/seta.png',            w:42, rot:true},
+  bus:   {n:'Ônibus',          src:'icones/onibus.png',          w:76, face:'l'},
+  truck: {n:'Caminhão',        src:'icones/caminhao.png',        w:70, face:'l'},
+  moto:  {n:'Moto',            src:'icones/moto.png',            w:58, face:'l'},
+  sport: {n:'Carro esportivo', src:'icones/carro-esportivo.png', w:66, face:'r'}
 };
-/* paletas de 2 cores (corpo + detalhe/metade de trás) */
+/* duas cores: corpo + detalhe (parte clara/branca). "Original" = sem recolorir */
 const PALETTE = [['#f97316','#ffffff'],['#2f7bff','#ffffff'],['#ff4d4f','#111827'],['#1fa971','#ffffff'],['#ffb020','#111827'],['#a855f7','#ec4899'],['#1e3a8a','#ffb020'],['#9ca3af','#ff4d4f']];
 const vehKind = () => VEH[pref.get('veh','dot')] ? pref.get('veh','dot') : 'dot';
 const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v||'') ? v : d;
-const vehColor = () => hex(pref.get('vehColor',''), '#2f7bff');
+const vehColor = () => hex(pref.get('vehColor',''), '');        // '' = cores originais
 const vehColor2 = () => hex(pref.get('vehColor2',''), '#ffffff');
-function vehSvg(kind, c, d){
-  const v = VEH[kind];
-  return `<svg class="veh" width="${v.w}" height="${v.h}" viewBox="0 0 ${v.w} ${v.h}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke" aria-hidden="true">${v.svg(c, d)}</svg>`;
+const hexRgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+const tinted = {}, rawImgs = {}; let faceFx = 1, refreshT = 0;
+function loadRaw(kind){
+  if(!rawImgs[kind]) rawImgs[kind] = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = VEH[kind].src; });
+  return rawImgs[kind];
+}
+/* recolore só as partes coloridas (corpo) e as claras (detalhe); preto, vidro e rodas ficam como estão */
+function tint(img, c1, c2){
+  const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
+  const id = x.getImageData(0, 0, cv.width, cv.height), d = id.data, A = hexRgb(c1), B = hexRgb(c2);
+  const cls = (r,g,b) => { const mx=Math.max(r,g,b), mn=Math.min(r,g,b), V=mx/255, S=mx ? (mx-mn)/mx : 0; return S>0.14 && V>0.42 ? [1,V] : (S<=0.14 && V>0.68 ? [2,V] : [0,V]); };
+  let s1=0,n1=0,s2=0,n2=0;
+  for(let i=0;i<d.length;i+=4){ if(d[i+3]<200) continue; const [t,V] = cls(d[i],d[i+1],d[i+2]); if(t===1){ s1+=V; n1++; } else if(t===2){ s2+=V; n2++; } }
+  const r1 = n1 ? s1/n1 : .8, r2 = n2 ? s2/n2 : .9;
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]<8) continue;
+    const [t,V] = cls(d[i],d[i+1],d[i+2]); if(!t) continue;
+    const C = t===1 ? A : B, k = V / (t===1 ? r1 : r2), w = k>1 ? Math.min(1,(k-1)*1.4) : 0, f = Math.min(1,k);
+    for(let q=0;q<3;q++) d[i+q] = Math.round(Math.min(255, C[q]*f*(1-w) + 255*w));
+  }
+  x.putImageData(id, 0, 0); return cv.toDataURL('image/png');
+}
+function vehSrc(kind, c1, c2){
+  const v = VEH[kind]; if(!c1) return v.src;
+  const key = kind + c1 + c2; if(tinted[key]) return tinted[key];
+  loadRaw(kind).then(im => { tinted[key] = tint(im, c1, c2); clearTimeout(refreshT); refreshT = setTimeout(() => { applyMeIcon(); if(view==='icon') renderIcon(); }, 30); }).catch(() => {});
+  return v.src;
 }
 function meIcon(){
-  const k = vehKind(), c = vehColor(), d = vehColor2();
-  if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${c}"><b></b><i></i></div>`});
-  return L.divIcon({className:'', iconSize:[64,64], iconAnchor:[32,32], html:`<div class="me v" id="meEl">${vehSvg(k,c,d)}</div>`});
+  const k = vehKind(), c = vehColor(), d = vehColor2(), v = VEH[k], vc = c || '#2f7bff';
+  if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${vc}"><b></b><i></i></div>`});
+  return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx}"><i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
+}
+/* o 3D fica em pé; só vira para a esquerda ou a direita conforme o lado para onde anda */
+function faceUpdate(mh){
+  const v = VEH[vehKind()], el = $('#meEl'); if(!v || !v.face || !el || mh==null || isNaN(mh)) return;
+  const sn = Math.sin(mh*Math.PI/180); if(Math.abs(sn) < 0.2) return;
+  faceFx = (v.face==='l') === (sn>0) ? -1 : 1; el.style.setProperty('--fx', faceFx);
 }
 function applyMeIcon(){ if(meMarker) meMarker.setIcon(meIcon()); }
 let gpsId=null, me=null, meMarker=null, meCircle=null, firstFix=false;
@@ -904,7 +941,7 @@ function onPos(pos){
     meCircle = L.circle(ll, {radius:me.acc, color:'#2f7bff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
   } else if(!nav){ meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
   const el = $('#meEl');
-  if(el){ const dir = c.heading!=null && !isNaN(c.heading) && (c.speed||0)>1.2; el.classList.toggle('dir', dir); if(!nav && dir) $('#map').style.setProperty('--mh', c.heading); }
+  if(el){ const dir = c.heading!=null && !isNaN(c.heading) && (c.speed||0)>1.2; el.classList.toggle('dir', dir); if(!nav && dir) $('#map').style.setProperty('--mh', c.heading); if(dir && !nav) faceUpdate(c.heading); }
   if(!firstFix){ firstFix=true; if(view==='list' && !lastView) map.setView(ll, 15, {animate:false}); }
   if(nav) navUpdate();
   if(rc) recFix();
@@ -1185,7 +1222,7 @@ function applyHeading(){
   if(!nav) return;
   const m = $('#map'), hd = nav.mode==='north' || nav.rotAcc==null ? 0 : nav.rotAcc;
   m.style.setProperty('--rot', (-hd) + 'deg'); m.style.setProperty('--hd', hd);
-  m.style.setProperty('--mh', (nav.hdg==null ? 0 : nav.hdg) - hd);
+  m.style.setProperty('--mh', (nav.hdg==null ? 0 : nav.hdg) - hd); faceUpdate(nav.hdg==null ? null : nav.hdg - hd);
   $('#cNeedle').style.transform = `rotate(${-hd}deg)`;
 }
 $('#bCompass').onclick = () => {
@@ -1347,15 +1384,15 @@ function renderIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), same = (a,b) => a.toLowerCase()===b.toLowerCase();
   sheet.innerHTML = `<header><h1>Ícone do mapa</h1><div class="hdr-btns"><button id="iBack">Voltar</button></div></header>
     <p class="info">Escolha como você aparece no mapa. Vale neste aparelho, com ou sem conta.</p>
-    <div class="ic-grid">${Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c}"></div>` : vehSvg(id, c, d)}</div></button>`).join('')}</div>
+    <div class="ic-grid">${Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c||'#2f7bff'}"></div>` : `<img src="${vehSrc(id, c, d)}" alt="">`}</div></button>`).join('')}</div>
     <label class="lbl">Cores (corpo e detalhe)</label>
-    <div class="swatches">${PALETTE.map(([a,b]) => `<button data-c1="${a}" data-c2="${b}" class="${same(a,c)&&same(b,d)?'on':''}" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)" aria-label="Cores ${a} e ${b}"></button>`).join('')}</div>
+    <div class="swatches"><button data-c1="" class="${!c?'on':''}" style="background:conic-gradient(#ff4d4f,#ffb020,#1fa971,#2f7bff,#a855f7,#ff4d4f)" aria-label="Cores originais do ícone" title="Original"></button>${PALETTE.map(([a,b]) => `<button data-c1="${a}" data-c2="${b}" class="${c&&same(a,c)&&same(b,d)?'on':''}" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)" aria-label="Cores ${a} e ${b}"></button>`).join('')}</div>
     <label class="lbl">Personalizada</label>
-    <div class="swatches"><input type="color" id="iCol1" value="${c}" aria-label="Cor do corpo"><input type="color" id="iCol2" value="${d}" aria-label="Cor do detalhe"></div>`;
+    <div class="swatches"><input type="color" id="iCol1" value="${c||'#2f7bff'}" aria-label="Cor do corpo"><input type="color" id="iCol2" value="${d}" aria-label="Cor do detalhe"></div>`;
   $('#iBack').onclick = renderList;
-  const pick = (kk, c1, c2) => { if(kk) pref.set('veh', kk); if(c1) pref.set('vehColor', c1); if(c2) pref.set('vehColor2', c2); applyMeIcon(); renderIcon(); };
-  sheet.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => pick(b.dataset.ic));
-  sheet.querySelectorAll('[data-c1]').forEach(b => b.onclick = () => pick(null, b.dataset.c1, b.dataset.c2));
+  const pick = (kk, c1, c2) => { if(kk) pref.set('veh', kk); if(c1!==null) pref.set('vehColor', c1); if(c2!==null) pref.set('vehColor2', c2); applyMeIcon(); renderIcon(); };
+  sheet.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => pick(b.dataset.ic, null, null));
+  sheet.querySelectorAll('[data-c1]').forEach(b => b.onclick = () => pick(null, b.dataset.c1, b.dataset.c2 ?? null));
   $('#iCol1').onchange = e => pick(null, e.target.value, null);
   $('#iCol2').onchange = e => pick(null, null, e.target.value);
 }
