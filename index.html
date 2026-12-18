@@ -365,6 +365,11 @@ applyFarol();
 function applyTiles(){
   const night = tmode==='night' || (tmode==='auto' && isNightCG());
   document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode);
+  const tb = $('#bTiles');
+  if(tb){ tb.innerHTML = night
+    ? '<svg viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z" fill="#dbe6ff" stroke="none"/><path d="M18.6 3.2l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z" fill="#fff" stroke="none"/></svg>'
+    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#ffc233" stroke="#ffc233"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7" stroke="#ffc233"/></svg>';
+    tb.setAttribute('aria-label', night ? 'Mapa à noite. Toque para trocar dia e noite' : 'Mapa de dia. Toque para trocar dia e noite'); }
 }
 applyTiles(); setInterval(applyTiles, 60000);
 $('#bTiles').onclick = () => { tmode = tmode==='auto' ? 'day' : tmode==='day' ? 'night' : 'auto'; applyTiles(); toast('Mapa: ' + (tmode==='auto' ? 'automático (' + (isNightCG() ? 'noite' : 'dia') + ')' : tmode==='day' ? 'sempre dia' : 'sempre noite')); };
@@ -398,7 +403,7 @@ map.on('zoomend', drawArrows);
 function zoomScale(){
   const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
-  m.style.setProperty('--bl', (Math.max(16, 13/mpp)/f).toFixed(1) + 'px');                         /* cone de ~13 m (mínimo visível) */
+  m.style.setProperty('--bl', (Math.min(70, Math.max(16, 13/mpp))/f).toFixed(1) + 'px');                         /* cone de ~13 m (mínimo visível) */
 }
 map.on('zoom', zoomScale); map.on('zoomend', zoomScale); zoomScale();
 let showStops = pref.get('showStops3','1')==='1';
@@ -639,7 +644,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 48</p>`;
+    <p class="ver">Versão 49</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1065,6 +1070,29 @@ function faceUpdate(mh){
 }
 function applyMeIcon(){ if(meMarker) meMarker.setIcon(meIcon()); }
 let gpsId=null, me=null, meMarker=null, meCircle=null, firstFix=false;
+/* fora da navegação (lista, gravação): o ícone anda de forma contínua, sem saltos entre um GPS e outro */
+const fg = {raf:0, fix:null, pos:null, v:null, t:0};
+function freeFix(){
+  const now = Date.now(), prev = fg.fix;
+  let sp = me.speed!=null && !isNaN(me.speed) && me.speed>=0 ? me.speed : null;
+  if(sp===null && prev && now>prev.t) sp = hav([prev.lat,prev.lng],[me.lat,me.lng]) / ((now-prev.t)/1000);
+  sp = sp || 0; if(sp < 0.8) sp = 0;
+  fg.v = fg.v==null ? sp : fg.v*0.4 + sp*0.6;
+  fg.fix = {t:now, lat:me.lat, lng:me.lng, hd:me.heading};
+  if(!fg.raf) fg.raf = requestAnimationFrame(freeTick);
+}
+function freeTick(ts){
+  fg.raf = 0;
+  if(nav || !fg.fix || !meMarker){ fg.pos = null; return; }
+  const f = fg.fix, now = Date.now(), dt = Math.min(2.2, (now - f.t)/1000);
+  const hd = f.hd!=null && !isNaN(f.hd) ? f.hd*Math.PI/180 : null, d = hd!==null ? fg.v*dt : 0;
+  const raw = [f.lat + d*Math.cos(hd||0)/111320, f.lng + d*Math.sin(hd||0)/(111320*Math.cos(f.lat*Math.PI/180))];
+  const last = fg.t || now, k = 1 - Math.exp(-Math.min(0.25,(now-last)/1000)/0.22); fg.t = now;
+  fg.pos = fg.pos && hav(fg.pos, raw) < 150 ? [fg.pos[0]+(raw[0]-fg.pos[0])*k, fg.pos[1]+(raw[1]-fg.pos[1])*k] : raw;
+  meMarker.setLatLng(fg.pos); meCircle.setLatLng(fg.pos);
+  if(view==='rec' && rc && (!fg.camT || ts - fg.camT > 30)){ fg.camT = ts; map.setView(fg.pos, map.getZoom(), {animate:false}); }
+  if(now - f.t < 6000 || view==='rec') fg.raf = requestAnimationFrame(freeTick); else fg.t = 0;
+}
 function startGPS(){
   if(gpsId!==null) return;
   if(!navigator.geolocation){ toast('Este navegador não tem GPS.'); return; }
@@ -1079,7 +1107,8 @@ function onPos(pos){
   if(!meMarker){
     meMarker = L.marker(ll, {icon:meIcon(), interactive:false, zIndexOffset:1000}).addTo(map);
     meCircle = L.circle(ll, {radius:me.acc, color:'#2f7bff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
-  } else if(!nav){ meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
+  } else if(!nav){ meCircle.setRadius(me.acc); }
+  if(!nav) freeFix();
   const el = $('#meEl');
   if(el){ const dir = c.heading!=null && !isNaN(c.heading) && (c.speed||0)>1.2; el.classList.toggle('dir', dir); if(!nav && dir) $('#map').style.setProperty('--mh', c.heading); if(dir && !nav) faceUpdate(c.heading); }
   if(!firstFix){ firstFix=true; if(view==='list' && !lastView) map.setView(ll, 15, {animate:false}); }
@@ -1410,7 +1439,7 @@ function recFix(){
     const last = rc.pts.at(-1);
     if(!last || hav(last,p)>=10){ if(last) rc.dist += hav(last,p); rc.pts.push(p); rc.line.setLatLngs(rc.pts); }
   }
-  if(!rc.zoomed){ rc.zoomed=true; map.setView(p, 17, {animate:false}); } else map.panTo(p, {animate:true, duration:.6});
+  if(!rc.zoomed){ rc.zoomed=true; map.setView(p, 17, {animate:false}); }
   recStats();
 }
 function endRec(){
