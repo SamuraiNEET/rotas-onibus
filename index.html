@@ -152,6 +152,17 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #hud .stop{font-size:13px;color:#7db4ff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ver{color:var(--muted);font-size:12px;margin:10px 0 0}
 .sync{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#bLogin{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;min-height:0;padding:9px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:15px;box-shadow:0 2px 10px #0006}
+#bLogin.av{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:var(--accent)}
+#bLogin.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+#bLogin[hidden],body[data-view=nav] #bLogin{display:none}
+#authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
+#authModal[hidden]{display:none}
+#authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
+#authModal h2{margin:0 36px 10px 0;font-size:19px}
+#authModal .x{position:absolute;right:10px;top:10px;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1}
+#amBody .sync{margin:0;padding:0;border:0}
+#toast{z-index:2000}
 .sync input{margin-top:8px}
 .sync .row{margin-top:8px}
 #detBar{position:absolute;left:10px;right:10px;top:calc(128px + env(safe-area-inset-top));z-index:960;background:#0c1420;border:1px solid #ff9f43;border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:15px;line-height:1.4}
@@ -193,6 +204,8 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div></div>
 </div>
 <div id="toast" role="status"></div>
+<button id="bLogin" hidden>Login</button>
+<div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><h2 id="amT">Login</h2><div id="amBody"></div></div></div>
 <div id="fabs">
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
@@ -585,13 +598,11 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
-    ${syncHtml()}
-    <p class="ver">Versão 31</p>`;
+    <p class="ver">Versão 32</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
   $('#bImp').onclick = () => $('#fileIn').click(); $('#bIcon').onclick = renderIcon;
-  bindSync();
 }
 sheet.addEventListener('click', e => {
   const cb = e.target.closest('button[data-cat]');
@@ -1423,12 +1434,20 @@ function syncHtml(){
   if(!sync.on) return '';
   if(!sync.ready) return '<div class="sync"><p class="info">Sincronização: conectando…</p></div>';
   if(!sync.db) return `<div class="sync"><p class="info">${esc(sync.err || 'Sincronização indisponível agora.')}</p></div>`;
-  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sMail">Trocar e-mail</button><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div><div id="sMailBox"></div></div>`;
+  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><p class="info">Em breve: mais configurações do perfil aqui.</p><div class="foot"><button class="ghost" id="sMail">Trocar e-mail</button><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div><div id="sMailBox"></div></div>`;
   return `<div class="sync"><p class="info"><b>Sincronizar PC e celular.</b> Use o mesmo e-mail e senha nos dois. Na primeira vez, toque em Criar conta.</p>
     <input type="email" id="sEmail" placeholder="E-mail" autocomplete="email" aria-label="E-mail">
     <input type="password" id="sPass" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" aria-label="Senha">
     <div class="row"><button class="primary" id="sIn">Entrar</button><button id="sNew">Criar conta</button></div><div class="foot"><button class="ghost" id="sForgot">Esqueci a senha</button></div></div>`;
 }
+function updLogin(){ const b=$('#bLogin'); if(!b) return; b.hidden = !sync.on; b.classList.toggle('av', !!sync.user);
+  if(sync.user){ b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'; b.setAttribute('aria-label','Perfil'); b.title='Perfil'; }
+  else { b.textContent = 'Login'; b.removeAttribute('aria-label'); b.title=''; } }
+function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; $('#amBody').innerHTML = syncHtml(); bindSync(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function closeAuth(){ $('#authModal').hidden = true; }
+$('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
+$('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && !$('#authModal').hidden) closeAuth(); });
 function bindSync(){
   const a = (id, fn) => { const b=$(id); if(b) b.onclick = fn; };
   a('#sIn', () => doAuth('in')); a('#sNew', () => doAuth('new'));
@@ -1450,7 +1469,7 @@ function bindSync(){
       catch(e){ toast(e && e.code==='auth/requires-recent-login' ? 'Saia, entre de novo e tente outra vez.' : authMsg(e), 5000); }
     };
   });
-  a('#sOut', async () => { try{ await firebase.auth().signOut(); known = {}; knownSave(); toast('Saiu da sincronização. Seus dados continuam neste aparelho.'); }catch(e){} });
+  a('#sOut', async () => { try{ await firebase.auth().signOut(); known = {}; knownSave(); toast('Saiu da sincronização. Seus dados continuam neste aparelho.'); closeAuth(); }catch(e){} });
 }
 async function changeEmail(newEmail, pass){
   const u = firebase.auth().currentUser; if(!u) throw {code:'auth/no-user'};
@@ -1467,6 +1486,7 @@ async function doAuth(mode){
   }catch(e){ toast(authMsg(e), 4000); }
 }
 async function syncInit(){
+  updLogin();
   if(!sync.on) return;
   try{
     const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -1474,11 +1494,12 @@ async function syncInit(){
     firebase.initializeApp(window.FIREBASE_CONFIG);
     sync.db = firebase.firestore();
     firebase.auth().onAuthStateChanged(u => {
-      sync.user = u; sync.ready = true; sync.err = '';
+      const was = sync.user; sync.user = u; sync.ready = true; sync.err = ''; updLogin();
+      if(!$('#authModal').hidden){ if(u && !was) closeAuth(); else openAuth(); }
       if(u) startListen(); else stopListen();
       if(view==='list') renderList();
     });
-  }catch(e){ sync.ready = true; sync.err = 'Sincronização indisponível (sem internet?).'; if(view==='list') renderList(); }
+  }catch(e){ sync.ready = true; sync.err = 'Sincronização indisponível (sem internet?).'; updLogin(); if(view==='list') renderList(); }
 }
 /* ---- banco público de linhas ---- */
 const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
