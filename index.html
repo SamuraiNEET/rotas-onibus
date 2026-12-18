@@ -120,7 +120,15 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .swatches{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .swatches button{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
 .swatches button.on{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
-.swatches input[type=color]{width:44px;height:38px;border:0;border-radius:10px;background:none;padding:0}
+.swatches input[type=color]{position:static;opacity:1;inset:auto;width:44px;height:38px;border:0;border-radius:10px;background:none;padding:0}
+.tgl{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;font-weight:600;cursor:pointer}
+.tgl .t{color:var(--text);min-width:96px;font-size:17px}
+.tgl input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.tgl .trk{position:relative;width:64px;height:34px;border-radius:17px;background:#3a4a63;transition:background .2s;flex:none}
+.tgl .trk::after{content:'';position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008;transition:transform .2s}
+.tgl input:checked~.trk{background:var(--accent)}.tgl input:checked~.trk::after{transform:translateX(30px)}
+.tgl input:focus-visible~.trk{outline:2px solid var(--accent);outline-offset:3px}
+.colrow{margin-top:6px}.colrow .lbl{margin-bottom:0}
 .me.dir b{display:block}
 .leaflet-container{font-family:var(--font)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
@@ -575,7 +583,7 @@ function renderList(){
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 29</p>`;
+    <p class="ver">Versão 30</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -664,27 +672,39 @@ function renderCombo(key){
   view='combo'; $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
   sheet.innerHTML = `
     <header><h1>Seguir ${esc(items[0].line)}</h1><button id="cBack">Voltar</button></header>
-    <p class="info">Escolha se vai fazer só 1 rota ou 2 rotas (ida e volta). Com 2 rotas, ao chegar ao fim da ida o app muda sozinho para a volta, e ao fim da volta, para a ida.</p>
-    <div class="seg" role="group" aria-label="Quantas rotas"><button id="cM1" class="${c.mode===1?'on':''}">1 rota</button><button id="cM2" class="${c.mode===2?'on':''}">2 rotas</button></div>
+    <label class="tgl"><input type="checkbox" role="switch" id="cSw" ${c.mode===2?'checked':''} aria-label="Ligado: Rotas (ida e volta). Desligado: Rota única"><span class="trk"></span><span class="t on" id="tTxt">${c.mode===2?'Rotas':'Rota única'}</span></label>
     <label class="lbl" for="cR1" id="cL1">Ida</label><select id="cR1"></select>
-    <div id="cBox2"><label class="lbl" for="cR2">Volta</label><select id="cR2"></select></div>
+    <div class="colrow" id="cC1"></div>
+    <div id="cBox2"><label class="lbl" for="cR2">Volta</label><select id="cR2"></select><div class="colrow" id="cC2"></div></div>
     <p class="info" id="cHint"></p>
     <button class="primary" id="cGo" style="width:100%;margin-top:14px">Iniciar</button>`;
   /* a Volta só lista as rotas que saem de onde a Ida termina */
   const refresh = () => {
     $('#cBox2').hidden = c.mode===1; $('#cL1').textContent = c.mode===1 ? 'Rota' : 'Ida';
-    $('#cM1').classList.toggle('on', c.mode===1); $('#cM2').classList.toggle('on', c.mode===2);
+    $('#cSw').checked = c.mode===2; $('#tTxt').textContent = c.mode===2 ? 'Rotas' : 'Rota única';
     $('#cR1').innerHTML = opts(items, c.r1, false);
     let hint = '';
     if(c.mode===2){
       const first = byId(c.r1), others = items.filter(x => x.id!==c.r1);
       let list = first && first.geometry.length>1 ? others.filter(x => near(endOf(first), startOf(x))) : others;
       if(!list.length){ list = others; hint = 'Nenhuma rota sai de onde a Ida termina. Mostrando todas.'; }
-      else if(list.length<others.length) hint = (others.length-list.length) + ' rota(s) ocultas: não saem de onde a Ida termina.';
       if(!list.some(x => x.id===c.r2)) c.r2 = list[0] ? list[0].id : '';
       $('#cR2').innerHTML = opts(list, c.r2, true);
     }
-    $('#cHint').textContent = hint;
+    $('#cHint').textContent = hint; $('#cHint').hidden = !hint;
+    cols();
+  };
+  /* círculos de cor: cada rota escolhida pode ter a sua cor, salva na própria rota */
+  const cols = () => {
+    const build = (box, id, title) => {
+      const r = byId(id); if(!r){ box.innerHTML = ''; return; }
+      box.innerHTML = `<label class="lbl">${title}</label><div class="swatches">${COLORS.map(x => `<button data-col="${x}" class="${x.toLowerCase()===String(r.color).toLowerCase()?'on':''}" style="background:${x}" aria-label="Cor ${x}"></button>`).join('')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#3b82f6'}" aria-label="Outra cor"></div>`;
+      const set = col => { r.color = col; saveRoutes(); draw(); cols(); };
+      box.querySelectorAll('button[data-col]').forEach(b => b.onclick = () => set(b.dataset.col));
+      box.querySelector('input[type=color]').onchange = e => set(e.target.value);
+    };
+    build($('#cC1'), c.r1, c.mode===2 ? 'Cor da ida' : 'Cor da rota');
+    build($('#cC2'), c.mode===2 ? c.r2 : '', 'Cor da volta');
   };
   const draw = () => {
     const sel = [c.r1, c.mode===2 ? c.r2 : ''].map(byId).filter(Boolean);
@@ -693,7 +713,7 @@ function renderCombo(key){
     if(sel.length) map.fitBounds(L.latLngBounds(sel.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
   };
   refresh(); draw();
-  $('#cM1').onclick = () => { c.mode = 1; refresh(); draw(); }; $('#cM2').onclick = () => { c.mode = 2; refresh(); draw(); };
+  $('#cSw').onchange = e => { c.mode = e.target.checked ? 2 : 1; refresh(); draw(); };
   $('#cR1').onchange = e => { c.r1 = e.target.value; refresh(); draw(); };
   $('#cR2').onchange = e => { c.r2 = e.target.value; refresh(); draw(); };
   $('#cBack').onclick = renderList;
