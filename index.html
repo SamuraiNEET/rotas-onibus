@@ -162,8 +162,9 @@ body.night .beams{opacity:1}
 .beams.a{transform:rotate(calc(var(--mh,0)*1deg));transition:opacity .8s,transform .6s linear}
 .beams u{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 2px);width:calc(var(--bl,14px)*1.1);height:var(--bl,14px);transform:translateX(-50%);background:linear-gradient(to top,rgba(255,240,160,.95),rgba(255,240,160,.35) 60%,rgba(255,240,160,0));clip-path:polygon(40% 100%,0 0,100% 0,60% 100%);filter:blur(.6px)}
 .beams.v u{width:calc(var(--bl,14px)*.62)}
-.beams.v u:first-child{transform:translateX(calc(-50% - var(--fw,5px)))}
-.beams.v u:last-child{transform:translateX(calc(-50% + var(--fw,5px)))}
+.beams.v u.one{width:calc(var(--bl,14px)*.8);transform:translateX(-50%)}
+.beams.v u:first-child:not(.one){transform:translateX(calc(-50% - var(--fw,5px)))}
+.beams.v u:last-child:not(.one){transform:translateX(calc(-50% + var(--fw,5px)))}
 #bLogin.av{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:var(--accent)}
 #bLogin.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
 #bLogin[hidden],body[data-view=nav] #bLogin{display:none}
@@ -627,7 +628,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
-    <p class="ver">Versão 33</p>`;
+    <p class="ver">Versão 34</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -1043,8 +1044,8 @@ function vehSrc(kind, c1, c2){
 function meIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), v = VEH[k], vc = c || '#2f7bff';
   if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${vc}"><b></b><i></i></div>`});
-  if(TOP[k]){ const o = ORIG[k]; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl" style="--fh:${TOP[k].h/2}px;--fw:${TOP[k].w*.28}px"><div class="beams v"><u></u><u></u></div>${vehSvg(k, c||o[0], c ? d : o[1], 1.0)}</div>`}); }
-  return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx};--fh:14px">${v.rot ? '<div class="beams a"><u></u></div>' : ''}<i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
+  if(TOP[k]){ const o = ORIG[k]; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl" style="--fh:${TOP[k].h/2}px;--fw:${TOP[k].w*.28}px"><div class="beams v">${k==='moto' ? '<u class="one"></u>' : '<u></u><u></u>'}</div>${vehSvg(k, c||o[0], c ? d : o[1], 1.0)}</div>`}); }
+  return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx};--fh:14px"><i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
 }
 /* o 3D fica em pé; só vira para a esquerda ou a direita conforme o lado para onde anda */
 function faceUpdate(mh){
