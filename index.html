@@ -99,8 +99,20 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .pt.end{background:var(--c,#ffb020);color:#111}
 .me{position:relative;width:22px;height:22px;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) rotate(calc(var(--mh,0)*1deg));transition:transform .6s linear}
 .pt,.stp{transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1));transition:transform .6s linear}
-.me i{position:absolute;inset:3px;border-radius:50%;background:#2f7bff;border:3px solid #fff;box-shadow:0 0 0 2px #2f7bff55,0 2px 8px #0009}
-.me b{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-bottom:12px solid #2f7bff;display:none}
+.me.v{width:64px;height:64px;display:grid;place-items:center}
+.me.v svg{display:block;filter:drop-shadow(0 2px 3px #000a)}
+.me i{position:absolute;inset:3px;border-radius:50%;background:var(--vc,#2f7bff);border:3px solid #fff;box-shadow:0 0 0 2px #2f7bff55,0 2px 8px #0009}
+.me b{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-bottom:12px solid var(--vc,#2f7bff);display:none}
+.ic-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.ic-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;padding:8px 4px;font-size:13px}
+.ic-grid button.on{outline:2px solid var(--accent);background:#2a3447}
+.ic-box{height:56px;display:grid;place-items:center}
+.ic-box svg{max-height:54px}
+.ic-dot{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0008}
+.swatches{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.swatches button{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
+.swatches button.on{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
+.swatches input[type=color]{width:44px;height:38px;border:0;border-radius:10px;background:none;padding:0}
 .me.dir b{display:block}
 .leaflet-container{font-family:var(--font)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
@@ -548,13 +560,14 @@ function renderList(){
     <div class="foot">
       <button class="ghost" id="bExp">Salvar backup</button>
       <button class="ghost" id="bImp">Importar backup</button>
+      <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 21</p>`;
+    <p class="ver">Versão 22</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
-  $('#bImp').onclick = () => $('#fileIn').click();
+  $('#bImp').onclick = () => $('#fileIn').click(); $('#bIcon').onclick = renderIcon;
   bindSync();
 }
 sheet.addEventListener('click', e => {
@@ -849,6 +862,31 @@ function saveEdit(){
 }
 
 /* ========== GPS ========== */
+/* ---- ícone do veículo no mapa ---- */
+const VEH = {
+  dot:   {n:'Ponto',        w:22, h:22},
+  arrow: {n:'Seta',         w:28, h:32, svg:c => `<path d="M14 2L25 29L14 23L3 29Z" fill="${c}"/>`},
+  bus:   {n:'Ônibus',       w:22, h:52, svg:c => `<rect x="1" y="1" width="20" height="50" rx="5" fill="${c}"/><rect x="3" y="3" width="16" height="7" rx="2" fill="#0d1b2a"/><rect x="5" y="15" width="12" height="7" rx="1.5" fill="#fff" fill-opacity=".45"/><rect x="5" y="27" width="12" height="7" rx="1.5" fill="#fff" fill-opacity=".45"/><rect x="5" y="39" width="12" height="7" rx="1.5" fill="#fff" fill-opacity=".45"/>`},
+  truck: {n:'Caminhão',     w:22, h:48, svg:c => `<rect x="3" y="1" width="16" height="14" rx="4" fill="${c}"/><rect x="5" y="3" width="12" height="5" rx="1.5" fill="#0d1b2a"/><rect x="1" y="17" width="20" height="30" rx="2" fill="${c}"/><rect x="1" y="17" width="20" height="30" rx="2" fill="#000" fill-opacity=".22"/><path d="M5 21v22M11 21v22M17 21v22" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>`},
+  trailer:{n:'Carreta',     w:22, h:64, svg:c => `<rect x="3" y="1" width="16" height="13" rx="4" fill="${c}"/><rect x="5" y="3" width="12" height="5" rx="1.5" fill="#0d1b2a"/><rect x="9" y="14" width="4" height="6" fill="#333"/><rect x="1" y="19" width="20" height="44" rx="2" fill="${c}"/><rect x="1" y="19" width="20" height="44" rx="2" fill="#000" fill-opacity=".22"/><path d="M5 23v36M11 23v36M17 23v36" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>`},
+  moto:  {n:'Moto',         w:14, h:32, svg:c => `<rect x="5.5" y="1" width="3" height="8" rx="1.5" fill="#222"/><rect x="5.5" y="22" width="3" height="9" rx="1.5" fill="#222"/><rect x="4" y="8" width="6" height="15" rx="3" fill="${c}"/><rect x="0.5" y="9" width="13" height="2" rx="1" fill="#222"/><circle cx="7" cy="17" r="3.2" fill="#0d1b2a"/>`},
+  car:   {n:'Carro',        w:18, h:34, svg:c => `<rect x="1" y="1" width="16" height="32" rx="7" fill="${c}"/><rect x="3" y="9" width="12" height="6" rx="2" fill="#0d1b2a"/><rect x="3" y="22" width="12" height="5" rx="2" fill="#0d1b2a"/>`},
+  pickup:{n:'Caminhonete',  w:20, h:40, svg:c => `<rect x="1" y="1" width="18" height="18" rx="5" fill="${c}"/><rect x="3" y="4" width="14" height="6" rx="2" fill="#0d1b2a"/><rect x="2" y="21" width="16" height="18" rx="2" fill="${c}"/><rect x="2" y="21" width="16" height="18" rx="2" fill="#000" fill-opacity=".28"/><rect x="4" y="23" width="12" height="14" rx="1" fill="none" stroke="#fff" stroke-opacity=".3"/>`},
+  sport: {n:'Esportivo',    w:18, h:34, svg:c => `<path d="M9 1C14 1 17 8 17 14V28C17 32 13 33 9 33C5 33 1 32 1 28V14C1 8 4 1 9 1Z" fill="${c}"/><rect x="3.5" y="11" width="11" height="5" rx="2" fill="#0d1b2a"/><rect x="8" y="2" width="2" height="30" fill="#fff" fill-opacity=".45"/><rect x="2" y="29" width="14" height="3" rx="1" fill="#000" fill-opacity=".45"/>`}
+};
+const PALETTE = ['#2f7bff','#ffb020','#ff4d4f','#1fa971','#a855f7','#ec4899','#14b8a6','#f97316','#ffffff','#111827'];
+const vehKind = () => VEH[pref.get('veh','dot')] ? pref.get('veh','dot') : 'dot';
+const vehColor = () => /^#[0-9a-f]{6}$/i.test(pref.get('vehColor','')) ? pref.get('vehColor') : '#2f7bff';
+function vehSvg(kind, color){
+  const v = VEH[kind];
+  return `<svg class="veh" width="${v.w}" height="${v.h}" viewBox="0 0 ${v.w} ${v.h}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke" aria-hidden="true">${v.svg(color)}</svg>`;
+}
+function meIcon(){
+  const k = vehKind(), c = vehColor();
+  if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${c}"><b></b><i></i></div>`});
+  return L.divIcon({className:'', iconSize:[64,64], iconAnchor:[32,32], html:`<div class="me v" id="meEl">${vehSvg(k,c)}</div>`});
+}
+function applyMeIcon(){ if(meMarker) meMarker.setIcon(meIcon()); }
 let gpsId=null, me=null, meMarker=null, meCircle=null, firstFix=false;
 function startGPS(){
   if(gpsId!==null) return;
@@ -862,7 +900,7 @@ function onPos(pos){
   me = {lat:c.latitude, lng:c.longitude, acc:c.accuracy, heading:c.heading, speed:c.speed};
   const ll = [me.lat, me.lng];
   if(!meMarker){
-    meMarker = L.marker(ll, {icon:L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:'<div class="me" id="meEl"><b></b><i></i></div>'}), interactive:false, zIndexOffset:1000}).addTo(map);
+    meMarker = L.marker(ll, {icon:meIcon(), interactive:false, zIndexOffset:1000}).addTo(map);
     meCircle = L.circle(ll, {radius:me.acc, color:'#2f7bff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
   } else if(!nav){ meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
   const el = $('#meEl');
@@ -1243,7 +1281,7 @@ function syncHtml(){
   if(!sync.on) return '';
   if(!sync.ready) return '<div class="sync"><p class="info">Sincronização: conectando…</p></div>';
   if(!sync.db) return `<div class="sync"><p class="info">${esc(sync.err || 'Sincronização indisponível agora.')}</p></div>`;
-  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div></div>`;
+  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sMail">Trocar e-mail</button><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div><div id="sMailBox"></div></div>`;
   return `<div class="sync"><p class="info"><b>Sincronizar PC e celular.</b> Use o mesmo e-mail e senha nos dois. Na primeira vez, toque em Criar conta.</p>
     <input type="email" id="sEmail" placeholder="E-mail" autocomplete="email" aria-label="E-mail">
     <input type="password" id="sPass" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" aria-label="Senha">
@@ -1255,7 +1293,27 @@ function bindSync(){
   const reset = async email => { try{ await firebase.auth().sendPasswordResetEmail(email); toast('Enviei um link para ' + email + '. Veja também a caixa de spam.', 6000); }catch(e){ toast(authMsg(e), 4000); } };
   a('#sForgot', () => { const email = $('#sEmail').value.trim(); if(!email){ toast('Digite seu e-mail no campo acima e toque de novo.', 4000); return; } reset(email); });
   a('#sReset', () => reset(sync.user.email));
+  a('#sMail', () => {
+    const box = $('#sMailBox'); if(!box) return;
+    box.innerHTML = `<p class="info">Digite o novo e-mail e a sua senha atual. Vou enviar um link de confirmação para o novo e-mail. O e-mail só muda depois que você abrir o link (veja também o spam). Os seus dados continuam os mesmos.</p>
+      <input type="email" id="mNew" placeholder="Novo e-mail" autocomplete="email" aria-label="Novo e-mail">
+      <input type="password" id="mPass" placeholder="Senha atual" autocomplete="current-password" aria-label="Senha atual">
+      <div class="row"><button class="primary" id="mGo">Enviar link</button><button id="mNo">Cancelar</button></div>`;
+    $('#mNo').onclick = () => { box.innerHTML = ''; };
+    $('#mGo').onclick = async () => {
+      const ne = $('#mNew').value.trim(), pw = $('#mPass').value;
+      if(!/^\S+@\S+\.\S+$/.test(ne)){ toast('Digite um e-mail válido.'); return; }
+      if(!pw){ toast('Digite a sua senha atual.'); return; }
+      try{ await changeEmail(ne, pw); box.innerHTML = ''; toast('Enviei um link para ' + ne + '. Abra-o para confirmar. Depois entre de novo com o novo e-mail.', 8000); }
+      catch(e){ toast(e && e.code==='auth/requires-recent-login' ? 'Saia, entre de novo e tente outra vez.' : authMsg(e), 5000); }
+    };
+  });
   a('#sOut', async () => { try{ await firebase.auth().signOut(); known = {}; knownSave(); toast('Saiu da sincronização. Seus dados continuam neste aparelho.'); }catch(e){} });
+}
+async function changeEmail(newEmail, pass){
+  const u = firebase.auth().currentUser; if(!u) throw {code:'auth/no-user'};
+  await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
+  await u.verifyBeforeUpdateEmail(newEmail);
 }
 async function doAuth(mode){
   const email = $('#sEmail').value.trim(), pass = $('#sPass').value;
@@ -1284,6 +1342,20 @@ async function syncInit(){
 const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
 const ADMIN_EMAIL = 'renatobr07@gmail.com';   // só controla os botões; quem manda de verdade são as regras do Firebase
 const isAdmin = () => !!(sync.user && String(sync.user.email).toLowerCase()===ADMIN_EMAIL);
+function renderIcon(){
+  view='icon'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
+  const k = vehKind(), c = vehColor();
+  sheet.innerHTML = `<header><h1>Ícone do mapa</h1><div class="hdr-btns"><button id="iBack">Voltar</button></div></header>
+    <p class="info">Escolha como você aparece no mapa. Vale neste aparelho, com ou sem conta.</p>
+    <div class="ic-grid">${Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c}"></div>` : vehSvg(id, c)}</div>${VEH[id].n}</button>`).join('')}</div>
+    <label class="lbl">Cor</label>
+    <div class="swatches">${PALETTE.map(x => `<button data-col="${x}" class="${x.toLowerCase()===c.toLowerCase()?'on':''}" style="background:${x}" aria-label="Cor ${x}"></button>`).join('')}<input type="color" id="iCol" value="${c}" aria-label="Outra cor"></div>`;
+  $('#iBack').onclick = renderList;
+  const pick = (kk, cc) => { if(kk) pref.set('veh', kk); if(cc) pref.set('vehColor', cc); applyMeIcon(); renderIcon(); };
+  sheet.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => pick(b.dataset.ic));
+  sheet.querySelectorAll('[data-col]').forEach(b => b.onclick = () => pick(null, b.dataset.col));
+  $('#iCol').onchange = e => pick(null, e.target.value);
+}
 function needLogin(){ if(sync.user && sync.db) return false; toast('Entre na sincronização (no fim da lista) para usar as Linhas compartilhadas.', 4500); return true; }
 function stopsOf(items){
   const ids = new Set(); items.forEach(r => Object.keys(r.sel||{}).forEach(k => ids.add(k)));
