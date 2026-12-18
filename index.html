@@ -639,16 +639,9 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <div class="foot">
-      <button class="ghost" id="bExp">Salvar backup</button>
-      <button class="ghost" id="bImp">Importar backup</button>
-      <button class="ghost" id="bIcon">Ícone do mapa</button>
-    </div>
-    <p class="ver">Versão 47</p>`;
+    <p class="ver">Versão 48</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
-  $('#bExp').onclick = exportBackup;
-  $('#bImp').onclick = () => $('#fileIn').click(); $('#bIcon').onclick = renderIcon;
 }
 sheet.addEventListener('click', e => {
   const cb = e.target.closest('button[data-cat]');
@@ -1496,7 +1489,8 @@ function setsHtml(){
     <button class="opt btn" id="oIcon" type="button"><span>Ícone do mapa</span><span class="icprev">${iconThumb()}</span></button>
     ${(k => k==='dot' || k==='arrow')(vehKind())
       ? `<label class="opt off"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" disabled aria-disabled="true"></label>`
-      : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}</div>`;
+      : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}</div>
+    <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
 function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:30px;width:auto;${VEH[k].flip?'transform:scaleX(-1)':''}">`; }
 function openIcons(){
@@ -1506,6 +1500,7 @@ function openIcons(){
 }
 function bindSets(){
   const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
+  $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
   const a = $('#oAuto'), f = $('#oFarol');
   a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
   if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
