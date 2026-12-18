@@ -159,7 +159,6 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
 .beams{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s;filter:drop-shadow(0 0 4px rgba(255,226,110,.95)) drop-shadow(0 0 10px rgba(255,214,90,.55));mix-blend-mode:screen}
 body.night.farol .beams{opacity:1}
-.beams::before{content:'';position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 2px);width:calc(var(--bl,14px)*1.4);height:calc(var(--bl,14px)*1.05);transform:translateX(-50%);background:radial-gradient(ellipse at 50% 80%,rgba(255,238,160,.3),rgba(255,230,130,.12) 45%,rgba(255,230,130,0) 70%)}
 .beams.a{transform:rotate(calc(var(--mh,0)*1deg));transition:opacity .8s,transform .6s linear}
 .beams u{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 2px);width:calc(var(--bl,14px)*1.1);height:var(--bl,14px);transform:translateX(-50%);background:linear-gradient(to top,#fffbe0,rgba(255,238,150,.75) 35%,rgba(255,232,130,.3) 70%,rgba(255,232,130,0));clip-path:polygon(40% 100%,0 0,100% 0,60% 100%);filter:blur(.6px)}
 .beams.v u{width:calc(var(--bl,14px)*.62)}
@@ -639,7 +638,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
-    <p class="ver">Versão 39</p>`;
+    <p class="ver">Versão 40</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
