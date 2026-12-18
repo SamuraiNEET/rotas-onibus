@@ -121,14 +121,17 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .swatches button{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
 .swatches button.on{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
 .swatches input[type=color]{position:static;opacity:1;inset:auto;width:44px;height:38px;border:0;border-radius:10px;background:none;padding:0}
-.tgl{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;font-weight:600;cursor:pointer}
-.tgl .t{color:var(--text);min-width:96px;font-size:17px}
-.tgl input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.tgl .trk{position:relative;width:64px;height:34px;border-radius:17px;background:#3a4a63;transition:background .2s;flex:none}
-.tgl .trk::after{content:'';position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008;transition:transform .2s}
-.tgl input:checked~.trk{background:var(--accent)}.tgl input:checked~.trk::after{transform:translateX(30px)}
+.tgl{position:relative;display:flex;justify-content:center;margin:12px 0;cursor:pointer}
+.tgl input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.tgl .trk{position:relative;display:flex;align-items:center;justify-content:flex-end;box-sizing:border-box;width:184px;height:44px;padding:0 18px;border-radius:22px;background:#3a4a63;color:#fff;font-weight:800;font-size:17px;letter-spacing:.2px;white-space:nowrap;transition:background .2s}
+.tgl .trk::after{content:'';position:absolute;top:4px;left:4px;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008;transition:transform .2s}
+.tgl input:checked~.trk{background:var(--accent);color:#1a1200;justify-content:flex-start}
+.tgl input:checked~.trk::after{transform:translateX(140px)}
 .tgl input:focus-visible~.trk{outline:2px solid var(--accent);outline-offset:3px}
-.colrow{margin-top:6px}.colrow .lbl{margin-bottom:0}
+.selrow{display:flex;gap:10px;align-items:center}.selrow select{flex:1;min-width:0}
+.dotc{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0008}
+#colPop{position:fixed;z-index:1300;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 30px #000a;max-width:calc(100vw - 20px)}
+#colPop .swatches{margin:0}
 .me.dir b{display:block}
 .leaflet-container{font-family:var(--font)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
@@ -583,7 +586,7 @@ function renderList(){
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 30</p>`;
+    <p class="ver">Versão 31</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -660,7 +663,22 @@ $('#fileIn').onchange = async ev => {
 };
 
 /* ========== escolher quantas rotas fazer (1 ou 2) ========== */
+function colorPop(anchor, current, onPick){
+  closeColorPop();
+  const pop = document.createElement('div'); pop.id = 'colPop';
+  pop.innerHTML = `<div class="swatches">${COLORS.map(x => `<button data-col="${x}" class="${x.toLowerCase()===String(current).toLowerCase()?'on':''}" style="background:${x}" aria-label="Cor ${x}"></button>`).join('')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(current) ? current : '#3b82f6'}" aria-label="Outra cor"></div>`;
+  document.body.appendChild(pop);
+  const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.right - w)) + 'px';
+  pop.style.top = (r.top - h - 8 > 10 ? r.top - h - 8 : r.bottom + 8) + 'px';
+  pop.onclick = e => e.stopPropagation();
+  pop.querySelectorAll('button[data-col]').forEach(b => b.onclick = () => { closeColorPop(); onPick(b.dataset.col); });
+  pop.querySelector('input[type=color]').onchange = e => { closeColorPop(); onPick(e.target.value); };
+  setTimeout(() => document.addEventListener('click', closeColorPop, {once:true}), 0);
+}
+function closeColorPop(){ const p = $('#colPop'); if(p) p.remove(); }
 function renderCombo(key){
+  closeColorPop();
   const items = routes.filter(r => lineKey(r)===key); if(!items.length){ renderList(); return; }
   if(items.length===1){ startNav(items[0], false, {}); return; }
   let saved = {}; try{ saved = JSON.parse(pref.get('combo2.'+key, '{}')) || {}; }catch(e){}
@@ -672,10 +690,9 @@ function renderCombo(key){
   view='combo'; $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
   sheet.innerHTML = `
     <header><h1>Seguir ${esc(items[0].line)}</h1><button id="cBack">Voltar</button></header>
-    <label class="tgl"><input type="checkbox" role="switch" id="cSw" ${c.mode===2?'checked':''} aria-label="Ligado: Rotas (ida e volta). Desligado: Rota única"><span class="trk"></span><span class="t on" id="tTxt">${c.mode===2?'Rotas':'Rota única'}</span></label>
-    <label class="lbl" for="cR1" id="cL1">Ida</label><select id="cR1"></select>
-    <div class="colrow" id="cC1"></div>
-    <div id="cBox2"><label class="lbl" for="cR2">Volta</label><select id="cR2"></select><div class="colrow" id="cC2"></div></div>
+    <label class="tgl"><input type="checkbox" role="switch" id="cSw" ${c.mode===2?'checked':''} aria-label="Ligado: Rotas (ida e volta). Desligado: Rota única"><span class="trk"><span id="tTxt">${c.mode===2?'Rotas':'Rota única'}</span></span></label>
+    <label class="lbl" for="cR1" id="cL1">Ida</label><div class="selrow"><select id="cR1"></select><button class="dotc" id="cD1" aria-label="Cor da rota"></button></div>
+    <div id="cBox2"><label class="lbl" for="cR2">Volta</label><div class="selrow"><select id="cR2"></select><button class="dotc" id="cD2" aria-label="Cor da volta"></button></div></div>
     <p class="info" id="cHint"></p>
     <button class="primary" id="cGo" style="width:100%;margin-top:14px">Iniciar</button>`;
   /* a Volta só lista as rotas que saem de onde a Ida termina */
@@ -694,17 +711,13 @@ function renderCombo(key){
     $('#cHint').textContent = hint; $('#cHint').hidden = !hint;
     cols();
   };
-  /* círculos de cor: cada rota escolhida pode ter a sua cor, salva na própria rota */
+  /* a bolinha mostra a cor da rota; ao tocar abre um popup para escolher (fica salva na própria rota) */
   const cols = () => {
-    const build = (box, id, title) => {
-      const r = byId(id); if(!r){ box.innerHTML = ''; return; }
-      box.innerHTML = `<label class="lbl">${title}</label><div class="swatches">${COLORS.map(x => `<button data-col="${x}" class="${x.toLowerCase()===String(r.color).toLowerCase()?'on':''}" style="background:${x}" aria-label="Cor ${x}"></button>`).join('')}<input type="color" value="${/^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#3b82f6'}" aria-label="Outra cor"></div>`;
-      const set = col => { r.color = col; saveRoutes(); draw(); cols(); };
-      box.querySelectorAll('button[data-col]').forEach(b => b.onclick = () => set(b.dataset.col));
-      box.querySelector('input[type=color]').onchange = e => set(e.target.value);
-    };
-    build($('#cC1'), c.r1, c.mode===2 ? 'Cor da ida' : 'Cor da rota');
-    build($('#cC2'), c.mode===2 ? c.r2 : '', 'Cor da volta');
+    [['#cD1', c.r1, c.mode===2 ? 'Cor da ida' : 'Cor da rota'], ['#cD2', c.mode===2 ? c.r2 : '', 'Cor da volta']].forEach(([sel, id, title]) => {
+      const b = $(sel), r = byId(id); b.hidden = !r; if(!r) return;
+      b.style.background = r.color; b.setAttribute('aria-label', title); b.title = title;
+      b.onclick = e => { e.stopPropagation(); colorPop(b, r.color, col => { r.color = col; saveRoutes(); draw(); cols(); }); };
+    });
   };
   const draw = () => {
     const sel = [c.r1, c.mode===2 ? c.r2 : ''].map(byId).filter(Boolean);
