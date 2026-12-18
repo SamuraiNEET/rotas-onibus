@@ -163,8 +163,9 @@ body.night.farol .beams{opacity:1}
 .beams u{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 2px);width:calc(var(--bl,14px)*1.1);height:var(--bl,14px);transform:translateX(-50%);background:linear-gradient(to top,#fffbe0,rgba(255,238,150,.75) 35%,rgba(255,232,130,.3) 70%,rgba(255,232,130,0));clip-path:polygon(40% 100%,0 0,100% 0,60% 100%);filter:blur(.6px)}
 .beams.v u{width:calc(var(--bl,14px)*.62)}
 .beams.v u.one{width:calc(var(--bl,14px)*.8);transform:translateX(-50%)}
-.beams.v u:first-child:not(.one){transform:translateX(calc(-50% - var(--fw,5px)))}
-.beams.v u:last-child:not(.one){transform:translateX(calc(-50% + var(--fw,5px)))}
+.beams.v u:not(.one){height:calc(var(--bl,14px)*1.45);width:calc(var(--bl,14px)*.5);transform-origin:50% 100%;background:linear-gradient(to top,rgba(255,246,200,.62),rgba(255,238,150,.34) 40%,rgba(255,232,130,.12) 75%,rgba(255,232,130,0))}
+.beams.v u:first-child:not(.one){transform:translateX(calc(-50% - var(--fw,5px))) rotate(-13deg)}
+.beams.v u:last-child:not(.one){transform:translateX(calc(-50% + var(--fw,5px))) rotate(13deg)}
 #bLogin.av{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:var(--accent)}
 #bLogin.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
 #bLogin[hidden],body[data-view=nav] #bLogin{display:none}
@@ -638,7 +639,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
-    <p class="ver">Versão 40</p>`;
+    <p class="ver">Versão 41</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
