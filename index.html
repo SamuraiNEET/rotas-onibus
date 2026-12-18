@@ -86,7 +86,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #hud.off{border-color:var(--bad);background:#2a1216}
 #hud.off .arrow{color:var(--bad)}
 
-#fabs{position:absolute;right:10px;bottom:calc(var(--sheetH,220px) + 12px);z-index:920;display:flex;flex-direction:column;gap:10px}
+#fabs{position:absolute;right:10px;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:column;gap:10px}
 #fabs button{width:48px;height:48px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
 #fabs button.on{background:var(--accent);color:#1a1200}
 #fabs button[hidden]{display:none}
@@ -153,6 +153,17 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .ver{color:var(--muted);font-size:12px;margin:10px 0 0}
 .sync{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 #bLogin{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;min-height:0;padding:9px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:15px;box-shadow:0 2px 10px #0006}
+#sheet{transform:translateY(var(--sy,0px));transition:transform .25s ease}
+#sheet.dragging{transition:none}
+#grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
+#grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
+.beams{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s}
+body.night .beams{opacity:1}
+.beams.a{transform:rotate(calc(var(--mh,0)*1deg));transition:opacity .8s,transform .6s linear}
+.beams u{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 2px);width:calc(var(--bl,14px)*1.1);height:var(--bl,14px);transform:translateX(-50%);background:linear-gradient(to top,rgba(255,240,160,.95),rgba(255,240,160,.35) 60%,rgba(255,240,160,0));clip-path:polygon(40% 100%,0 0,100% 0,60% 100%);filter:blur(.6px)}
+.beams.v u{width:calc(var(--bl,14px)*.62)}
+.beams.v u:first-child{transform:translateX(calc(-50% - var(--fw,5px)))}
+.beams.v u:last-child{transform:translateX(calc(-50% + var(--fw,5px)))}
 #bLogin.av{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:var(--accent)}
 #bLogin.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
 #bLogin[hidden],body[data-view=nav] #bLogin{display:none}
@@ -188,7 +199,8 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .arr{width:0;height:0;border:6px solid transparent;border-bottom:12px solid #fff;margin:-6px 0 0 -6px;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000)}
 #eFree{margin-top:8px;width:100%}
 @media (min-width:820px){
-  #sheet{left:12px;right:auto;bottom:12px;width:400px;max-height:calc(100% - 24px);border-radius:18px}
+  #sheet{left:12px;right:auto;bottom:12px;width:400px;max-height:calc(100% - 24px);border-radius:18px;transform:none}
+  #grab{display:none}
   body[data-view=nav] #sheet,body[data-view=cat] #sheet{max-height:calc(100% - 24px)}
   #hud{right:auto;width:420px}
 }
@@ -322,10 +334,23 @@ const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catc
 const map = L.map('map', {zoomControl:false, attributionControl:true}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
-let dark = pref.get('tiles','light')==='dark';
-function applyTiles(){ document.body.classList.toggle('dark-map', dark); pref.set('tiles', dark?'dark':'light'); }
-applyTiles();
-$('#bTiles').onclick = () => { dark = !dark; applyTiles(); };
+/* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
+function sunAlt(date, lat, lng){
+  const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
+  const g = (357.529 + 0.98560028*d) % 360, q = (280.459 + 0.98564736*d) % 360;
+  const L = q + 1.915*Math.sin(g*R) + 0.02*Math.sin(2*g*R), e = 23.439 - 0.00000036*d;
+  const ra = Math.atan2(Math.cos(e*R)*Math.sin(L*R), Math.cos(L*R))/R, dec = Math.asin(Math.sin(e*R)*Math.sin(L*R));
+  const ha = ((280.46061837 + 360.98564736629*d + lng - ra) % 360) * R;
+  return Math.asin(Math.sin(lat*R)*Math.sin(dec) + Math.cos(lat*R)*Math.cos(dec)*Math.cos(ha))/R;
+}
+const isNightCG = (date = new Date()) => sunAlt(date, -20.4697, -54.6201) < 6;
+let tmode = ['auto','day','night'].includes(pref.get('tmode','auto')) ? pref.get('tmode','auto') : 'auto';
+function applyTiles(){
+  const night = tmode==='night' || (tmode==='auto' && isNightCG());
+  document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode);
+}
+applyTiles(); setInterval(applyTiles, 60000);
+$('#bTiles').onclick = () => { tmode = tmode==='auto' ? 'day' : tmode==='day' ? 'night' : 'auto'; applyTiles(); toast('Mapa: ' + (tmode==='auto' ? 'automático (' + (isNightCG() ? 'noite' : 'dia') + ')' : tmode==='day' ? 'sempre dia' : 'sempre noite')); };
 let tileErrs=0;
 osm.on('tileload', () => { tileErrs=0; });
 osm.on('tileerror', () => { if(++tileErrs===8){ tileErrs=0; toast('O mapa não carregou. Confira a internet do celular.', 5000); } });
@@ -353,7 +378,11 @@ function drawArrows(){
 }
 map.on('zoomend', drawArrows);
 /* ícones e pontos encolhem quando o mapa está afastado (cidade inteira) e voltam ao normal perto */
-function zoomScale(){ const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)); $('#map').style.setProperty('--zs', f.toFixed(2)); }
+function zoomScale(){
+  const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2));
+  const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
+  m.style.setProperty('--bl', (Math.max(14, 10/mpp)/f).toFixed(1) + 'px');                         /* cone de até ~10 m (mínimo visível) */
+}
 map.on('zoom', zoomScale); map.on('zoomend', zoomScale); zoomScale();
 let showStops = pref.get('showStops3','1')==='1';
 $('#bStops').classList.toggle('on', showStops);
@@ -598,7 +627,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
-    <p class="ver">Versão 32</p>`;
+    <p class="ver">Versão 33</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -1014,8 +1043,8 @@ function vehSrc(kind, c1, c2){
 function meIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), v = VEH[k], vc = c || '#2f7bff';
   if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${vc}"><b></b><i></i></div>`});
-  if(TOP[k]){ const o = ORIG[k]; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl">${vehSvg(k, c||o[0], c ? d : o[1], 1.0)}</div>`}); }
-  return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx}"><i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
+  if(TOP[k]){ const o = ORIG[k]; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl" style="--fh:${TOP[k].h/2}px;--fw:${TOP[k].w*.28}px"><div class="beams v"><u></u><u></u></div>${vehSvg(k, c||o[0], c ? d : o[1], 1.0)}</div>`}); }
+  return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx};--fh:14px">${v.rot ? '<div class="beams a"><u></u></div>' : ''}<i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
 }
 /* o 3D fica em pé; só vira para a esquerda ou a direita conforme o lado para onde anda */
 function faceUpdate(mh){
@@ -1643,7 +1672,21 @@ function applyRemote(kind, snap){
 }
 window.addEventListener('online', syncPush);
 
-new MutationObserver(() => { document.body.dataset.view = view; }).observe(sheet, {childList:true});
+/* gaveta: arrastar a barrinha para baixo esconde a lista (sobra só a barra para puxar de volta) */
+let sheetOff = false, gDrag = null, lastV = '';
+const maxSy = () => Math.max(0, sheet.offsetHeight - 58);
+const setSy = (px, anim) => { sheet.classList.toggle('dragging', !anim); document.documentElement.style.setProperty('--sy', Math.round(px) + 'px'); };
+new MutationObserver(() => {
+  document.body.dataset.view = view;
+  if(!sheet.firstElementChild || sheet.firstElementChild.id!=='grab'){ const g = document.createElement('div'); g.id = 'grab'; g.setAttribute('role','button'); g.setAttribute('aria-label','Arrastar para esconder ou mostrar a lista'); g.innerHTML = '<span></span>'; sheet.prepend(g); }
+  if(view!==lastV){ lastV = view; sheetOff = false; }
+  setSy(sheetOff ? maxSy() : 0, true);
+}).observe(sheet, {childList:true});
+new ResizeObserver(() => { if(sheetOff && !gDrag) setSy(maxSy(), true); }).observe(sheet);
+sheet.addEventListener('pointerdown', e => { const g = e.target.closest('#grab'); if(!g) return; gDrag = {y:e.clientY, base:sheetOff ? maxSy() : 0, moved:false}; try{ g.setPointerCapture(e.pointerId); }catch(x){} });
+sheet.addEventListener('pointermove', e => { if(!gDrag) return; const dy = e.clientY - gDrag.y; if(Math.abs(dy) > 5) gDrag.moved = true; setSy(Math.max(0, Math.min(maxSy(), gDrag.base + dy)), false); });
+const gEnd = () => { if(!gDrag) return; const d = gDrag; gDrag = null; const cur = parseFloat(document.documentElement.style.getPropertyValue('--sy')) || 0; sheetOff = d.moved ? cur > maxSy()/2 : !sheetOff; setSy(sheetOff ? maxSy() : 0, true); };
+sheet.addEventListener('pointerup', gEnd); sheet.addEventListener('pointercancel', gEnd);
 /* ========== início ========== */
 renderList();
 syncInit();
