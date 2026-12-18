@@ -550,7 +550,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 20</p>`;
+    <p class="ver">Versão 21</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -864,7 +864,7 @@ function onPos(pos){
   if(!meMarker){
     meMarker = L.marker(ll, {icon:L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:'<div class="me" id="meEl"><b></b><i></i></div>'}), interactive:false, zIndexOffset:1000}).addTo(map);
     meCircle = L.circle(ll, {radius:me.acc, color:'#2f7bff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
-  } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
+  } else if(!nav){ meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
   const el = $('#meEl');
   if(el){ const dir = c.heading!=null && !isNaN(c.heading) && (c.speed||0)>1.2; el.classList.toggle('dir', dir); if(!nav && dir) $('#map').style.setProperty('--mh', c.heading); }
   if(!firstFix){ firstFix=true; if(view==='list' && !lastView) map.setView(ll, 15, {animate:false}); }
@@ -975,6 +975,46 @@ function setHud(arrow, dist, what, street){
 /* previsão de chegada ao ponto B (fim do trajeto): velocidade média real dos últimos minutos */
 /* Posição na linha: só procura à frente (e um pouco atrás), e dá preferência ao trecho que aponta
    para onde o ônibus anda. Assim, faixas paralelas do outro sentido (ida e volta coladas) não roubam a posição. */
+/* ---- ponto que desliza: entre um GPS e outro o ícone continua andando pela linha, sem pulos ---- */
+let glideRaf = 0;
+function pointAt(g, cum, sAlong){
+  const s = Math.max(0, Math.min(cum.at(-1), sAlong));
+  let lo = 0, hi = cum.length-1; while(hi-lo>1){ const mid = (lo+hi)>>1; if(cum[mid] <= s) lo = mid; else hi = mid; }
+  const L = (cum[hi]-cum[lo]) || 1, t = (s-cum[lo])/L, a = g[lo], b = g[hi];
+  return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+}
+function glideFix(pr){
+  const now = Date.now(), prev = nav.fix;
+  let sp = me.speed!=null && !isNaN(me.speed) && me.speed>=0 ? me.speed : null;
+  if(sp===null && prev && now>prev.t) sp = Math.max(0, (nav.along - prev.along) / ((now-prev.t)/1000));
+  sp = sp || 0; if(sp < 0.8) sp = 0;
+  nav.v = nav.v==null ? sp : nav.v*0.4 + sp*0.6;
+  nav.fix = {t:now, along:pr.along, on:pr.d<=25, lat:me.lat, lng:me.lng, hd:me.heading};
+  if(!glideRaf) glideRaf = requestAnimationFrame(glideTick);
+}
+function glideTick(ts){
+  glideRaf = 0;
+  if(!nav || !nav.fix || !meMarker) return;
+  const f = nav.fix, now = Date.now(), dt = Math.min(2.2, (now - f.t)/1000), g = nav.route.geometry;
+  let pos;
+  if(f.on){
+    const target = f.along + nav.v*dt;
+    const last = nav.dispT || now, step = Math.min(0.25, (now-last)/1000);
+    if(nav.disp==null || Math.abs(target - nav.disp) > 120 || nav.dispRoute!==nav.route) nav.disp = target;
+    else nav.disp = Math.max(nav.disp, nav.disp + (target - nav.disp) * (1 - Math.exp(-step/0.22)));
+    nav.dispRoute = nav.route; nav.dispT = now; nav.dispRaw = null;
+    pos = pointAt(g, nav.cum, nav.disp);
+  } else {
+    nav.disp = null; nav.dispT = now;
+    const hd = f.hd!=null && !isNaN(f.hd) ? f.hd*Math.PI/180 : null, d = hd!==null ? nav.v*dt : 0;
+    const raw = [f.lat + d*Math.cos(hd||0)/111320, f.lng + d*Math.sin(hd||0)/(111320*Math.cos(f.lat*Math.PI/180))];
+    const prv = nav.dispRaw, last = nav.dispRawT || now, k = 1 - Math.exp(-Math.min(0.25,(now-last)/1000)/0.22);
+    pos = prv ? [prv[0]+(raw[0]-prv[0])*k, prv[1]+(raw[1]-prv[1])*k] : raw; nav.dispRaw = pos; nav.dispRawT = now;
+  }
+  meMarker.setLatLng(pos); meCircle.setLatLng(pos);
+  if(nav.follow && view==='nav' && (!nav.camT || ts - nav.camT > 30)){ nav.camT = ts; map.setView(pos, map.getZoom(), {animate:false}); }
+  glideRaf = requestAnimationFrame(glideTick);
+}
 function projectNav(g, p){
   const cum = nav.cum, hd = (me.speed||0)>2 && me.heading!=null && !isNaN(me.heading) ? me.heading : null;
   const k = Math.cos(p[0]*Math.PI/180), m = 111320;
@@ -1028,6 +1068,7 @@ function navUpdate(){
   }
   const remaining = Math.max(0, nav.total - nav.along);
   const offRoute = pr.d > 60;
+  glideFix(pr);
   nav.off = offRoute ? nav.off+1 : 0;
   const hud = $('#hud');
   $('#nRest').textContent = fmtDist(remaining);
@@ -1040,7 +1081,7 @@ function navUpdate(){
   nav.done.setLatLngs(upto); nav.rest.setLatLngs([p].concat(g.slice(nav.idx+1)));
 
   applyHeading();
-  if(nav.follow) map.panTo(p, {animate:true, duration:.6});
+  if(nav.follow && !glideRaf) map.panTo(p, {animate:true, duration:.6});
 
   if(!offRoute){ nav.lastOn = p; if(nav.det) finalizeDet(); }
   if(nav.off>=2){
