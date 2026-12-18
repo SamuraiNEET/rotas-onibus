@@ -247,8 +247,7 @@ let pushTimer=null, unsubs=[];
 function writeRoutes(){ try{ localStorage.setItem(KEY, JSON.stringify(routes)); }catch(e){ toast('Não consegui salvar neste navegador.'); } }
 function saveRoutes(){ writeRoutes(); syncPush(); }
 let routes = loadRoutes();
-const TYPE = {ida:'Sentido 1', volta:'Sentido 2'};
-const routeName = (line, type, label) => `${line} · ${TYPE[type]||TYPE.ida}${label ? ' · ' + label : ''}`;
+const routeName = (line, type, label) => `${line} · ${label || 'Rota'}`;
 const lineKey = r => String(r.line||'').trim().toLowerCase();
 function migrateRoutes(){
   let ch = false;
@@ -530,19 +529,19 @@ let openLine = null;
 function groupLines(){
   const m = new Map();
   routes.forEach(r => { const k = lineKey(r); if(!m.has(k)) m.set(k, {key:k, name:r.line, items:[]}); m.get(k).items.push(r); });
-  m.forEach(g => g.items.sort((a,b) => (a.type==='volta') - (b.type==='volta') || String(a.label).localeCompare(String(b.label), 'pt')));
+  m.forEach(g => g.items.sort((a,b) => String(a.label).localeCompare(String(b.label), 'pt')));
   return [...m.values()].sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt', {numeric:true}));
 }
 function variantsHtml(g){
-  return g.items.map(r => `
+  return g.items.map((r,i) => `
     <div class="var" data-id="${r.id}">
-      <div class="vtop"><span class="badge ${r.type==='volta'?'volta':''}">${TYPE[r.type]||TYPE.ida}</span><span class="vl">${esc(r.label || 'sem nome')}</span><small>${fmtDist(routeLen(r))}</small></div>
+      <div class="vtop"><span class="badge">${i+1}</span><span class="vl">${esc(r.label || 'sem nome')}</span><small>${fmtDist(routeLen(r))}</small></div>
       <div class="sub">
         <button class="ghost" data-act="see">Ver</button>
         <button class="ghost" data-act="edit">Editar</button>
         ${r.detours && r.detours.length ? `<button class="ghost" data-act="det">Desvios (${r.detours.length})</button>` : ''}
         <button class="ghost" data-act="dup">Duplicar</button>
-        <button class="ghost" data-act="rev">${r.type==='volta' ? 'Criar sentido 1' : 'Criar sentido 2'}</button>
+        <button class="ghost" data-act="rev">Criar rota inversa</button>
         <button class="ghost" data-act="del">Excluir</button>
       </div>
     </div>`).join('');
@@ -557,11 +556,11 @@ function renderList(){
   overview.clearLayers(); if(openLine) drawLine(openLine); else setArrows([]);
   drawStopsLayer();
   const cards = groupLines().map(g => {
-    const vol = g.items.filter(r => r.type==='volta').length, ida = g.items.length - vol, open = openLine===g.key;
+    const open = openLine===g.key;
     return `<div class="card line" data-line="${esc(g.key)}">
       <div class="top">
         <span class="dot" style="background:${g.items[0].color}"></span>
-        <div class="meta"><strong>${esc(g.name)}</strong><small>${ida} sentido 1 · ${vol} sentido 2</small></div>
+        <div class="meta"><strong>${esc(g.name)}</strong><small>${g.items.length} rota${g.items.length>1?'s':''}</small></div>
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
@@ -576,7 +575,7 @@ function renderList(){
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 28</p>`;
+    <p class="ver">Versão 29</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -621,7 +620,7 @@ sheet.addEventListener('click', e => {
   else if(act==='see'){ drawOverview(id); drawDetours(r, overview); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
   else if(act==='edit') startEdit(r);
   else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice(), sel:{...(r.sel||{})}, nameA:r.nameA||'', nameB:r.nameB||'', checks:(r.checks||[]).map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid()}))}, true);
-  else if(act==='rev') startEdit({line:r.line, type:r.type==='volta' ? 'ida' : 'volta', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), nameA:r.nameB||'', nameB:r.nameA||'', checks:(r.checks||[]).slice().reverse().map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid(), k:flipTurn(t.k)}))}, true);
+  else if(act==='rev') startEdit({line:r.line, type:'ida', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), nameA:r.nameB||'', nameB:r.nameA||'', checks:(r.checks||[]).slice().reverse().map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid(), k:flipTurn(t.k)}))}, true);
   else if(act==='del'){
     if(b.dataset.sure){ routes = routes.filter(x => x.id!==id); saveRoutes(); renderList(); }
     else { b.dataset.sure='1'; b.textContent='Confirmar?'; b.classList.add('danger'); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.textContent='Excluir'; b.classList.remove('danger'); } }, 3500); }
@@ -652,60 +651,57 @@ $('#fileIn').onchange = async ev => {
   }catch(e){ toast('Arquivo inválido.'); }
 };
 
-/* ========== escolher os trajetos da viagem (sentido 1 + sentido 2) ========== */
+/* ========== escolher quantas rotas fazer (1 ou 2) ========== */
 function renderCombo(key){
   const items = routes.filter(r => lineKey(r)===key); if(!items.length){ renderList(); return; }
-  const idas = items.filter(r => r.type!=='volta'), vols = items.filter(r => r.type==='volta');
-  if(items.length===1){ startNav(items[0], false, {ida: idas[0] && idas[0].id, volta: vols[0] && vols[0].id}); return; }
-  let saved = {}; try{ saved = JSON.parse(pref.get('combo.'+key, '{}')) || {}; }catch(e){}
-  const pick = (arr, id) => arr.some(x => x.id===id) ? id : (arr[0] ? arr[0].id : '');
-  const c = {ida: pick(idas, saved.ida), volta: pick(vols, saved.volta), start: saved.start || (idas.length ? 'ida' : 'volta')};
-  if(c.start==='ida' && !c.ida) c.start='volta'; if(c.start==='volta' && !c.volta) c.start='ida';
+  if(items.length===1){ startNav(items[0], false, {}); return; }
+  let saved = {}; try{ saved = JSON.parse(pref.get('combo2.'+key, '{}')) || {}; }catch(e){}
   const byId = id => routes.find(x => x.id===id);
-  const startOf = r => r.geometry[0], endOf = r => r.geometry.at(-1);
-  const near = (a, b) => hav(a, b) <= 500;
+  const c = {mode: saved.mode===1 ? 1 : 2, r1: byId(saved.r1) ? saved.r1 : items[0].id, r2: byId(saved.r2) ? saved.r2 : ''};
+  const startOf = r => r.geometry[0], endOf = r => r.geometry.at(-1), near = (a, b) => hav(a, b) <= 500;
   const lab = x => (x.label || 'sem nome') + (x.nameA || x.nameB ? ` (${x.nameA || '?'} → ${x.nameB || '?'})` : '');
-  const opts = (arr, sel) => `<option value="">Nenhum</option>` + arr.map(x => `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(lab(x))}</option>`).join('');
+  const opts = (arr, sel, none) => (none ? '<option value="">Nenhuma</option>' : '') + arr.map(x => `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(lab(x))}</option>`).join('');
   view='combo'; $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
   sheet.innerHTML = `
     <header><h1>Seguir ${esc(items[0].line)}</h1><button id="cBack">Voltar</button></header>
-    <p class="info">Escolha o trajeto do sentido 1 e o do sentido 2. O outro sentido só mostra os trajetos que saem de onde este termina. Ao chegar ao fim de um, o app muda sozinho para o outro.</p>
-    <label class="lbl">Começar por</label>
-    <div class="seg"><button id="cStartIda" class="${c.start==='ida'?'on':''}">Sentido 1</button><button id="cStartVolta" class="${c.start==='volta'?'on':''}">Sentido 2</button></div>
-    <label class="lbl" for="cIda">Sentido 1</label><select id="cIda"></select>
-    <label class="lbl" for="cVolta">Sentido 2</label><select id="cVolta"></select>
+    <p class="info">Escolha se vai fazer só 1 rota ou 2 rotas (ida e volta). Com 2 rotas, ao chegar ao fim da ida o app muda sozinho para a volta, e ao fim da volta, para a ida.</p>
+    <div class="seg" role="group" aria-label="Quantas rotas"><button id="cM1" class="${c.mode===1?'on':''}">1 rota</button><button id="cM2" class="${c.mode===2?'on':''}">2 rotas</button></div>
+    <label class="lbl" for="cR1" id="cL1">Ida</label><select id="cR1"></select>
+    <div id="cBox2"><label class="lbl" for="cR2">Volta</label><select id="cR2"></select></div>
     <p class="info" id="cHint"></p>
     <button class="primary" id="cGo" style="width:100%;margin-top:14px">Iniciar</button>`;
-  /* a lista do outro sentido só tem trajetos que começam onde o escolhido termina (sem repetir o mesmo sentido) */
+  /* a Volta só lista as rotas que saem de onde a Ida termina */
   const refresh = () => {
-    const first = c.start==='ida' ? byId(c.ida) : byId(c.volta);
-    let hint = '', idaList = idas, volList = vols;
-    if(first && first.geometry && first.geometry.length>1){
-      const ok = x => near(endOf(first), startOf(x));
-      if(c.start==='ida'){ const f = vols.filter(ok); if(f.length){ volList = f; if(f.length<vols.length) hint = (vols.length-f.length) + ' trajeto(s) do sentido 2 ocultos: não saem de onde o sentido 1 termina.'; } else hint = 'Nenhum trajeto do sentido 2 sai de onde o sentido 1 termina. Mostrando todos.'; }
-      else { const f = idas.filter(ok); if(f.length){ idaList = f; if(f.length<idas.length) hint = (idas.length-f.length) + ' trajeto(s) do sentido 1 ocultos: não saem de onde o sentido 2 termina.'; } else hint = 'Nenhum trajeto do sentido 1 sai de onde o sentido 2 termina. Mostrando todos.'; }
+    $('#cBox2').hidden = c.mode===1; $('#cL1').textContent = c.mode===1 ? 'Rota' : 'Ida';
+    $('#cM1').classList.toggle('on', c.mode===1); $('#cM2').classList.toggle('on', c.mode===2);
+    $('#cR1').innerHTML = opts(items, c.r1, false);
+    let hint = '';
+    if(c.mode===2){
+      const first = byId(c.r1), others = items.filter(x => x.id!==c.r1);
+      let list = first && first.geometry.length>1 ? others.filter(x => near(endOf(first), startOf(x))) : others;
+      if(!list.length){ list = others; hint = 'Nenhuma rota sai de onde a Ida termina. Mostrando todas.'; }
+      else if(list.length<others.length) hint = (others.length-list.length) + ' rota(s) ocultas: não saem de onde a Ida termina.';
+      if(!list.some(x => x.id===c.r2)) c.r2 = list[0] ? list[0].id : '';
+      $('#cR2').innerHTML = opts(list, c.r2, true);
     }
-    if(!idaList.some(x => x.id===c.ida)) c.ida = idaList[0] ? idaList[0].id : '';
-    if(!volList.some(x => x.id===c.volta)) c.volta = volList[0] ? volList[0].id : '';
-    $('#cIda').innerHTML = opts(idaList, c.ida); $('#cVolta').innerHTML = opts(volList, c.volta); $('#cHint').textContent = hint;
+    $('#cHint').textContent = hint;
   };
   const draw = () => {
-    stopFocus = [c.ida, c.volta].map(byId).filter(Boolean); drawStopsLayer();
-    overview.clearLayers(); setArrows([c.ida, c.volta].map(byId).filter(Boolean).map(r => ({g:r.geometry})));
-    [['ida', c.ida], ['volta', c.volta]].forEach(([t, id]) => { const r = byId(id); if(r) L.polyline(r.geometry, {color:r.color, weight:t==='volta'?5:6, opacity:.9, dashArray:t==='volta'?'12 8':null}).addTo(overview); });
+    const sel = [c.r1, c.mode===2 ? c.r2 : ''].map(byId).filter(Boolean);
+    stopFocus = sel; drawStopsLayer(); overview.clearLayers(); setArrows(sel.map(r => ({g:r.geometry})));
+    sel.forEach((r,i) => L.polyline(r.geometry, {color:r.color, weight:i? 5 : 6, opacity:.9, dashArray:i ? '12 8' : null}).addTo(overview));
+    if(sel.length) map.fitBounds(L.latLngBounds(sel.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
   };
   refresh(); draw();
-  const g = [c.ida, c.volta].map(byId).filter(Boolean);
-  if(g.length) map.fitBounds(L.latLngBounds(g.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
-  $('#cIda').onchange = e => { c.ida = e.target.value; refresh(); draw(); };
-  $('#cVolta').onchange = e => { c.volta = e.target.value; refresh(); draw(); };
-  const setStart = st => { c.start = st; $('#cStartIda').classList.toggle('on', st==='ida'); $('#cStartVolta').classList.toggle('on', st==='volta'); refresh(); draw(); };
-  $('#cStartIda').onclick = () => setStart('ida'); $('#cStartVolta').onclick = () => setStart('volta');
+  $('#cM1').onclick = () => { c.mode = 1; refresh(); draw(); }; $('#cM2').onclick = () => { c.mode = 2; refresh(); draw(); };
+  $('#cR1').onchange = e => { c.r1 = e.target.value; refresh(); draw(); };
+  $('#cR2').onchange = e => { c.r2 = e.target.value; refresh(); draw(); };
   $('#cBack').onclick = renderList;
   $('#cGo').onclick = () => {
-    const first = byId(c.start==='ida' ? c.ida : c.volta) || byId(c.ida) || byId(c.volta);
-    if(!first){ toast('Escolha pelo menos um trajeto.'); return; }
-    pref.set('combo.'+key, JSON.stringify(c)); startNav(first, false, {ida:c.ida||null, volta:c.volta||null});
+    const r1 = byId(c.r1); if(!r1){ toast('Escolha uma rota.'); return; }
+    const r2 = c.mode===2 ? byId(c.r2) : null;
+    pref.set('combo2.'+key, JSON.stringify(c));
+    startNav(r1, false, r2 ? {ida:r1.id, volta:r2.id} : {});
   };
 }
 
@@ -735,8 +731,7 @@ function renderEdit(){
     <label class="lbl" for="eLine">Linha</label>
     <input type="text" id="eLine" list="lineList" placeholder="Número ou nome (ex.: 313)" value="${esc(edit.line)}" maxlength="40">
     <datalist id="lineList">${groupLines().map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>
-    <div class="seg" role="group" aria-label="Sentido do trajeto"><button id="tIda" class="${edit.type==='ida'?'on':''}">Sentido 1</button><button id="tVolta" class="${edit.type==='volta'?'on':''}">Sentido 2</button></div>
-    <input type="text" id="eLabel" placeholder="Nome do trajeto (opcional, ex.: via Centro)" value="${esc(edit.label)}" maxlength="60" aria-label="Nome do trajeto" style="margin-top:8px">
+    <input type="text" id="eLabel" placeholder="Nome da rota (ex.: T. Aero Rancho - via Centro)" value="${esc(edit.label)}" maxlength="60" aria-label="Nome da rota" style="margin-top:8px">
     <div class="stoprow"><input type="text" id="eNA" placeholder="Nome do ponto A (ex.: T. Aero Rancho)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Nome do ponto A"><input type="text" id="eNB" placeholder="Nome do ponto B" value="${esc(edit.nameB)}" maxlength="40" aria-label="Nome do ponto B"></div>
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
@@ -751,8 +746,6 @@ function renderEdit(){
   $('#eLine').oninput = e => edit.line = e.target.value;
   $('#eLabel').oninput = e => edit.label = e.target.value;
   $('#eNA').oninput = e => { edit.nameA = e.target.value; drawEdit(); }; $('#eNB').oninput = e => { edit.nameB = e.target.value; drawEdit(); };
-  const setType = t => { edit.type = t; $('#tIda').classList.toggle('on', t==='ida'); $('#tVolta').classList.toggle('on', t==='volta'); };
-  $('#tIda').onclick = () => setType('ida'); $('#tVolta').onclick = () => setType('volta');
   sheet.querySelectorAll('input[name=col]').forEach(i => i.onchange = () => { edit.color=i.value; drawEdit(); });
   $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); syncRows(); recompute(); };
   const setDraw = free => { edit.nextFree = free; $('#dRuas').classList.toggle('on', !free); $('#dLivre').classList.toggle('on', free); updateInfo(); };
@@ -1093,7 +1086,7 @@ function renderNav(){
     <div class="row">
       <button id="nVoice" class="ibtn"></button>
       <button id="nFit" class="ibtn"></button>
-      ${comboOther(nav) ? `<button id="nSwap" class="ibtn" aria-label="Trocar sentido (${comboOther(nav).type==='volta'?'ir para o sentido 2':'ir para o sentido 1'})" title="Trocar sentido">${ICON.swap}</button>` : ''}
+      ${comboOther(nav) ? `<button id="nSwap" class="ibtn" aria-label="Trocar de rota (ir para ${esc(comboOther(nav).label || 'a outra rota')})" title="Trocar de rota">${ICON.swap}</button>` : ''}
       <button id="nStop" class="danger">Parar</button>
     </div>`;
   navBtns();
@@ -1278,8 +1271,8 @@ function navUpdate(){
 }
 function comboOther(n){
   if(!n || !n.combo) return null;
-  const id = n.route.type==='volta' ? n.combo.ida : n.combo.volta;
-  return routes.find(x => x.id===id) || null;
+  const id = n.route.id===n.combo.ida ? n.combo.volta : n.combo.ida;
+  return id ? (routes.find(x => x.id===id) || null) : null;
 }
 function resetStage(){
   $('#stage').classList.remove('rot','tilt');
