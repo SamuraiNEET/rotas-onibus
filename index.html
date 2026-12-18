@@ -247,8 +247,8 @@ let pushTimer=null, unsubs=[];
 function writeRoutes(){ try{ localStorage.setItem(KEY, JSON.stringify(routes)); }catch(e){ toast('Não consegui salvar neste navegador.'); } }
 function saveRoutes(){ writeRoutes(); syncPush(); }
 let routes = loadRoutes();
-const TYPE = {ida:'Ida', volta:'Volta'};
-const routeName = (line, type, label) => `${line} · ${TYPE[type]||'Ida'}${label ? ' · ' + label : ''}`;
+const TYPE = {ida:'Sentido 1', volta:'Sentido 2'};
+const routeName = (line, type, label) => `${line} · ${TYPE[type]||TYPE.ida}${label ? ' · ' + label : ''}`;
 const lineKey = r => String(r.line||'').trim().toLowerCase();
 function migrateRoutes(){
   let ch = false;
@@ -268,6 +268,7 @@ function migrateRoutes(){
     } else r.type = 'ida';
     ch = true;
   });
+  routes.forEach(r => { const n = routeName(r.line, r.type, r.label); if(r.name!==n){ r.name = n; ch = true; } });
   if(ch) writeRoutes();
 }
 migrateRoutes();
@@ -535,13 +536,13 @@ function groupLines(){
 function variantsHtml(g){
   return g.items.map(r => `
     <div class="var" data-id="${r.id}">
-      <div class="vtop"><span class="badge ${r.type==='volta'?'volta':''}">${TYPE[r.type]||'Ida'}</span><span class="vl">${esc(r.label || 'sem nome')}</span><small>${fmtDist(routeLen(r))}</small></div>
+      <div class="vtop"><span class="badge ${r.type==='volta'?'volta':''}">${TYPE[r.type]||TYPE.ida}</span><span class="vl">${esc(r.label || 'sem nome')}</span><small>${fmtDist(routeLen(r))}</small></div>
       <div class="sub">
         <button class="ghost" data-act="see">Ver</button>
         <button class="ghost" data-act="edit">Editar</button>
         ${r.detours && r.detours.length ? `<button class="ghost" data-act="det">Desvios (${r.detours.length})</button>` : ''}
         <button class="ghost" data-act="dup">Duplicar</button>
-        <button class="ghost" data-act="rev">${r.type==='volta' ? 'Criar ida' : 'Criar volta'}</button>
+        <button class="ghost" data-act="rev">${r.type==='volta' ? 'Criar sentido 1' : 'Criar sentido 2'}</button>
         <button class="ghost" data-act="del">Excluir</button>
       </div>
     </div>`).join('');
@@ -560,7 +561,7 @@ function renderList(){
     return `<div class="card line" data-line="${esc(g.key)}">
       <div class="top">
         <span class="dot" style="background:${g.items[0].color}"></span>
-        <div class="meta"><strong>${esc(g.name)}</strong><small>${ida} ida · ${vol} volta</small></div>
+        <div class="meta"><strong>${esc(g.name)}</strong><small>${ida} sentido 1 · ${vol} sentido 2</small></div>
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
@@ -575,7 +576,7 @@ function renderList(){
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
     ${syncHtml()}
-    <p class="ver">Versão 27</p>`;
+    <p class="ver">Versão 28</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -651,7 +652,7 @@ $('#fileIn').onchange = async ev => {
   }catch(e){ toast('Arquivo inválido.'); }
 };
 
-/* ========== escolher os trajetos da viagem (ida + volta) ========== */
+/* ========== escolher os trajetos da viagem (sentido 1 + sentido 2) ========== */
 function renderCombo(key){
   const items = routes.filter(r => lineKey(r)===key); if(!items.length){ renderList(); return; }
   const idas = items.filter(r => r.type!=='volta'), vols = items.filter(r => r.type==='volta');
@@ -660,31 +661,49 @@ function renderCombo(key){
   const pick = (arr, id) => arr.some(x => x.id===id) ? id : (arr[0] ? arr[0].id : '');
   const c = {ida: pick(idas, saved.ida), volta: pick(vols, saved.volta), start: saved.start || (idas.length ? 'ida' : 'volta')};
   if(c.start==='ida' && !c.ida) c.start='volta'; if(c.start==='volta' && !c.volta) c.start='ida';
-  const opts = (arr, sel) => `<option value="">Nenhuma</option>` + arr.map(x => `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.label || 'sem nome')}</option>`).join('');
+  const byId = id => routes.find(x => x.id===id);
+  const startOf = r => r.geometry[0], endOf = r => r.geometry.at(-1);
+  const near = (a, b) => hav(a, b) <= 500;
+  const lab = x => (x.label || 'sem nome') + (x.nameA || x.nameB ? ` (${x.nameA || '?'} → ${x.nameB || '?'})` : '');
+  const opts = (arr, sel) => `<option value="">Nenhum</option>` + arr.map(x => `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(lab(x))}</option>`).join('');
   view='combo'; $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
   sheet.innerHTML = `
     <header><h1>Seguir ${esc(items[0].line)}</h1><button id="cBack">Voltar</button></header>
-    <p class="info">Escolha o trajeto de ida e o de volta desta viagem. Ao chegar ao fim de um, o app muda sozinho para o outro.</p>
-    <label class="lbl" for="cIda">Ida</label><select id="cIda">${opts(idas, c.ida)}</select>
-    <label class="lbl" for="cVolta">Volta</label><select id="cVolta">${opts(vols, c.volta)}</select>
+    <p class="info">Escolha o trajeto do sentido 1 e o do sentido 2. O outro sentido só mostra os trajetos que saem de onde este termina. Ao chegar ao fim de um, o app muda sozinho para o outro.</p>
     <label class="lbl">Começar por</label>
-    <div class="seg"><button id="cStartIda" class="${c.start==='ida'?'on':''}">Ida</button><button id="cStartVolta" class="${c.start==='volta'?'on':''}">Volta</button></div>
+    <div class="seg"><button id="cStartIda" class="${c.start==='ida'?'on':''}">Sentido 1</button><button id="cStartVolta" class="${c.start==='volta'?'on':''}">Sentido 2</button></div>
+    <label class="lbl" for="cIda">Sentido 1</label><select id="cIda"></select>
+    <label class="lbl" for="cVolta">Sentido 2</label><select id="cVolta"></select>
+    <p class="info" id="cHint"></p>
     <button class="primary" id="cGo" style="width:100%;margin-top:14px">Iniciar</button>`;
-  const draw = () => {
-    stopFocus = [c.ida, c.volta].map(id => routes.find(x => x.id===id)).filter(Boolean); drawStopsLayer();
-    overview.clearLayers(); setArrows([c.ida, c.volta].map(id => routes.find(x => x.id===id)).filter(Boolean).map(r => ({g:r.geometry})));
-    [['ida', c.ida], ['volta', c.volta]].forEach(([t, id]) => { const r = routes.find(x => x.id===id); if(r) L.polyline(r.geometry, {color:r.color, weight:t==='volta'?5:6, opacity:.9, dashArray:t==='volta'?'12 8':null}).addTo(overview); });
+  /* a lista do outro sentido só tem trajetos que começam onde o escolhido termina (sem repetir o mesmo sentido) */
+  const refresh = () => {
+    const first = c.start==='ida' ? byId(c.ida) : byId(c.volta);
+    let hint = '', idaList = idas, volList = vols;
+    if(first && first.geometry && first.geometry.length>1){
+      const ok = x => near(endOf(first), startOf(x));
+      if(c.start==='ida'){ const f = vols.filter(ok); if(f.length){ volList = f; if(f.length<vols.length) hint = (vols.length-f.length) + ' trajeto(s) do sentido 2 ocultos: não saem de onde o sentido 1 termina.'; } else hint = 'Nenhum trajeto do sentido 2 sai de onde o sentido 1 termina. Mostrando todos.'; }
+      else { const f = idas.filter(ok); if(f.length){ idaList = f; if(f.length<idas.length) hint = (idas.length-f.length) + ' trajeto(s) do sentido 1 ocultos: não saem de onde o sentido 2 termina.'; } else hint = 'Nenhum trajeto do sentido 1 sai de onde o sentido 2 termina. Mostrando todos.'; }
+    }
+    if(!idaList.some(x => x.id===c.ida)) c.ida = idaList[0] ? idaList[0].id : '';
+    if(!volList.some(x => x.id===c.volta)) c.volta = volList[0] ? volList[0].id : '';
+    $('#cIda').innerHTML = opts(idaList, c.ida); $('#cVolta').innerHTML = opts(volList, c.volta); $('#cHint').textContent = hint;
   };
-  draw();
-  const g = [c.ida, c.volta].map(id => routes.find(x => x.id===id)).filter(Boolean);
+  const draw = () => {
+    stopFocus = [c.ida, c.volta].map(byId).filter(Boolean); drawStopsLayer();
+    overview.clearLayers(); setArrows([c.ida, c.volta].map(byId).filter(Boolean).map(r => ({g:r.geometry})));
+    [['ida', c.ida], ['volta', c.volta]].forEach(([t, id]) => { const r = byId(id); if(r) L.polyline(r.geometry, {color:r.color, weight:t==='volta'?5:6, opacity:.9, dashArray:t==='volta'?'12 8':null}).addTo(overview); });
+  };
+  refresh(); draw();
+  const g = [c.ida, c.volta].map(byId).filter(Boolean);
   if(g.length) map.fitBounds(L.latLngBounds(g.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
-  $('#cIda').onchange = e => { c.ida = e.target.value; draw(); };
-  $('#cVolta').onchange = e => { c.volta = e.target.value; draw(); };
-  const setStart = s => { c.start = s; $('#cStartIda').classList.toggle('on', s==='ida'); $('#cStartVolta').classList.toggle('on', s==='volta'); };
+  $('#cIda').onchange = e => { c.ida = e.target.value; refresh(); draw(); };
+  $('#cVolta').onchange = e => { c.volta = e.target.value; refresh(); draw(); };
+  const setStart = st => { c.start = st; $('#cStartIda').classList.toggle('on', st==='ida'); $('#cStartVolta').classList.toggle('on', st==='volta'); refresh(); draw(); };
   $('#cStartIda').onclick = () => setStart('ida'); $('#cStartVolta').onclick = () => setStart('volta');
   $('#cBack').onclick = renderList;
   $('#cGo').onclick = () => {
-    const first = routes.find(x => x.id===(c.start==='ida' ? c.ida : c.volta)) || routes.find(x => x.id===c.ida) || routes.find(x => x.id===c.volta);
+    const first = byId(c.start==='ida' ? c.ida : c.volta) || byId(c.ida) || byId(c.volta);
     if(!first){ toast('Escolha pelo menos um trajeto.'); return; }
     pref.set('combo.'+key, JSON.stringify(c)); startNav(first, false, {ida:c.ida||null, volta:c.volta||null});
   };
@@ -716,7 +735,7 @@ function renderEdit(){
     <label class="lbl" for="eLine">Linha</label>
     <input type="text" id="eLine" list="lineList" placeholder="Número ou nome (ex.: 313)" value="${esc(edit.line)}" maxlength="40">
     <datalist id="lineList">${groupLines().map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>
-    <div class="seg" role="group" aria-label="Tipo de trajeto"><button id="tIda" class="${edit.type==='ida'?'on':''}">Ida</button><button id="tVolta" class="${edit.type==='volta'?'on':''}">Volta</button></div>
+    <div class="seg" role="group" aria-label="Sentido do trajeto"><button id="tIda" class="${edit.type==='ida'?'on':''}">Sentido 1</button><button id="tVolta" class="${edit.type==='volta'?'on':''}">Sentido 2</button></div>
     <input type="text" id="eLabel" placeholder="Nome do trajeto (opcional, ex.: via Centro)" value="${esc(edit.label)}" maxlength="60" aria-label="Nome do trajeto" style="margin-top:8px">
     <div class="stoprow"><input type="text" id="eNA" placeholder="Nome do ponto A (ex.: T. Aero Rancho)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Nome do ponto A"><input type="text" id="eNB" placeholder="Nome do ponto B" value="${esc(edit.nameB)}" maxlength="40" aria-label="Nome do ponto B"></div>
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
@@ -1074,7 +1093,7 @@ function renderNav(){
     <div class="row">
       <button id="nVoice" class="ibtn"></button>
       <button id="nFit" class="ibtn"></button>
-      ${comboOther(nav) ? `<button id="nSwap" class="ibtn" aria-label="Trocar sentido (${comboOther(nav).type==='volta'?'ir para a volta':'ir para a ida'})" title="Trocar sentido">${ICON.swap}</button>` : ''}
+      ${comboOther(nav) ? `<button id="nSwap" class="ibtn" aria-label="Trocar sentido (${comboOther(nav).type==='volta'?'ir para o sentido 2':'ir para o sentido 1'})" title="Trocar sentido">${ICON.swap}</button>` : ''}
       <button id="nStop" class="danger">Parar</button>
     </div>`;
   navBtns();
