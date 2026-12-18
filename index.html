@@ -182,6 +182,7 @@ body.night.farol .beams{opacity:1}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;font-size:16px;cursor:pointer}
 .opt.btn{width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;min-height:0;border-radius:0}
 .opt .icprev{display:flex;align-items:center;justify-content:center;min-width:52px;height:34px}
+.opt.off{cursor:not-allowed;color:var(--muted)}.opt.off small{display:block;font-size:12px;margin-top:2px}.opt input:disabled{background:#2b3648;opacity:.6;cursor:not-allowed}.opt input:disabled::after{background:#8b95a5}
 .opt input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:52px;height:30px;margin:0;border-radius:15px;background:#3a4a63;transition:background .2s;cursor:pointer}
 .opt input::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0008;transition:transform .2s}
 .opt input:checked{background:var(--accent)}
@@ -643,7 +644,7 @@ function renderList(){
       <button class="ghost" id="bImp">Importar backup</button>
       <button class="ghost" id="bIcon">Ícone do mapa</button>
     </div>
-    <p class="ver">Versão 45</p>`;
+    <p class="ver">Versão 46</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   $('#bExp').onclick = exportBackup;
@@ -1493,7 +1494,9 @@ function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
     <label class="opt"><span>Dia e noite automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone do mapa</span><span class="icprev">${iconThumb()}</span></button>
-    <label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label></div>`;
+    ${(k => k==='dot' || k==='arrow')(vehKind())
+      ? `<label class="opt off"><span>Farol<small>Indisponível para ponto e seta</small></span><input type="checkbox" role="switch" id="oFarol" disabled aria-disabled="true"></label>`
+      : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}</div>`;
 }
 function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:30px;width:auto;${VEH[k].flip?'transform:scaleX(-1)':''}">`; }
 function openIcons(){
@@ -1505,7 +1508,7 @@ function bindSets(){
   const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
   const a = $('#oAuto'), f = $('#oFarol');
   a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
-  f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
+  if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
 }
 function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; $('#amBody').innerHTML = syncHtml() + setsHtml(); bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; }
