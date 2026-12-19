@@ -45,10 +45,15 @@ button[disabled]{opacity:.45}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:56%;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;
   padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.45);z-index:900}
 #sheet h1{font-size:18px;margin:0}
-#sheet .stick{position:sticky;top:12px;z-index:5;background:var(--panel);padding-bottom:10px}
+#sheet .stick{position:sticky;top:-14px;z-index:5;background:var(--panel);padding:26px 0 10px;margin-top:-26px}
 #sheet .stick>header{margin-bottom:0}
 #sheet .stick>.stoprow{margin-top:12px}
-#sheet{font-size:clamp(14.5px,4vw,16.5px)}
+#sheet{font-size:clamp(14.5px,4vw,16.5px);scroll-snap-type:y proximity;scrollbar-width:thin;scrollbar-color:#4a5672 transparent}
+#sheet .card{scroll-snap-align:start}
+#sheet .stick::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--panel),rgba(0,0,0,0));pointer-events:none}
+#sheet::-webkit-scrollbar{width:14px}
+#sheet::-webkit-scrollbar-track{background:transparent;margin:22px 0}
+#sheet::-webkit-scrollbar-thumb{background:#4a5672;border-radius:8px;border:4px solid transparent;background-clip:padding-box}
 #sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .card{background:var(--panel2);border-radius:14px;padding:12px;margin-bottom:10px}
 .card .top{display:flex;align-items:center;gap:12px}
@@ -768,7 +773,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 81</p>`;
+    <p class="ver">Versão 82</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1986,16 +1991,18 @@ window.addEventListener('online', syncPush);
 
 /* gaveta: arrastar a barrinha para baixo esconde a lista (sobra só a barra para puxar de volta) */
 let sheetOff = false, gDrag = null, lastV = '';
-const keepH = () => { const k = sheet.querySelector('.stick'); return k ? 14 + k.offsetHeight + 12 : 58; };
+const keepH = () => { const k = sheet.querySelector('.stick'); return k ? k.offsetHeight : 58; };
+const syncStick = () => { const k = sheet.querySelector('.stick'); sheet.style.scrollPaddingTop = k ? (k.offsetHeight - 10) + 'px' : ''; };
 const maxSy = () => Math.max(0, sheet.offsetHeight - keepH());
 const setSy = (px, anim) => { sheet.classList.toggle('dragging', !anim); document.documentElement.style.setProperty('--sy', Math.round(px) + 'px'); };
 new MutationObserver(() => {
   document.body.dataset.view = view;
   if(!sheet.firstElementChild || sheet.firstElementChild.id!=='grab'){ const g = document.createElement('div'); g.id = 'grab'; g.setAttribute('role','button'); g.setAttribute('aria-label','Arrastar para esconder ou mostrar a lista'); g.innerHTML = '<span></span>'; sheet.prepend(g); }
   if(view!==lastV){ lastV = view; sheetOff = false; }
+  syncStick();
   setSy(sheetOff ? maxSy() : 0, true);
 }).observe(sheet, {childList:true});
-new ResizeObserver(() => { if(sheetOff && !gDrag) setSy(maxSy(), true); }).observe(sheet);
+new ResizeObserver(() => { syncStick(); if(sheetOff && !gDrag) setSy(maxSy(), true); }).observe(sheet);
 sheet.addEventListener('pointerdown', e => { const g = e.target.closest('#grab'); if(!g) return; gDrag = {y:e.clientY, base:sheetOff ? maxSy() : 0, moved:false}; try{ g.setPointerCapture(e.pointerId); }catch(x){} });
 sheet.addEventListener('pointermove', e => { if(!gDrag) return; const dy = e.clientY - gDrag.y; if(Math.abs(dy) > 5) gDrag.moved = true; setSy(Math.max(0, Math.min(maxSy(), gDrag.base + dy)), false); });
 const gEnd = () => { if(!gDrag) return; const d = gDrag; gDrag = null; const cur = parseFloat(document.documentElement.style.getPropertyValue('--sy')) || 0; sheetOff = d.moved ? cur > maxSy()/2 : !sheetOff; setSy(sheetOff ? maxSy() : 0, true); };
