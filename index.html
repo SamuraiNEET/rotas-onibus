@@ -45,6 +45,10 @@ button[disabled]{opacity:.45}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:56%;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;
   padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.45);z-index:900}
 #sheet h1{font-size:18px;margin:0}
+#sheet .stick{position:sticky;top:12px;z-index:5;background:var(--panel);padding-bottom:10px}
+#sheet .stick>header{margin-bottom:0}
+#sheet .stick>.stoprow{margin-top:12px}
+#sheet{font-size:clamp(14.5px,4vw,16.5px)}
 #sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .card{background:var(--panel2);border-radius:14px;padding:12px;margin-bottom:10px}
 .card .top{display:flex;align-items:center;gap:12px}
@@ -161,6 +165,21 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 #sheet.dragging{transition:none}
 #grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
+.cicons{gap:10px;flex-wrap:nowrap}
+.cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(44px,13vw,54px);height:clamp(44px,13vw,54px);min-width:0;padding:0;border-radius:12px}
+.cicons .ci svg{width:clamp(20px,6vw,24px);height:clamp(20px,6vw,24px)}
+.cicons .ci.del{color:#fff;background:#d6342f;border:0}
+.cicons .ci.del.danger{background:#a11d1a;font-size:11px;font-weight:700}
+.card.line>.top .meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+.card.line>.top .meta strong{white-space:nowrap}
+.opt.lane{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lanes{display:flex;gap:8px}
+.lanes .lb{position:relative;display:flex;align-items:center;width:clamp(54px,17vw,70px);height:clamp(48px,14vw,60px);padding:0 6px;border-radius:10px;background:var(--panel2);border:2px solid transparent;overflow:hidden}
+.lanes .lb i{position:absolute;top:0;bottom:0;width:3px;background:#8190a3;border-radius:2px}
+.lanes .lb i:first-of-type{left:7px}.lanes .lb i:last-of-type{right:7px}
+.lanes .lb .ar{position:relative;display:flex;width:100%;justify-content:center}
+.lanes .lb.l .ar{justify-content:flex-start;padding-left:9px}.lanes .lb.r .ar{justify-content:flex-end;padding-right:9px}
+.lanes .lb.on{border-color:#ffb020;background:#2a3348}
 .cicons{gap:10px;flex-wrap:nowrap}
 .cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(44px,13vw,54px);height:clamp(44px,13vw,54px);min-width:0;padding:0;border-radius:12px}
 .cicons .ci svg{width:clamp(20px,6vw,24px);height:clamp(20px,6vw,24px)}
@@ -747,9 +766,9 @@ function renderList(){
       ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button>${isAdmin() ? '<button class="ghost" data-lact="pub">Publicar em Linhas</button>' : ''}</div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
-    <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
+    <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 80</p>`;
+    <p class="ver">Versão 81</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1386,7 +1405,7 @@ function glideTick(ts){
     pos = pointAt(g, nav.cum, nav.disp);
     { /* anda na beirada direita da pista: desloca o ícone para a direita do sentido da via */
       const lane = +pref.get('lane','3') || 0;
-      if(lane > 0){
+      if(lane !== 0){
         const a0 = pointAt(g, nav.cum, nav.disp-6), b0 = pointAt(g, nav.cum, nav.disp+6);
         if(hav(a0,b0) > 4){
           const br = (bearing(a0,b0)+90)*Math.PI/180;
@@ -1720,9 +1739,14 @@ function syncHtml(){
 function updLogin(){ const b=$('#bLogin'); if(!b) return; b.hidden = !sync.on; b.classList.toggle('av', !!sync.user);
   if(sync.user){ b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'; b.setAttribute('aria-label','Perfil'); b.title='Perfil'; }
   else { b.textContent = 'Login'; b.removeAttribute('aria-label'); b.title=''; } }
+function laneVal(){ const v = pref.get('lane','3'); return v==='5' ? '3' : v; }
+function laneBtns(){
+  const ar = `<span class="ar">${vehSvg('arrow','#ffb020','#ffb020',.8)}</span>`;
+  return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><i></i>${ar}<i></i></button>`).join('');
+}
 function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
-    <div class="opt lane"><span>Posição na pista</span><div class="seg" id="oLane">${[['0','Centro'],['3','Direita'],['5','Meio-fio']].map(([v,t]) => `<button type="button" data-v="${v}" class="${pref.get('lane','3')===v?'on':''}">${t}</button>`).join('')}</div></div>
+    <div class="opt lane"><span>Posição na pista</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
     <label class="opt"><span>Dia e noite automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone do mapa</span><span class="icprev">${iconThumb()}</span></button>
     ${(k => k==='dot' || k==='arrow')(vehKind())
@@ -1855,8 +1879,8 @@ async function renderCatalog(q, more){
   if(q!==undefined && !more) cat.q = q;
   if(!more){ cat.last = null; cat.more = false; }
   const draw = () => {
-    sheet.innerHTML = `<header><h1>Linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
-      <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div>
+    sheet.innerHTML = `<div class="stick"><header><h1>Linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
+      <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div></div>
         <div class="sub cicons"><button class="ghost ci" data-cat="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-cat="get" title="Adicionar linha" aria-label="Adicionar linha">${ICO_PLUS}</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + `<button class="ghost ci del" data-cat="del" title="Apagar" aria-label="Apagar">${ICO_TRASH}</button>` : ''}</div></div>`).join('')}
@@ -1962,7 +1986,8 @@ window.addEventListener('online', syncPush);
 
 /* gaveta: arrastar a barrinha para baixo esconde a lista (sobra só a barra para puxar de volta) */
 let sheetOff = false, gDrag = null, lastV = '';
-const maxSy = () => Math.max(0, sheet.offsetHeight - 58);
+const keepH = () => { const k = sheet.querySelector('.stick'); return k ? 14 + k.offsetHeight + 12 : 58; };
+const maxSy = () => Math.max(0, sheet.offsetHeight - keepH());
 const setSy = (px, anim) => { sheet.classList.toggle('dragging', !anim); document.documentElement.style.setProperty('--sy', Math.round(px) + 'px'); };
 new MutationObserver(() => {
   document.body.dataset.view = view;
