@@ -176,7 +176,9 @@ body.night.farol .beams{opacity:1}
 .beams.v2.mono .li.l{left:calc(50% - var(--lh)*.2)}
 /* carro, caminhão e ônibus: formato da primeira versão (leque largo + dois cones em V com entalhe), cores atuais */
 .beams.v2:not(.mono) .lt{clip-path:none;width:calc(var(--vw,20px)*3)}
-.beams.v2:not(.mono) .sd{display:none}
+.beams.v2:not(.mono) .sd{display:block;width:calc(var(--lh)*.42);height:calc(var(--lh)*.5);background:linear-gradient(to top,rgba(255,238,160,.42),rgba(255,238,160,.14) 55%,rgba(255,238,160,0));clip-path:polygon(35% 100%,0 0,100% 0,65% 100%)}
+.beams.v2:not(.mono) .sd.l{left:calc(50% - var(--vw,20px)/2 - var(--lh)*.21);transform:rotate(-52deg);transform-origin:50% 100%}
+.beams.v2:not(.mono) .sd.r{left:calc(50% + var(--vw,20px)/2 - var(--lh)*.21);transform:rotate(52deg);transform-origin:50% 100%}
 .beams.v2:not(.mono) .lo{display:block;inset:auto;left:0;right:0;bottom:0;height:var(--lh);background:linear-gradient(to top,rgba(255,238,160,.5),rgba(255,238,160,.22) 60%,rgba(255,238,160,0));clip-path:polygon(25% 100%,0 0,100% 0,73% 100%)}
 .beams.v2:not(.mono) .li.l{inset:auto;left:0;right:0;bottom:0;width:auto;height:var(--lh);transform:none;background:linear-gradient(to top,#fffbe0,rgba(255,238,150,.75) 35%,rgba(255,232,130,.3) 70%,rgba(255,232,130,0));clip-path:polygon(34% 100%,46% 100%,50% 83%,54% 100%,65% 100%,82% 0,19% 0)}
 .beams.v2:not(.mono) .li.r{display:none}
@@ -713,7 +715,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 70</p>`;
+    <p class="ver">Versão 71</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
