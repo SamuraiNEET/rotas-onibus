@@ -666,7 +666,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 56</p>`;
+    <p class="ver">Versão 57</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -827,7 +827,7 @@ function startEdit(r, isNew){
     snap: r ? r.snap!==false : true,
     points: r ? r.points.map(p=>p.slice()) : [],
     free: r ? r.points.map((_,k) => !!(r.free||[])[k]) : [], nextFree:false,
-    sel: r && r.sel ? {...r.sel} : {}, nameA: r && r.nameA || '', nameB: r && r.nameB || '', checks: r && r.checks ? r.checks.map(c => ({...c})) : [], mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'uturn-left', longLeg:null,
+    sel: r && r.sel ? {...r.sel} : {}, nameA: r && r.nameA || '', nameB: r && r.nameB || '', checks: r && r.checks ? r.checks.map(c => ({...c})) : [], mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'open-right', longLeg:null,
     geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
     steps: r && r.steps ? r.steps : [], dist: r && r.dist || 0, snapped: !!(r && r.steps && r.steps.length)
   };
@@ -847,7 +847,7 @@ function renderEdit(){
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
     <div id="drawRow"><label class="lbl">Ao tocar no mapa</label><div class="seg"><button id="dRuas" class="${edit.nextFree?'':'on'}">Seguir as ruas</button><button id="dLivre" class="${edit.nextFree?'on':''}">Desenho livre</button></div></div>
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos</button><button id="mTurns">Curvas</button><button id="mChecks">Controle</button></div>
-    <div id="turnPal" class="pal one" hidden><button id="tuBtn" class="on"></button></div>
+    <div id="turnPal" class="pal" hidden>${Object.entries(TURN).filter(([k]) => !k.startsWith('uturn')).map(([k,t]) => `<button data-k="${k}" class="${k===edit.turnKind?'on':''}"><b>${t.icon}</b><small>${t.label}</small></button>`).join('')}<button id="tuBtn" class="${edit.turnKind.startsWith('uturn')?'on':''}"></button></div>
     <p class="info" id="eInfo"></p>
     <div class="row">
       <button id="eUndo">Desfazer</button><button id="eClear">Limpar</button>
@@ -860,8 +860,11 @@ function renderEdit(){
   $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); syncRows(); recompute(); };
   const setDraw = free => { edit.nextFree = free; $('#dRuas').classList.toggle('on', !free); $('#dLivre').classList.toggle('on', free); updateInfo(); };
   $('#dRuas').onclick = () => setDraw(false); $('#dLivre').onclick = () => setDraw(true);
-  if(!['uturn-left','uturn-right'].includes(edit.turnKind)) edit.turnKind = 'uturn-left';
-  const tuShow = () => { const t = TURN[edit.turnKind]; $('#tuBtn').innerHTML = `<b>${t.icon}</b><small>${t.label}</small>`; };
+  if(!TURN[edit.turnKind] || edit.turnKind==='uturn') edit.turnKind = 'open-right';
+  let tuLast = edit.turnKind.startsWith('uturn') ? edit.turnKind : 'uturn-left';
+  const tuShow = () => { const t = TURN['uturn']; $('#tuBtn').innerHTML = `<b>${t.icon}</b><small>${t.label}</small>`; };
+  const mark = () => $('#turnPal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k ? x.dataset.k===edit.turnKind : edit.turnKind.startsWith('uturn')));
+  $('#turnPal').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; mark(); });
   tuShow();
   $('#tuBtn').onclick = e => {
     e.stopPropagation(); const old = $('#tuPop'); if(old){ old.remove(); return; }
@@ -871,7 +874,7 @@ function renderEdit(){
     const r = e.currentTarget.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
     pop.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width/2 - w/2)) + 'px';
     pop.style.top = (r.top - h - 8 > 10 ? r.top - h - 8 : r.bottom + 8) + 'px';
-    pop.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; tuShow(); pop.remove(); };
+    pop.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; tuLast = edit.turnKind; mark(); pop.remove(); };
     setTimeout(() => document.addEventListener('click', () => { const q = $('#tuPop'); if(q) q.remove(); }, {once:true}), 0);
   };
   $('#eUndo').onclick = undo;
