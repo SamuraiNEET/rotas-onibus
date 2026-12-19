@@ -164,8 +164,8 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .beams{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s;filter:drop-shadow(0 0 4px rgba(255,226,110,.95)) drop-shadow(0 0 10px rgba(255,214,90,.55));mix-blend-mode:screen}
 body.night.farol .beams{opacity:1}
 /* farol (formato do desenho): feixe amarelo com entalhe + luz fraca nas laterais; lanterna e luz de freio atrás */
-.beams.v2 .lt{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - var(--sb,0px));width:calc(var(--vw,20px)*2.3);height:max(22px,calc(var(--bl,40px) - var(--fh,14px) + var(--sb,0px)));transform:translateX(-50%)}
-.beams.v2 .lt{--lh:max(22px,calc(var(--bl,40px) - var(--fh,14px) + var(--sb,0px)));--ww:var(--vw,20px)}
+.beams.v2 .lt{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - var(--sb,0px));width:calc(var(--vw,20px)*2.3);height:max(22px,calc(var(--bl,40px) + var(--sb,0px)));transform:translateX(-50%)}
+.beams.v2 .lt{--lh:max(22px,calc(var(--bl,40px) + var(--sb,0px)));--ww:var(--vw,20px)}
 /* a luz nunca passa da cunha que sai dos cantos da frente do veículo (25° para cada lado) */
 .beams.v2 .lt{clip-path:polygon(calc(50% - var(--ww)/2) 100%,calc(50% - var(--ww)/2 - var(--lh)*.466) 0,calc(50% + var(--ww)/2 + var(--lh)*.466) 0,calc(50% + var(--ww)/2) 100%)}
 .beams.v2.mono .lt{--ww:calc(var(--vw,20px)*.45)}
@@ -473,8 +473,8 @@ function zoomScale(){
 function lightLen(){
   const m = $('#map'), f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());
-  let acc = 15; try{ if(me && me.acc>0) acc = me.acc; }catch(e){}
-  m.style.setProperty('--bl', (Math.min(340, Math.max(34, acc/mpp))/f).toFixed(1) + 'px');   /* centro do ícone até a borda do círculo */
+  /* farol com alcance fixo de 10 m (a partir da frente do veículo), independente do círculo de precisão */
+  m.style.setProperty('--bl', (Math.max(18, 10/mpp)/f).toFixed(1) + 'px');
 }
 map.on('zoom', zoomScale); map.on('zoomend', zoomScale); zoomScale();
 let showStops = pref.get('showStops3','1')==='1';
@@ -715,7 +715,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 72</p>`;
+    <p class="ver">Versão 73</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
