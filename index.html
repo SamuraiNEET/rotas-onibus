@@ -161,6 +161,10 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 #sheet.dragging{transition:none}
 #grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
+.opt.lane{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.seg{display:flex;border:1px solid #3a4560;border-radius:9px;overflow:hidden}
+.seg button{background:transparent;color:#cfd8ea;border:0;padding:7px 10px;font:inherit;font-size:13px}
+.seg button.on{background:#ffb020;color:#1a1a1a;font-weight:700}
 .termIc{background:none;border:0}
 .termIc b{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#1f6feb;color:#fff;font:700 15px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
 .termIc span{display:none;position:absolute;left:50%;top:30px;transform:translateX(-50%);white-space:nowrap;font:600 11px/1 system-ui,sans-serif;color:#fff;background:rgba(20,30,50,.85);padding:3px 6px;border-radius:5px}
@@ -737,7 +741,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 74</p>`;
+    <p class="ver">Versão 75</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1372,6 +1376,16 @@ function glideTick(ts){
     else nav.disp = Math.max(nav.disp, nav.disp + (target - nav.disp) * (1 - Math.exp(-step/0.22)));
     nav.dispRoute = nav.route; nav.dispT = now; nav.dispRaw = null;
     pos = pointAt(g, nav.cum, nav.disp);
+    { /* anda na beirada direita da pista: desloca o ícone para a direita do sentido da via */
+      const lane = +pref.get('lane','3') || 0;
+      if(lane > 0){
+        const a0 = pointAt(g, nav.cum, nav.disp-6), b0 = pointAt(g, nav.cum, nav.disp+6);
+        if(hav(a0,b0) > 4){
+          const br = (bearing(a0,b0)+90)*Math.PI/180;
+          pos = [pos[0] + lane*Math.cos(br)/111320, pos[1] + lane*Math.sin(br)/(111320*Math.cos(pos[0]*Math.PI/180))];
+        }
+      }
+    }
   } else {
     nav.disp = null; nav.dispT = now;
     const hd = f.hd!=null && !isNaN(f.hd) ? f.hd*Math.PI/180 : null, d = hd!==null ? nav.v*dt : 0;
@@ -1634,6 +1648,7 @@ function updLogin(){ const b=$('#bLogin'); if(!b) return; b.hidden = !sync.on; b
   else { b.textContent = 'Login'; b.removeAttribute('aria-label'); b.title=''; } }
 function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
+    <div class="opt lane"><span>Posição na pista</span><div class="seg" id="oLane">${[['0','Centro'],['3','Direita'],['5','Meio-fio']].map(([v,t]) => `<button type="button" data-v="${v}" class="${pref.get('lane','3')===v?'on':''}">${t}</button>`).join('')}</div></div>
     <label class="opt"><span>Dia e noite automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone do mapa</span><span class="icprev">${iconThumb()}</span></button>
     ${(k => k==='dot' || k==='arrow')(vehKind())
@@ -1650,6 +1665,7 @@ function openIcons(){
 function bindSets(){
   const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
+  $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; pref.set('lane', b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
   const a = $('#oAuto'), f = $('#oFarol');
   a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
   if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
