@@ -261,6 +261,24 @@ body.brk .beams.v2 .tl{background:#ff7070;box-shadow:0 0 6px 3px rgba(255,60,60,
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
 #authModal[hidden]{display:none}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
+#rain{position:absolute;inset:0;width:100%;height:100%;z-index:860;pointer-events:none;display:none}
+body.rain #rain{display:block}
+.wxm{display:none;font-size:13px;line-height:1.25;margin-top:5px}
+.wxm b{display:block;font-size:14px}
+.wxm span{display:block;font-weight:700;letter-spacing:.02em}
+body.rain #hud .wxm{display:block}
+body.rain1 #hud:not(.off){background:#2d2a12;border-color:#9a8a2e}
+body.rain2 #hud:not(.off){background:#301619;border-color:#b24a52}
+body.rain1 #hud .wxm{color:#ffe27a}
+body.rain2 #hud .wxm{color:#ffb3b3}
+#wxBar{position:absolute;z-index:940;left:10px;right:64px;top:calc(10px + env(safe-area-inset-top));margin:0;padding:8px 12px;border-radius:12px;border:1px solid var(--line)}
+body.rain #wxBar:not([hidden]){display:block}
+body.rain1 #wxBar{background:#2d2a12ee;border-color:#9a8a2e;color:#ffe27a}
+body.rain2 #wxBar{background:#301619ee;border-color:#b24a52;color:#ffb3b3}
+body[data-view=nav] #wxBar{display:none!important}
+body.rain.night .beams.v2 .tail::before{content:"";position:absolute;left:calc(var(--vw,20px)*-1.1);top:-2px;width:calc(var(--vw,20px)*2.2);height:calc(var(--vw,20px)*2.6);background:radial-gradient(ellipse at 50% 0,rgba(0,0,0,.5),rgba(0,0,0,.25) 45%,rgba(0,0,0,0) 72%);pointer-events:none}
+body.rain.night .beams.v2 .tail::after{content:"";position:absolute;left:calc(var(--vw,20px)*-.8);top:-1px;width:calc(var(--vw,20px)*1.6);height:calc(var(--vw,20px)*1.1);background:radial-gradient(ellipse at 50% 0,rgba(255,40,40,.2),rgba(255,40,40,0) 70%);pointer-events:none}
+body.rain.night.brk .beams.v2 .tail::after{background:radial-gradient(ellipse at 50% 0,rgba(255,50,50,.34),rgba(255,40,40,0) 72%)}
 .lg{position:relative}
 .lgb{min-height:0;height:34px;padding:0 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:13px;font-weight:700;white-space:nowrap}
 .lgm{position:absolute;left:0;top:40px;z-index:20;min-width:190px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #000a;padding:4px}
@@ -332,8 +350,10 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <div id="detBar" hidden></div>
 <div id="hud" hidden>
   <div class="arrow" id="hArrow">↑</div>
-  <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div></div>
+  <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div><div class="wxm"><b class="wl1"></b><span></span></div></div>
 </div>
+<div id="wxBar" class="wxm" hidden><b></b><span></span></div>
+<canvas id="rain" aria-hidden="true"></canvas>
 <div id="toast" role="status"></div>
 <button id="bLogin" hidden>Login</button>
 <div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
@@ -471,13 +491,14 @@ function sunPos(date, lat, lng){
 const sunAlt = (date, lat, lng) => sunPos(date, lat, lng)[0];
 const isNightCG = (date = new Date()) => sunAlt(date, -20.4697, -54.6201) < 6;
 let tmode = ['auto','day','night'].includes(pref.get('tmode','auto')) ? pref.get('tmode','auto') : 'auto';
+let wxLvl = 0;   /* 0 sem chuva, 1 chuva fraca, 2 chuva forte */
 function applyFarol(){ document.body.classList.toggle('farol', pref.get('farol','1')==='1'); }
 applyFarol();
 function applyTiles(){
   const night = tmode==='night' || (tmode==='auto' && isNightCG());
   document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode);
   /* sombra dos veículos: só de dia e com o sol acima do horizonte; direção e tamanho seguem a hora */
-  const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5, rt = document.documentElement.style;
+  const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5 && !wxLvl, rt = document.documentElement.style;
   document.body.classList.toggle('sun', sun);
   if(sun){
     const L = Math.min(12, 4/Math.tan(alt*Math.PI/180)), a = (az+180)*Math.PI/180;
@@ -789,7 +810,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 85</p>`;
+    <p class="ver">Versão 86</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1773,6 +1794,7 @@ function setsHtml(){
     ${(k => k==='dot' || k==='arrow')(vehKind())
       ? `<label class="opt off"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" disabled aria-disabled="true"></label>`
       : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}
+    <label class="opt"><span>Clima</span><input type="checkbox" role="switch" id="oClima" ${pref.get('clima','1')==='1'?'checked':''}></label>
     <div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button></div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
@@ -1787,6 +1809,7 @@ function bindSets(){
   const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; pref.set('lane', b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
+  $('#oClima').onchange = () => { pref.set('clima', $('#oClima').checked ? '1' : '0'); wxCheck(true); };
   const a = $('#oAuto'), f = $('#oFarol');
   a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
   if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
@@ -2031,6 +2054,67 @@ function applyRemote(kind, snap){
   }
 }
 window.addEventListener('online', syncPush);
+
+/* ========== clima: chuva fraca/forte (Open-Meteo, centro de Campo Grande; não envia a sua posição) ========== */
+const WX_MSG = [null, ['⚠️ Via molhada', 'Redobrar a ATENÇÃO'], ['⚠️ Via molhada e pouca visualização.', 'Redobrar a ATENÇÃO']];
+let wxReal = 0, wxForce = null;
+function wxClassify(precip, code){
+  const strongCode = [65,67,82,95,96,99].includes(code), anyCode = (code>=51 && code<=67) || (code>=80 && code<=82) || code>=95;
+  if(strongCode || precip >= 2.5) return 2;
+  if(anyCode || precip >= 0.2) return 1;
+  return 0;
+}
+function setWx(l){
+  const was = wxLvl; wxLvl = pref.get('clima','1')==='1' ? l : 0;
+  const b = document.body; b.classList.toggle('rain', wxLvl>0); b.classList.toggle('rain1', wxLvl===1); b.classList.toggle('rain2', wxLvl===2);
+  const m = WX_MSG[wxLvl];
+  document.querySelectorAll('.wxm').forEach(e => { if(m){ e.querySelector('b').textContent = m[0]; e.querySelector('span').textContent = m[1]; } });
+  $('#wxBar').hidden = !m;
+  if(wxLvl!==was){ applyTiles(); rainSet(wxLvl); if(wxLvl>was && nav && !wxSaid()) say('Via molhada. Redobre a atenção.'); }
+}
+let wxSaidAt = 0; const wxSaid = () => { const n = Date.now(); if(n - wxSaidAt < 600000) return true; wxSaidAt = n; return false; };
+async function wxFetch(){
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
+  try{
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-20.4697&longitude=-54.6201&current=precipitation,weather_code&timezone=auto', {signal:ctl.signal});
+    if(!r.ok) return; const j = await r.json(), c = j.current || {};
+    wxReal = wxClassify(+c.precipitation || 0, +c.weather_code || 0);
+  }catch(e){} finally { clearTimeout(tm); }
+}
+async function wxCheck(noFetch){ if(wxForce===null && !noFetch && pref.get('clima','1')==='1') await wxFetch(); setWx(wxForce!==null ? wxForce : wxReal); }
+{ const q = new URLSearchParams(location.search).get('clima'); if(q) wxForce = {fraca:1, forte:2, off:0}[q] ?? null; }
+window.setWxTest = l => { wxForce = l; setWx(l); };
+setInterval(() => { if(!document.hidden) wxCheck(); }, 600000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) wxCheck(); });
+
+/* chuva caindo no mapa (de dia e de noite) */
+const rc2 = $('#rain'), rx = rc2.getContext('2d'); let drops = [], rainRaf = 0, rainLvl = 0, rainT = 0;
+function rainSize(){ const d = devicePixelRatio || 1; rc2.width = Math.round(innerWidth*d); rc2.height = Math.round(innerHeight*d); rx.setTransform(d,0,0,d,0,0); }
+function rainSet(l){
+  rainLvl = l; cancelAnimationFrame(rainRaf); rainRaf = 0; rx.clearRect(0,0,rc2.width,rc2.height);
+  if(!l) { drops = []; return; }
+  rainSize(); const n = Math.round(innerWidth*innerHeight/ (l===2 ? 2600 : 7000));
+  drops = Array.from({length:n}, () => ({x:Math.random()*innerWidth, y:Math.random()*innerHeight, v:(l===2?760:560)*(.8+Math.random()*.5), len:(l===2?20:13)*(.7+Math.random()*.7), a:(.45+Math.random()*.4)}));
+  rainT = 0; rainRaf = requestAnimationFrame(rainTick);
+}
+function rainTick(ts){
+  rainRaf = 0; if(!rainLvl) return;
+  const dt = Math.min(.05, rainT ? (ts-rainT)/1000 : .016); rainT = ts;
+  const w = innerWidth, h = innerHeight, night = document.body.classList.contains('night'), k = .26;   /* inclinação */
+  rx.clearRect(0,0,w,h);
+  rx.lineWidth = rainLvl===2 ? 1.5 : 1.1; rx.lineCap = 'round';
+  const col = night ? '195,215,245' : '70,95,130';
+  for(const d of drops){
+    d.y += d.v*dt; d.x -= d.v*dt*k;
+    if(d.y > h+30){ d.y = -30; d.x = Math.random()*(w+h*k); }
+    if(d.x < -30) d.x += w+40;
+    rx.strokeStyle = 'rgba(' + col + ',' + (d.a*(night ? .55 : .5)).toFixed(2) + ')';
+    rx.beginPath(); rx.moveTo(d.x, d.y); rx.lineTo(d.x + d.len*k, d.y - d.len); rx.stroke();
+  }
+  rainRaf = requestAnimationFrame(rainTick);
+}
+addEventListener('resize', () => { if(rainLvl) rainSet(rainLvl); });
+wxCheck();
 
 /* gaveta: arrastar a barrinha para baixo esconde a lista (sobra só a barra para puxar de volta) */
 let sheetOff = false, gDrag = null, lastV = '';

@@ -3,6 +3,7 @@
   const LANGS = [{id:'pt', s:'PT-BR', n:'Português (Brasil)', tag:'pt-BR'}, {id:'es', s:'ES', n:'Español', tag:'es-ES'}];
   const ES = {
     'Rotas de ônibus':'Rutas de autobús',
+    '⚠️ Via molhada':'⚠️ Vía mojada', '⚠️ Via molhada e pouca visualização.':'⚠️ Vía mojada y poca visibilidad.', 'Redobrar a ATENÇÃO':'Redoblar la ATENCIÓN', 'Via molhada. Redobre a atenção.':'Vía mojada. Redoble la atención.', 'Clima':'Clima',
     'Minhas linhas':'Mis líneas', 'Linhas':'Líneas', 'Linha':'Línea', 'Gravar':'Grabar', '+ Nova':'+ Nueva', 'Nova linha':'Nueva línea',
     'Seguir':'Seguir', 'Voltar':'Volver', 'Cancelar':'Cancelar', 'Salvar':'Guardar', 'Editar':'Editar', 'Editar linha':'Editar línea',
     'Duplicar':'Duplicar', 'Excluir':'Eliminar', 'Apagar':'Borrar', 'Apagar?':'¿Borrar?', 'Limpar':'Limpiar', 'Desfazer':'Deshacer',
