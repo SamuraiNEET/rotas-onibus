@@ -161,6 +161,10 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 #sheet.dragging{transition:none}
 #grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
+.termIc{background:none;border:0}
+.termIc b{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#1f6feb;color:#fff;font:700 15px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.termIc span{display:none;position:absolute;left:50%;top:30px;transform:translateX(-50%);white-space:nowrap;font:600 11px/1 system-ui,sans-serif;color:#fff;background:rgba(20,30,50,.85);padding:3px 6px;border-radius:5px}
+.term-names .termIc span{display:block}
 .beams{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s;filter:drop-shadow(0 0 4px rgba(255,226,110,.95)) drop-shadow(0 0 10px rgba(255,214,90,.55));mix-blend-mode:screen}
 body.night.farol .beams{opacity:1}
 /* farol (formato do desenho): feixe amarelo com entalhe + luz fraca nas laterais; lanterna e luz de freio atrás */
@@ -443,6 +447,24 @@ const overview = L.layerGroup().addTo(map);
 const editLayer = L.layerGroup().addTo(map);
 const navLayer = L.layerGroup().addTo(map);
 const stopsLayer = L.layerGroup().addTo(map);
+/* ========== terminais de Campo Grande (centro = entrada e saída das linhas) ========== */
+const TERMINALS = [
+  {n:'Júlio de Castilho', lat:-20.44487931, lng:-54.66562986},
+  {n:'Bandeirantes',      lat:-20.49345111, lng:-54.6488311},
+  {n:'Aero Rancho',       lat:-20.51527883, lng:-54.65622883},
+  {n:'Morenão',           lat:-20.48844967, lng:-54.61429967},
+  {n:'Guaicurus',         lat:-20.52384871, lng:-54.59986817},
+  {n:'Moreninhas',        lat:-20.55413378, lng:-54.57544305},
+  {n:'General Osório',    lat:-20.43311699, lng:-54.59397044},
+  {n:'Nova Bahia',        lat:-20.41137727, lng:-54.57329725},
+  {n:'Hércules Maymone',  lat:-20.46998635, lng:-54.58916774}
+];
+const TERM_R = 220;   /* raio do terminal: dentro dele não conta desvio nem "fora do trajeto" */
+const termLayer = L.layerGroup().addTo(map);
+TERMINALS.forEach(t => L.marker([t.lat,t.lng], {icon:L.divIcon({className:'termIc', html:'<b>T</b><span>'+t.n+'</span>', iconSize:[26,26], iconAnchor:[13,13]}), interactive:false, keyboard:false, zIndexOffset:300}).addTo(termLayer));
+function nearTerminal(p, r){ r = r || TERM_R; for(const t of TERMINALS){ if(hav(p,[t.lat,t.lng])<=r) return t; } return null; }
+function termZoom(){ const z = map.getZoom(); document.getElementById('map').classList.toggle('term-names', z>=15); if(z>=12){ if(!map.hasLayer(termLayer)) termLayer.addTo(map); } else if(map.hasLayer(termLayer)) map.removeLayer(termLayer); }
+map.on('zoomend', termZoom); termZoom();
 const arrowLayer = L.layerGroup().addTo(map);
 let arrowSrc = [];
 function setArrows(list){ arrowSrc = list; drawArrows(); }
@@ -715,7 +737,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 73</p>`;
+    <p class="ver">Versão 74</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1044,7 +1066,8 @@ map.on('click', e => {
     push(); edit.turns.push({id:uid(), lat:a[0]+(b[0]-a[0])*t, lng:a[1]+(b[1]-a[1])*t, k:edit.turnKind}); drawEdit(); updateInfo(); return;
   }
   push();
-  edit.points.push([e.latlng.lat, e.latlng.lng]); edit.free.push(edit.points.length>1 && edit.nextFree); recompute();
+  let cp = [e.latlng.lat, e.latlng.lng]; { const tm = nearTerminal(cp, 120); if(tm){ cp = [tm.lat, tm.lng]; toast('Terminal '+tm.n+': ponto no centro.'); } }
+  edit.points.push(cp); edit.free.push(edit.points.length>1 && edit.nextFree); recompute();
 });
 function abortRoute(){ if(ctrl) ctrl.abort(); clearTimeout(debounce); seq++; }
 function recompute(){
@@ -1424,7 +1447,7 @@ function navUpdate(){
     }
   }
   const remaining = Math.max(0, nav.total - nav.along);
-  const offRoute = pr.d > 60;
+  const offRoute = pr.d > 60 && !nearTerminal(p);
   glideFix(pr);
   nav.off = offRoute ? nav.off+1 : 0;
   const hud = $('#hud');
