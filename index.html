@@ -318,6 +318,7 @@ const TURN = {
   'sharp-left': {icon:'↰', label:'Fechada esq.', text:'Faça a curva fechada à esquerda'},
   'sharp-right':{icon:'↱', label:'Fechada dir.', text:'Faça a curva fechada à direita'},
   'uturn':      {icon:'↶', label:'Retorno', text:'Faça o retorno'},
+  'round':      {icon:'⟳', label:'Rotatória', text:'Entre na rotatória'},
   'uturn-left': {icon:'↶', label:'Retorno esquerdo', text:'Faça o retorno à esquerda'},
   'uturn-right':{icon:'↷', label:'Retorno direito', text:'Faça o retorno à direita'}
 };
@@ -741,7 +742,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 75</p>`;
+    <p class="ver">Versão 76</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1576,6 +1577,66 @@ function recFix(){
   if(!rc.zoomed){ rc.zoomed=true; map.setView(p, 17, {animate:false}); }
   recStats();
 }
+/* ---- depois de gravar: ajusta o trajeto e acha curvas, retornos e rotatórias sozinho ---- */
+async function matchTrack(pts){
+  const out = []; const N = 80;
+  for(let i=0; i<pts.length-1; i += N-1){
+    const ch = pts.slice(i, Math.min(pts.length, i+N)); if(ch.length<2) break;
+    const url = 'https://router.project-osrm.org/match/v1/driving/' + ch.map(p => p[1].toFixed(6)+','+p[0].toFixed(6)).join(';') + '?overview=full&geometries=geojson&tidy=true&radiuses=' + ch.map(() => 30).join(';');
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
+    try{
+      const res = await fetch(url, {signal:ctl.signal}); if(!res.ok) return null;
+      const j = await res.json(); if(j.code!=='Ok' || !j.matchings || !j.matchings.length) return null;
+      j.matchings.forEach(m => m.geometry.coordinates.forEach(c => out.push([c[1], c[0]])));
+    }catch(e){ return null; } finally { clearTimeout(tm); }
+  }
+  if(out.length<2) return null;
+  const a = cumulative(pts).at(-1), b = cumulative(out).at(-1);
+  return (b > a*.85 && b < a*1.25) ? out : null;
+}
+function smoothTrack(pts){
+  if(pts.length<4) return pts;
+  return pts.map((p,i) => (i===0 || i===pts.length-1) ? p : [(pts[i-1][0]+p[0]*2+pts[i+1][0])/4, (pts[i-1][1]+p[1]*2+pts[i+1][1])/4]);
+}
+function resample(pts, step){
+  const cum = cumulative(pts), tot = cum.at(-1), out = [];
+  for(let s=0; s<tot; s+=step) out.push(pointAtLine(pts, cum, s));
+  out.push(pts.at(-1)); return out;
+}
+function pointAtLine(g, cum, s){
+  let lo = 0, hi = cum.length-1; while(hi-lo>1){ const mid=(lo+hi)>>1; if(cum[mid] <= s) lo = mid; else hi = mid; }
+  const L = (cum[hi]-cum[lo]) || 1, t = Math.max(0, Math.min(1, (s-cum[lo])/L)), a = g[lo], b = g[hi];
+  return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+}
+function detectTurns(pts){
+  if(pts.length<4) return [];
+  const STEP = 5, r = resample(pts, STEP); if(r.length<8) return [];
+  const hd = []; for(let i=0;i<r.length-1;i++) hd.push(bearing(r[i], r[i+1]));
+  const dl = i => ((hd[i]-hd[i-1]+540)%360)-180;           // giro entre passos (+ = direita)
+  const W = 4;                                              // janela de ~20 m
+  const rate = i => { let a=0; for(let k=Math.max(1,i-W+1); k<=i; k++) a += dl(k); return a; };
+  const out = []; let i = W+1;
+  while(i < hd.length){
+    const rt = rate(i);
+    if(Math.abs(rt) >= 14){
+      const sg = Math.sign(rt); let j = i, tot = 0, quiet = 0, k0 = i-W;
+      for(let k=k0; k<hd.length; k++){
+        const d = k>0 ? dl(k) : 0;
+        if(Math.sign(d)===sg && Math.abs(d)>=1.2){ tot += d; quiet = 0; j = k; } else if(Math.abs(d)<1.2){ if(++quiet>6) break; } else { tot += d; }
+        if(k-k0 > 400) break;
+      }
+      const a = Math.abs(tot), mid = Math.round((k0+j)/2), pt = r[Math.min(mid, r.length-1)], len = (j-k0)*STEP;
+      let kind = null;
+      if(a >= 200 && len >= 40) kind = 'round';
+      else if(a >= 140) kind = sg>0 ? 'uturn-right' : 'uturn-left';
+      else if(a >= 70) kind = sg>0 ? 'sharp-right' : 'sharp-left';
+      else if(a >= 30) kind = sg>0 ? 'open-right' : 'open-left';
+      if(kind) out.push({id:uid(), lat:+pt[0].toFixed(6), lng:+pt[1].toFixed(6), k:kind});
+      i = j + 8;
+    } else i++;
+  }
+  return out;
+}
 function endRec(){
   if(!rc) return; clearInterval(rc.timer); navLayer.clearLayers(); rc = null;
   try{ if(wake) wake.release(); }catch(e){} wake = null;
@@ -1599,12 +1660,18 @@ function renderRec(){
     toast('Ponto de ônibus marcado.'); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
   };
   $('#rPause').onclick = () => { rc.paused = !rc.paused; $('#rPause').textContent = rc.paused ? 'Continuar' : 'Pausar'; };
-  $('#rEnd').onclick = () => {
+  $('#rEnd').onclick = async () => {
     if(rc.pts.length<2 || rc.dist<100){ toast('Trajeto muito curto. Ande mais um pouco ou toque em Cancelar.', 3500); return; }
-    let pts = simplify(rc.pts, 6); if(pts.length>400) pts = simplify(rc.pts, 12);
+    const btn = $('#rEnd'); btn.disabled = true; btn.textContent = 'Ajustando…';
+    let raw = simplify(rc.pts, 6); if(raw.length>400) raw = simplify(rc.pts, 12);
+    let pts = null, how = 'suavizado';
+    try{ pts = await matchTrack(raw); if(pts){ how = 'ajustado às ruas'; } }catch(e){}
+    if(!pts) pts = smoothTrack(raw);
+    pts = simplify(pts, 4); if(pts.length>400) pts = simplify(pts, 10);
+    let turns = []; try{ turns = detectTurns(pts); }catch(e){}
     endRec();
-    startEdit({line:'', type:'ida', label:'', color:COLORS[routes.length % COLORS.length], snap:false, points:pts, free:pts.map(() => false), geometry:pts.map(p => p.slice()), steps:[], dist:cumulative(pts).at(-1)}, false);
-    toast('Trajeto gravado. Dê o nome da linha e salve.', 4000);
+    startEdit({line:'', type:'ida', label:'', color:COLORS[routes.length % COLORS.length], snap:false, points:pts, free:pts.map(() => false), geometry:pts.map(p => p.slice()), steps:[], dist:cumulative(pts).at(-1), turns}, false);
+    toast('Trajeto ' + how + '. ' + (turns.length ? turns.length + ' curva(s) marcada(s) sozinho' : 'Nenhuma curva forte achada') + '. Confira, dê o nome e salve.', 6000);
   };
   $('#rCancel').onclick = e => {
     const b = e.currentTarget;
