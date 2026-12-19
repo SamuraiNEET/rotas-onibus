@@ -180,8 +180,11 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .opt.lane{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .lanes{display:flex;gap:8px}
 .lanes .lb{position:relative;display:flex;align-items:center;width:clamp(54px,17vw,70px);height:clamp(48px,14vw,60px);padding:0 6px;border-radius:10px;background:var(--panel2);border:2px solid transparent;overflow:hidden}
-.lanes .lb i{position:absolute;top:0;bottom:0;width:3px;background:#8190a3;border-radius:2px}
-.lanes .lb i:first-of-type{left:7px}.lanes .lb i:last-of-type{right:7px}
+.lanes .lb .ln{position:absolute;top:0;bottom:0;width:3px;background:#8190a3;border-radius:2px;display:block}
+.lanes .lb .ln:first-child{left:7px}.lanes .lb .ln:last-child{right:7px}
+.ldot{display:flex;flex-direction:column;align-items:center;gap:2px}
+.ldot .dt{width:0;height:0;border:6px solid transparent;border-top:0;border-bottom:10px solid #2f7bff}
+.ldot .ic-dot{display:block;width:16px;height:16px;box-sizing:border-box;border-width:2.5px}
 .lanes .lb .ar{position:relative;display:flex;width:100%;justify-content:center}
 .lanes .lb.l .ar{justify-content:flex-start;padding-left:9px}.lanes .lb.r .ar{justify-content:flex-end;padding-right:9px}
 .lanes .lb.on{border-color:#ffb020;background:#2a3348}
@@ -779,7 +782,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 83</p>`;
+    <p class="ver">Versão 84</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1753,9 +1756,9 @@ function updLogin(){ const b=$('#bLogin'); if(!b) return; b.hidden = !sync.on; b
 function laneVal(){ const v = pref.get('lane','3'); return v==='5' ? '3' : v; }
 function laneBtns(){
   const k = vehKind(), c = vehColor(), d = vehColor2();
-  const ic = k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:18px;height:18px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], .85) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:34px;width:auto">`;
+  const ic = k==='dot' ? `<span class="ldot"><span class="dt" style="border-bottom-color:${c||'#2f7bff'}"></span><span class="ic-dot" style="background:${c||'#2f7bff'}"></span></span>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], .85) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:34px;width:auto">`;
   const ar = `<span class="ar">${ic}</span>`;
-  return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><i></i>${ar}<i></i></button>`).join('');
+  return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><b class="ln"></b>${ar}<b class="ln"></b></button>`).join('');
 }
 function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
