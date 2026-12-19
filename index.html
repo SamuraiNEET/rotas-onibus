@@ -661,12 +661,12 @@ function renderList(){
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
-      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="pub">Publicar em Linhas</button></div>` : ''}
+      ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button>${isAdmin() ? '<button class="ghost" data-lact="pub">Publicar em Linhas</button>' : ''}</div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 52</p>`;
+    <p class="ver">Versão 53</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1666,6 +1666,7 @@ function stopsOf(items){
 }
 async function publishLine(key){
   if(needLogin()) return;
+  if(!isAdmin()){ toast('Só o desenvolvedor publica em Linhas. Você pode adicionar e alterar as linhas para você.', 5000); return; }
   const items = routes.filter(r => lineKey(r)===key); if(!items.length) return;
   let by = pref.get('nick','');
   if(!by){ by = (prompt('Como seu nome vai aparecer nas Linhas? Use um apelido, não o e-mail.', '') || '').trim().slice(0,24); if(!by) return; pref.set('nick', by); }
