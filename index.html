@@ -666,7 +666,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 54</p>`;
+    <p class="ver">Versão 55</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1042,6 +1042,7 @@ const VEH = {
   bus:   {n:'Ônibus',          src:'icones/onibus.png'},
   truck: {n:'Caminhão',        src:'icones/caminhao.png'},
   moto:  {n:'Moto',            src:'icones/moto.png'},
+  moto3d:{n:'Moto 3D',         src:'icones/moto3d.png', w:64, face:'r'},
   sport: {n:'Carro',           src:'icones/carro.png'}
 };
 /* duas cores: corpo + detalhe (parte clara/branca). "Original" = sem recolorir */
@@ -1557,7 +1558,7 @@ function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
     <label class="opt"><span>Dia e noite automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone do mapa</span><span class="icprev">${iconThumb()}</span></button>
-    ${(k => k==='dot' || k==='arrow')(vehKind())
+    ${(k => k==='dot' || k==='arrow' || k==='moto3d')(vehKind())
       ? `<label class="opt off"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" disabled aria-disabled="true"></label>`
       : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}</div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
