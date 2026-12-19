@@ -163,6 +163,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
 .cicons{gap:10px}
 .cicons .ci{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:42px;padding:0 12px;border-radius:11px}
+.cicons .ci[data-cat=see]{border:2px solid #ffb020;color:#ffb020;background:transparent}
 .cicons .ci.del{color:#fff;background:#d6342f;border:0;font-weight:700;font-size:13px}
 .cicons .ci.del.danger{background:#a11d1a}
 .opt.lane{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -746,7 +747,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 77</p>`;
+    <p class="ver">Versão 78</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
