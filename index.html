@@ -163,7 +163,6 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
 .cicons{gap:10px}
 .cicons .ci{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:42px;padding:0 12px;border-radius:11px}
-.cicons .ci[data-cat=see]{border:2px solid #ffb020;color:#ffb020;background:transparent}
 .cicons .ci.del{color:#fff;background:#d6342f;border:0;font-weight:700;font-size:13px}
 .cicons .ci.del.danger{background:#a11d1a}
 .opt.lane{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -747,7 +746,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 78</p>`;
+    <p class="ver">Versão 79</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1856,7 +1855,7 @@ async function renderCatalog(q, more){
     sheet.innerHTML = `<header><h1>Linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
-      ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s) · por ${esc(x.by||'?')}</small></div></div>
+      ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div></div>
         <div class="sub cicons"><button class="ghost ci" data-cat="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-cat="get" title="Adicionar linha" aria-label="Adicionar linha">${ICO_PLUS}</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + `<button class="ghost ci del" data-cat="del" title="Apagar" aria-label="Apagar">${ICO_TRASH}</button>` : ''}</div></div>`).join('')}
       ${cat.more && !cat.busy ? '<div class="row" style="margin-top:10px"><button id="cMore">Carregar mais linhas</button></div>' : ''}
       ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar em Linhas</b>.</p>' : ''}`;
