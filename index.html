@@ -108,7 +108,11 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .me.p.dir .hdg{display:block}
 .me.p.rot .hdg{display:none!important}
 .me.v{width:56px;height:56px;display:grid;place-items:center}
-.me.v svg,.me.v img{display:block;filter:drop-shadow(0 2px 3px #000a);position:relative;z-index:1}
+.me.v{--a:calc((var(--hd,0) + var(--mh,0))*1deg)}
+.me.v svg,.me.v img{display:block;position:relative;z-index:1}
+.me.v img{filter:drop-shadow(1px 0 0 rgba(255,255,255,.8)) drop-shadow(-1px 0 0 rgba(255,255,255,.8)) drop-shadow(0 1px 0 rgba(255,255,255,.8)) drop-shadow(0 -1px 0 rgba(255,255,255,.8))}
+body.sun .me.v img{filter:drop-shadow(1px 0 0 rgba(255,255,255,.8)) drop-shadow(-1px 0 0 rgba(255,255,255,.8)) drop-shadow(0 1px 0 rgba(255,255,255,.8)) drop-shadow(0 -1px 0 rgba(255,255,255,.8)) drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--wy,0px)*sin(var(--a))) calc(var(--wy,0px)*cos(var(--a)) - var(--wx,0px)*sin(var(--a))) var(--shb,1.5px) rgba(0,0,0,var(--sha,.4)))}
+body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--wy,0px)*sin(var(--a))) calc(var(--wy,0px)*cos(var(--a)) - var(--wx,0px)*sin(var(--a))) var(--shb,1.5px) rgba(0,0,0,var(--sha,.4)))}
 .me i{position:absolute;inset:3px;border-radius:50%;background:var(--vc,#2f7bff);border:3px solid #fff;box-shadow:0 0 0 2px #2f7bff55,0 2px 8px #0009}
 .me b{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-bottom:12px solid var(--vc,#2f7bff);display:none}
 .ic-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
@@ -350,14 +354,17 @@ const map = L.map('map', {zoomControl:false, attributionControl:true}).setView(l
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
-function sunAlt(date, lat, lng){
+function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
   const g = (357.529 + 0.98560028*d) % 360, q = (280.459 + 0.98564736*d) % 360;
   const L = q + 1.915*Math.sin(g*R) + 0.02*Math.sin(2*g*R), e = 23.439 - 0.00000036*d;
   const ra = Math.atan2(Math.cos(e*R)*Math.sin(L*R), Math.cos(L*R))/R, dec = Math.asin(Math.sin(e*R)*Math.sin(L*R));
   const ha = ((280.46061837 + 360.98564736629*d + lng - ra) % 360) * R;
-  return Math.asin(Math.sin(lat*R)*Math.sin(dec) + Math.cos(lat*R)*Math.cos(dec)*Math.cos(ha))/R;
+  const alt = Math.asin(Math.sin(lat*R)*Math.sin(dec) + Math.cos(lat*R)*Math.cos(dec)*Math.cos(ha))/R;
+  const az = (Math.atan2(Math.sin(ha), Math.cos(ha)*Math.sin(lat*R) - Math.tan(dec)*Math.cos(lat*R))/R + 180 + 360) % 360;   /* graus a partir do norte, no sentido horário */
+  return [alt, az];
 }
+const sunAlt = (date, lat, lng) => sunPos(date, lat, lng)[0];
 const isNightCG = (date = new Date()) => sunAlt(date, -20.4697, -54.6201) < 6;
 let tmode = ['auto','day','night'].includes(pref.get('tmode','auto')) ? pref.get('tmode','auto') : 'auto';
 function applyFarol(){ document.body.classList.toggle('farol', pref.get('farol','1')==='1'); }
@@ -365,6 +372,14 @@ applyFarol();
 function applyTiles(){
   const night = tmode==='night' || (tmode==='auto' && isNightCG());
   document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode);
+  /* sombra dos veículos: só de dia e com o sol acima do horizonte; direção e tamanho seguem a hora */
+  const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5, rt = document.documentElement.style;
+  document.body.classList.toggle('sun', sun);
+  if(sun){
+    const L = Math.min(12, 4/Math.tan(alt*Math.PI/180)), a = (az+180)*Math.PI/180;
+    rt.setProperty('--wx', (L*Math.sin(a)).toFixed(2)+'px'); rt.setProperty('--wy', (-L*Math.cos(a)).toFixed(2)+'px');
+    rt.setProperty('--sha', Math.min(.5, alt/14*.5).toFixed(2)); rt.setProperty('--shb', (1 + L/6).toFixed(1)+'px');
+  }
   const tb = $('#bTiles');
   if(tb){ tb.innerHTML = night
     ? '<svg viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z" fill="#dbe6ff" stroke="none"/><path d="M18.6 3.2l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z" fill="#fff" stroke="none"/></svg>'
@@ -644,7 +659,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 50</p>`;
+    <p class="ver">Versão 51</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1035,11 +1050,16 @@ function loadRaw(kind){
   return rawImgs[kind];
 }
 /* recolore só as partes coloridas (corpo) e as claras (detalhe); preto, vidro e rodas ficam como estão */
-function tint(img, c1, c2){
+/* ônibus: os dois painéis do teto são o "detalhe"; caminhão: o teto verde da cabine é o "detalhe" */
+const CLS = {
+  bus: (r,g,b) => { const V = Math.max(r,g,b)/255; if(r>=186 && g>=225) return [1,V]; if(r>=150 && r<186 && g>=190 && g<232 && b>=180) return [2,V]; return [0,V]; },
+  truck: (r,g,b) => { const V = Math.max(r,g,b)/255; if(g>r+12 && g>b+12 && V>.5) return [2,V]; if(b>r+14 && V>.38 && V<.8) return [1,V]; return [0,V]; }
+};
+function tint(img, c1, c2, kind){
   const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
   const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
   const id = x.getImageData(0, 0, cv.width, cv.height), d = id.data, A = hexRgb(c1), B = hexRgb(c2);
-  const cls = (r,g,b) => { const mx=Math.max(r,g,b), mn=Math.min(r,g,b), V=mx/255, S=mx ? (mx-mn)/mx : 0; return S>0.14 && V>0.42 ? [1,V] : (S<=0.14 && V>0.68 ? [2,V] : [0,V]); };
+  const cls = CLS[kind] || ((r,g,b) => { const mx=Math.max(r,g,b), mn=Math.min(r,g,b), V=mx/255, S=mx ? (mx-mn)/mx : 0; return S>0.14 && V>0.42 ? [1,V] : (S<=0.14 && V>0.68 ? [2,V] : [0,V]); });
   let s1=0,n1=0,s2=0,n2=0;
   for(let i=0;i<d.length;i+=4){ if(d[i+3]<200) continue; const [t,V] = cls(d[i],d[i+1],d[i+2]); if(t===1){ s1+=V; n1++; } else if(t===2){ s2+=V; n2++; } }
   const r1 = n1 ? s1/n1 : .8, r2 = n2 ? s2/n2 : .9;
@@ -1054,7 +1074,7 @@ function tint(img, c1, c2){
 function vehSrc(kind, c1, c2){
   const v = VEH[kind]; if(!c1) return v.src;
   const key = kind + c1 + c2; if(tinted[key]) return tinted[key];
-  loadRaw(kind).then(im => { tinted[key] = tint(im, c1, c2); clearTimeout(refreshT); refreshT = setTimeout(() => { applyMeIcon(); if(view==='icon') renderIcon(); if(!$('#authModal').hidden && $('#icBox')) openIcons(); }, 30); }).catch(() => {});
+  loadRaw(kind).then(im => { tinted[key] = tint(im, c1, c2, kind); clearTimeout(refreshT); refreshT = setTimeout(() => { applyMeIcon(); if(view==='icon') renderIcon(); if(!$('#authModal').hidden && $('#icBox')) openIcons(); }, 30); }).catch(() => {});
   return v.src;
 }
 function meIcon(){
