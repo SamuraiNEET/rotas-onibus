@@ -211,6 +211,11 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .hdr-btns{display:flex;gap:8px}
 .seg button{font-size:14px}
 .pal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.pal.one{grid-template-columns:1fr}
+#tuPop{position:fixed;z-index:1300;display:flex;flex-direction:column;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 8px 30px #000a}
+#tuPop button{display:flex;align-items:center;gap:10px;justify-content:flex-start;min-width:210px;font-size:16px}
+#tuPop button b{font-size:20px}
+#tuPop button.on{outline:2px solid var(--accent)}
 .pal button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;min-height:58px}
 .pal button.on{background:var(--accent);color:#1a1200;font-weight:700}
 .pal b{font-size:22px;line-height:1}.pal small{font-size:12px}
@@ -263,7 +268,9 @@ const TURN = {
   'open-right': {icon:'↗', label:'Aberta dir.', text:'Faça a curva aberta à direita'},
   'sharp-left': {icon:'↰', label:'Fechada esq.', text:'Faça a curva fechada à esquerda'},
   'sharp-right':{icon:'↱', label:'Fechada dir.', text:'Faça a curva fechada à direita'},
-  'uturn':      {icon:'↶', label:'Retorno', text:'Faça o retorno'}
+  'uturn':      {icon:'↶', label:'Retorno', text:'Faça o retorno'},
+  'uturn-left': {icon:'↶', label:'Retorno esquerdo', text:'Faça o retorno à esquerda'},
+  'uturn-right':{icon:'↷', label:'Retorno direito', text:'Faça o retorno à direita'}
 };
 const flipTurn = k => k.includes('left') ? k.replace('left','right') : k.includes('right') ? k.replace('right','left') : k;
 const turnIcon = k => L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="trn">${(TURN[k]||TURN.straight).icon}</div>`});
@@ -659,7 +666,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 51</p>`;
+    <p class="ver">Versão 52</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -820,7 +827,7 @@ function startEdit(r, isNew){
     snap: r ? r.snap!==false : true,
     points: r ? r.points.map(p=>p.slice()) : [],
     free: r ? r.points.map((_,k) => !!(r.free||[])[k]) : [], nextFree:false,
-    sel: r && r.sel ? {...r.sel} : {}, nameA: r && r.nameA || '', nameB: r && r.nameB || '', checks: r && r.checks ? r.checks.map(c => ({...c})) : [], mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'open-right', longLeg:null,
+    sel: r && r.sel ? {...r.sel} : {}, nameA: r && r.nameA || '', nameB: r && r.nameB || '', checks: r && r.checks ? r.checks.map(c => ({...c})) : [], mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'uturn-left', longLeg:null,
     geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
     steps: r && r.steps ? r.steps : [], dist: r && r.dist || 0, snapped: !!(r && r.steps && r.steps.length)
   };
@@ -840,7 +847,7 @@ function renderEdit(){
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
     <div id="drawRow"><label class="lbl">Ao tocar no mapa</label><div class="seg"><button id="dRuas" class="${edit.nextFree?'':'on'}">Seguir as ruas</button><button id="dLivre" class="${edit.nextFree?'on':''}">Desenho livre</button></div></div>
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos</button><button id="mTurns">Curvas</button><button id="mChecks">Controle</button></div>
-    <div id="turnPal" class="pal" hidden>${Object.entries(TURN).map(([k,t]) => `<button data-k="${k}" class="${k===edit.turnKind?'on':''}"><b>${t.icon}</b><small>${t.label}</small></button>`).join('')}</div>
+    <div id="turnPal" class="pal one" hidden><button id="tuBtn" class="on"></button></div>
     <p class="info" id="eInfo"></p>
     <div class="row">
       <button id="eUndo">Desfazer</button><button id="eClear">Limpar</button>
@@ -853,7 +860,20 @@ function renderEdit(){
   $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); syncRows(); recompute(); };
   const setDraw = free => { edit.nextFree = free; $('#dRuas').classList.toggle('on', !free); $('#dLivre').classList.toggle('on', free); updateInfo(); };
   $('#dRuas').onclick = () => setDraw(false); $('#dLivre').onclick = () => setDraw(true);
-  $('#turnPal').onclick = e => { const b = e.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; $('#turnPal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
+  if(!['uturn-left','uturn-right'].includes(edit.turnKind)) edit.turnKind = 'uturn-left';
+  const tuShow = () => { const t = TURN[edit.turnKind]; $('#tuBtn').innerHTML = `<b>${t.icon}</b><small>${t.label}</small>`; };
+  tuShow();
+  $('#tuBtn').onclick = e => {
+    e.stopPropagation(); const old = $('#tuPop'); if(old){ old.remove(); return; }
+    const pop = document.createElement('div'); pop.id = 'tuPop';
+    pop.innerHTML = ['uturn-left','uturn-right'].map(k => `<button data-k="${k}" class="${k===edit.turnKind?'on':''}"><b>${TURN[k].icon}</b> ${TURN[k].label}</button>`).join('');
+    document.body.appendChild(pop);
+    const r = e.currentTarget.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width/2 - w/2)) + 'px';
+    pop.style.top = (r.top - h - 8 > 10 ? r.top - h - 8 : r.bottom + 8) + 'px';
+    pop.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; tuShow(); pop.remove(); };
+    setTimeout(() => document.addEventListener('click', () => { const q = $('#tuPop'); if(q) q.remove(); }, {once:true}), 0);
+  };
   $('#eUndo').onclick = undo;
   $('#eClear').onclick = () => { if(edit.mode==='checks'){ if(edit.checks.length){ push(); edit.checks=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='turns'){ if(edit.turns.length){ push(); edit.turns=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='stops'){ toast('Para excluir um ponto de ônibus, toque nele no mapa.'); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
@@ -1623,8 +1643,8 @@ function iconPickerHtml(){
   return `<div class="ic-grid">${icGrid(k, c, d)}</div>
     <label class="lbl">Cores (corpo e detalhe)</label>
     <div class="swatches"><button data-c1="" class="${!c?'on':''}" style="background:conic-gradient(#ff4d4f,#ffb020,#1fa971,#2f7bff,#a855f7,#ff4d4f)" aria-label="Cores originais do ícone" title="Original"></button>${PALETTE.map(([a,b]) => `<button data-c1="${a}" data-c2="${b}" class="${c&&same(a,c)&&same(b,d)?'on':''}" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)" aria-label="Cores ${a} e ${b}"></button>`).join('')}</div>
-    <label class="lbl">Personalizada</label>
-    <div class="swatches"><input type="color" id="iCol1" value="${c||'#2f7bff'}" aria-label="Cor do corpo"><input type="color" id="iCol2" value="${d}" aria-label="Cor do detalhe"></div>`;
+    <label class="lbl" style="text-align:center">Paleta de cor</label>
+    <div class="swatches" style="justify-content:center"><input type="color" id="iCol1" value="${c||'#2f7bff'}" aria-label="Cor do corpo"><input type="color" id="iCol2" value="${d}" aria-label="Cor do detalhe"></div>`;
 }
 function bindIconPicker(root, again){
   const pick = (kk, c1, c2) => { if(kk) pref.set('veh', kk); if(c1!==null) pref.set('vehColor', c1); if(c2!==null) pref.set('vehColor2', c2); applyMeIcon(); again(); };
