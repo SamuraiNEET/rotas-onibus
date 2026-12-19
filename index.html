@@ -165,20 +165,22 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 body.night.farol .beams{opacity:1}
 /* farol (formato do desenho): feixe amarelo com entalhe + luz fraca nas laterais; lanterna e luz de freio atrás */
 .beams.v2{filter:none;mix-blend-mode:normal}
-.beams.v2 .lt{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 1px);width:calc(var(--vw,20px)*2.3);height:max(22px,calc(var(--bl,40px) - var(--fh,14px)));transform:translateX(-50%)}
+.beams.v2 .lt{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - var(--sb,0px));width:calc(var(--vw,20px)*2.3);height:max(22px,calc(var(--bl,40px) - var(--fh,14px) + var(--sb,0px)));transform:translateX(-50%)}
 .beams.v2 .lt em{position:absolute;inset:0;font-style:normal}
-.beams.v2 .lo{background:linear-gradient(to top,rgba(240,226,170,.66),rgba(240,226,170,.28));clip-path:polygon(25% 100%,0 0,100% 0,73% 100%)}
-.beams.v2 .li{background:linear-gradient(to top,rgba(255,240,110,.85),rgba(255,236,120,.32));clip-path:polygon(34% 100%,46% 100%,50% 83%,54% 100%,65% 100%,82% 0,19% 0)}
-.beams.v2 .tail{position:absolute;left:50%;top:calc(50% + var(--fh,14px) - 1px);width:var(--vw,20px);transform:translateX(-50%)}
+/* o feixe sai de cada lanterna (posição e recuo de cada veículo) e abre para a frente; os dois se juntam no meio */
+.beams.v2 .lo{background:linear-gradient(to top,rgba(240,226,170,.66),rgba(240,226,170,.28));clip-path:polygon(calc(50% - var(--lx,0px) - var(--vw)*.2) 100%,calc(50% - var(--vw)*1.15) 0,calc(50% + var(--vw)*1.15) 0,calc(50% + var(--lx,0px) + var(--vw)*.2) 100%)}
+.beams.v2 .li{background:linear-gradient(to top,rgba(255,240,110,.8),rgba(255,236,120,.3))}
+.beams.v2 .li.l{clip-path:polygon(calc(50% - var(--lx,0px) - var(--vw)*.12) 100%,calc(50% - var(--vw)*.7) 0,calc(50% + var(--vw)*.22) 0,calc(50% - var(--lx,0px) + var(--vw)*.12) 100%)}
+.beams.v2 .li.r{clip-path:polygon(calc(50% + var(--lx,0px) - var(--vw)*.12) 100%,calc(50% - var(--vw)*.22) 0,calc(50% + var(--vw)*.7) 0,calc(50% + var(--lx,0px) + var(--vw)*.12) 100%)}
+.beams.v2 .tail{position:absolute;left:50%;top:calc(50% + var(--fh,14px) - var(--sb,0px) - 1px);width:0}
 .beams.v2 em{font-style:normal}
-.beams.v2.mono .li{clip-path:polygon(38% 100%,62% 100%,82% 0,18% 0)}
-.beams.v2.mono .tl{left:28%;width:44%;height:3px}
-.beams.v2.mono .tl.r{display:none}
-.beams.v2.mono .tb{left:20%;right:20%}
-.beams.v2 .tl{position:absolute;top:-2px;left:4%;width:5px;height:3px;border-radius:2px;background:#ff3030;box-shadow:0 0 5px 2px rgba(255,40,40,.65)}
-.beams.v2 .tl.r{left:auto;right:4%}
-.beams.v2 .tb{position:absolute;left:0;right:0;top:0;height:calc(var(--bl,40px)*.4);background:linear-gradient(to bottom,rgba(255,50,50,.65),rgba(255,50,50,0));clip-path:polygon(0 0,100% 0,100% 100%,0 100%);opacity:0;transition:opacity .15s}
-body.brk .beams.v2 .tb{opacity:1}
+.beams.v2 .tl{position:absolute;top:-1px;left:calc(0px - var(--lx,0px) - 2px);width:4px;height:2px;border-radius:2px;background:#ff4040;box-shadow:0 0 3px 1px rgba(255,50,50,.55);transition:box-shadow .15s,background .15s}
+.beams.v2 .tl.r{left:calc(var(--lx,0px) - 2px)}
+.beams.v2 .tb{display:none}
+body.brk .beams.v2 .tl{background:#ff7070;box-shadow:0 0 6px 3px rgba(255,60,60,.85)}
+.beams.v2.mono .li.l{clip-path:polygon(calc(50% - var(--vw)*.28) 100%,calc(50% - var(--vw)*.74) 0,calc(50% + var(--vw)*.74) 0,calc(50% + var(--vw)*.28) 100%)}
+.beams.v2.mono .li.r,.beams.v2.mono .tl.r{display:none}
+.beams.v2.mono .tl{left:-3px;width:6px}
 .beams.a{transform:rotate(calc(var(--mh,0)*1deg));transition:opacity .8s,transform .6s linear}
 .beams u{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 2px);width:calc(var(--bm,14px)*1.1);height:var(--bm,14px);transform:translateX(-50%);background:linear-gradient(to top,#fffbe0,rgba(255,238,150,.75) 35%,rgba(255,232,130,.3) 70%,rgba(255,232,130,0));clip-path:polygon(40% 100%,0 0,100% 0,60% 100%);filter:blur(.6px)}
 .beams.v u{width:calc(var(--bm,14px)*.62)}
@@ -690,7 +692,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 58</p>`;
+    <p class="ver">Versão 59</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1085,6 +1087,8 @@ const TOP = {
   moto:  {n:'Moto',     w:16, h:40, img:1},
   sport: {n:'Carro',    w:19, h:38, img:1}
 };
+/* lanternas: posição lateral (fração da largura) e recuo em relação à ponta da frente (fração do comprimento) */
+const LAMP = {bus:{lx:.36,sb:0}, truck:{lx:.36,sb:0}, sport:{lx:.33,sb:.07}, moto:{lx:0,sb:0}};
 const ORIG = {arrow:['#ffb020','#ffb020']};
 function vehSvg(kind, c, d, sc){
   const v = TOP[kind], k = sc || 1;
@@ -1127,7 +1131,7 @@ function vehSrc(kind, c1, c2){
 function meIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), v = VEH[k], vc = c || '#2f7bff';
   if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${vc}"><b></b><i></i></div>`});
-  if(TOP[k]){ const o = ORIG[k] || []; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl" style="--fh:${TOP[k].h/2}px;--fw:${TOP[k].w*.28}px;--vw:${TOP[k].w}px">${k==='arrow' ? '' : `${'<div class="beams v2' + (k==='moto' ? ' mono' : '') + '"><div class="lt"><em class="lo"></em><em class="li"></em></div><div class="tail"><em class="tl"></em><em class="tl r"></em><em class="tb"></em></div></div>'}`}${vehSvg(k, c||o[0], c ? d : o[1], k==='arrow' ? 1.5 : 1.0)}</div>`}); }
+  if(TOP[k]){ const o = ORIG[k] || []; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl" style="--fh:${TOP[k].h/2}px;--fw:${TOP[k].w*.28}px;--vw:${TOP[k].w}px;--lx:${((LAMP[k]||{lx:0}).lx*TOP[k].w).toFixed(1)}px;--sb:${((LAMP[k]||{sb:0}).sb*TOP[k].h).toFixed(1)}px">${k==='arrow' ? '' : `${'<div class="beams v2' + (k==='moto' ? ' mono' : '') + '"><div class="lt"><em class="lo"></em><em class="li l"></em><em class="li r"></em></div><div class="tail"><em class="tl"></em><em class="tl r"></em><em class="tb"></em></div></div>'}`}${vehSvg(k, c||o[0], c ? d : o[1], k==='arrow' ? 1.5 : 1.0)}</div>`}); }
   return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx};--fh:14px"><i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
 }
 /* o 3D fica em pé; só vira para a esquerda ou a direita conforme o lado para onde anda */
