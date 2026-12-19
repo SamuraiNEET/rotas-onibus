@@ -666,7 +666,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 53</p>`;
+    <p class="ver">Versão 54</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1055,7 +1055,7 @@ const TOP = {
   arrow: {n:'Seta', w:24, h:30, svg:(c,d) => `<path d="M12 1L2 28l10-7z" fill="${c}"/><path d="M12 1l10 27-10-7z" fill="${d}"/>`},
   bus:   {n:'Ônibus',   w:22, h:60, img:1},
   truck: {n:'Caminhão', w:22, h:54, img:1},
-  moto:  {n:'Moto',     w:17, h:34, img:1},
+  moto:  {n:'Moto',     w:16, h:40, img:1},
   sport: {n:'Carro',    w:19, h:38, img:1}
 };
 const ORIG = {arrow:['#ffb020','#ffb020']};
