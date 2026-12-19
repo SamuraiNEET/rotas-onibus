@@ -161,10 +161,13 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 #sheet.dragging{transition:none}
 #grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
-.cicons{gap:10px}
-.cicons .ci{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:42px;padding:0 12px;border-radius:11px}
-.cicons .ci.del{color:#fff;background:#d6342f;border:0;font-weight:700;font-size:13px}
-.cicons .ci.del.danger{background:#a11d1a}
+.cicons{gap:10px;flex-wrap:nowrap}
+.cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(44px,13vw,54px);height:clamp(44px,13vw,54px);min-width:0;padding:0;border-radius:12px}
+.cicons .ci svg{width:clamp(20px,6vw,24px);height:clamp(20px,6vw,24px)}
+.cicons .ci.del{color:#fff;background:#d6342f;border:0}
+.cicons .ci.del.danger{background:#a11d1a;font-size:11px;font-weight:700}
+.card.line>.top .meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
+.card.line>.top .meta strong{white-space:nowrap}
 .opt.lane{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .seg{display:flex;border:1px solid #3a4560;border-radius:9px;overflow:hidden}
 .seg button{background:transparent;color:#cfd8ea;border:0;padding:7px 10px;font:inherit;font-size:13px}
@@ -746,7 +749,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 79</p>`;
+    <p class="ver">Versão 80</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
