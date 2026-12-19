@@ -108,7 +108,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .me.p.dir .hdg{display:block}
 .me.p.rot .hdg{display:none!important}
 .me.v{width:56px;height:56px;display:grid;place-items:center}
-.me.v svg{display:block;filter:drop-shadow(0 2px 3px #000a)}
+.me.v svg,.me.v img{display:block;filter:drop-shadow(0 2px 3px #000a);position:relative;z-index:1}
 .me i{position:absolute;inset:3px;border-radius:50%;background:var(--vc,#2f7bff);border:3px solid #fff;box-shadow:0 0 0 2px #2f7bff55,0 2px 8px #0009}
 .me b{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-bottom:12px solid var(--vc,#2f7bff);display:none}
 .ic-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
@@ -644,7 +644,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 49</p>`;
+    <p class="ver">Versão 50</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1004,10 +1004,10 @@ function saveEdit(){
 const VEH = {
   dot:   {n:'Ponto'},
   arrow: {n:'Seta'},
-  bus:   {n:'Ônibus',          flip:1, src:'icones/onibus.png',          w:76},
-  truck: {n:'Caminhão',        flip:1, src:'icones/caminhao.png',        w:70},
-  moto:  {n:'Moto',            flip:1, src:'icones/moto.png',            w:58},
-  sport: {n:'Carro esportivo', src:'icones/carro-esportivo.png', w:66}
+  bus:   {n:'Ônibus',          src:'icones/onibus.png'},
+  truck: {n:'Caminhão',        src:'icones/caminhao.png'},
+  moto:  {n:'Moto',            src:'icones/moto.png'},
+  sport: {n:'Carro',           src:'icones/carro.png'}
 };
 /* duas cores: corpo + detalhe (parte clara/branca). "Original" = sem recolorir */
 const PALETTE = [['#f97316','#ffffff'],['#2f7bff','#ffffff'],['#ff4d4f','#111827'],['#1fa971','#ffffff'],['#ffb020','#111827'],['#a855f7','#ec4899'],['#1e3a8a','#ffb020'],['#9ca3af','#ff4d4f']];
@@ -1018,14 +1018,15 @@ const vehColor2 = () => hex(pref.get('vehColor2',''), '#ffffff');
 const hexRgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
 const TOP = {
   arrow: {n:'Seta', w:24, h:30, svg:(c,d) => `<path d="M12 1L2 28l10-7z" fill="${c}"/><path d="M12 1l10 27-10-7z" fill="${d}"/>`},
-  bus:   {n:'Ônibus',       w:22, h:52, svg:(c,d) => `<path d="M1 26V6a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v20z" fill="${c}" stroke="none"/><path d="M1 26v20a5 5 0 0 0 5 5h10a5 5 0 0 0 5-5V26z" fill="${d}" stroke="none"/><rect x="1" y="1" width="20" height="50" rx="5" fill="none"/><rect x="3" y="3" width="16" height="7" rx="2" fill="#0d1b2a" stroke="none"/><rect x="5" y="15" width="12" height="7" rx="1.5" fill="#000" fill-opacity=".28" stroke="none"/><rect x="5" y="27" width="12" height="7" rx="1.5" fill="#000" fill-opacity=".28" stroke="none"/><rect x="5" y="39" width="12" height="7" rx="1.5" fill="#000" fill-opacity=".28" stroke="none"/>`},
-  truck: {n:'Caminhão',     w:22, h:48, svg:(c,d) => `<rect x="3" y="1" width="16" height="14" rx="4" fill="${c}"/><rect x="5" y="3" width="12" height="5" rx="1.5" fill="#0d1b2a" stroke="none"/><rect x="1" y="17" width="20" height="30" rx="2" fill="${d}"/><path d="M5 21v22M11 21v22M17 21v22" stroke="#000" stroke-opacity=".2" stroke-width="1"/>`},
-  moto:  {n:'Moto',         w:14, h:34, svg:(c,d) => `<rect x="5.5" y="1" width="3" height="8" rx="1.5" fill="#222"/><rect x="5.5" y="25" width="3" height="8" rx="1.5" fill="#222"/><path d="M7 5C10 5 11.5 11 11.5 15L10 25H4L2.5 15C2.5 11 4 5 7 5Z" fill="${c}"/><rect x="0.5" y="11" width="13" height="2" rx="1" fill="#222"/><ellipse cx="7" cy="17" rx="2.6" ry="3.4" fill="#0d1b2a" stroke="none"/><rect x="5" y="22" width="4" height="4" rx="1" fill="${d}" stroke="none"/>`},
-  sport: {n:'Carro esportivo', w:18, h:34, svg:(c,d) => `<path d="M9 1C14 1 17 8 17 14V28C17 32 13 33 9 33C5 33 1 32 1 28V14C1 8 4 1 9 1Z" fill="${c}"/><rect x="3.5" y="11" width="11" height="5" rx="2" fill="#0d1b2a" stroke="none"/><rect x="8" y="2" width="2" height="30" fill="${d}" stroke="none"/><rect x="2" y="29" width="14" height="3" rx="1" fill="#000" fill-opacity=".45" stroke="none"/>`}
+  bus:   {n:'Ônibus',   w:22, h:60, img:1},
+  truck: {n:'Caminhão', w:22, h:54, img:1},
+  moto:  {n:'Moto',     w:17, h:34, img:1},
+  sport: {n:'Carro',    w:19, h:38, img:1}
 };
-const ORIG = {arrow:['#ffb020','#ffb020'], bus:['#f97316','#e5e7eb'], truck:['#8fa882','#cfd3d8'], moto:['#d62839','#2b2b2b'], sport:['#d9531e','#ffffff']};
+const ORIG = {arrow:['#ffb020','#ffb020']};
 function vehSvg(kind, c, d, sc){
   const v = TOP[kind], k = sc || 1;
+  if(v.img) return `<img class="veh" src="${vehSrc(kind, c, d)}" alt="" style="width:${Math.round(v.w*k)}px;height:${Math.round(v.h*k)}px">`;
   return `<svg class="veh" width="${Math.round(v.w*k)}" height="${Math.round(v.h*k)}" viewBox="0 0 ${v.w} ${v.h}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke" aria-hidden="true">${v.svg(c, d)}</svg>`;
 }
 const tinted = {}, rawImgs = {}; let faceFx = 1, refreshT = 0;
@@ -1059,7 +1060,7 @@ function vehSrc(kind, c1, c2){
 function meIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), v = VEH[k], vc = c || '#2f7bff';
   if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${vc}"><b></b><i></i></div>`});
-  if(TOP[k]){ const o = ORIG[k]; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl" style="--fh:${TOP[k].h/2}px;--fw:${TOP[k].w*.28}px">${k==='arrow' ? '' : `<div class="beams v">${k==='moto' ? '<u class="one"></u><s></s><s></s>' : '<u></u><u></u><s></s><s></s>'}</div>`}${vehSvg(k, c||o[0], c ? d : o[1], k==='arrow' ? 1.5 : 1.0)}</div>`}); }
+  if(TOP[k]){ const o = ORIG[k] || []; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl" style="--fh:${TOP[k].h/2}px;--fw:${TOP[k].w*.28}px">${k==='arrow' ? '' : `<div class="beams v">${k==='moto' ? '<u class="one"></u><s></s><s></s>' : '<u></u><u></u><s></s><s></s>'}</div>`}${vehSvg(k, c||o[0], c ? d : o[1], k==='arrow' ? 1.5 : 1.0)}</div>`}); }
   return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx};--fh:14px"><i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
 }
 /* o 3D fica em pé; só vira para a esquerda ou a direita conforme o lado para onde anda */
@@ -1521,7 +1522,7 @@ function setsHtml(){
       : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}</div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
-function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:30px;width:auto;${VEH[k].flip?'transform:scaleX(-1)':''}">`; }
+function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
 function openIcons(){
   $('#amT').textContent = 'Ícone do mapa';
   $('#amBody').innerHTML = `<div id="icBox">${iconPickerHtml()}<div class="row" style="margin-top:14px"><button class="primary" id="icOk">Pronto</button></div></div>`;
@@ -1596,11 +1597,10 @@ async function syncInit(){
 const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
 const ADMIN_EMAIL = 'renatobr07@gmail.com';   // só controla os botões; quem manda de verdade são as regras do Firebase
 const isAdmin = () => !!(sync.user && String(sync.user.email).toLowerCase()===ADMIN_EMAIL);
-const icGrid = (k, c, d) => Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c||'#2f7bff'}"></div>` : TOP[id] && id==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 2.2) : `<img src="${vehSrc(id, c, d)}" alt="" ${VEH[id].flip?'style="transform:scaleX(-1)"':''}>`}</div></button>`).join('');
+const icGrid = (k, c, d) => Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c||'#2f7bff'}"></div>` : TOP[id] && id==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 2.2) : `<img src="${vehSrc(id, c, d)}" alt="" class="ic-top">`}</div></button>`).join('');
 function iconPickerHtml(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), same = (a,b) => a.toLowerCase()===b.toLowerCase();
-  return `<p class="info">Escolha como você aparece no mapa. Vale neste aparelho, com ou sem conta.</p>
-    <div class="ic-grid">${icGrid(k, c, d)}</div>
+  return `<div class="ic-grid">${icGrid(k, c, d)}</div>
     <label class="lbl">Cores (corpo e detalhe)</label>
     <div class="swatches"><button data-c1="" class="${!c?'on':''}" style="background:conic-gradient(#ff4d4f,#ffb020,#1fa971,#2f7bff,#a855f7,#ff4d4f)" aria-label="Cores originais do ícone" title="Original"></button>${PALETTE.map(([a,b]) => `<button data-c1="${a}" data-c2="${b}" class="${c&&same(a,c)&&same(b,d)?'on':''}" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)" aria-label="Cores ${a} e ${b}"></button>`).join('')}</div>
     <label class="lbl">Personalizada</label>
