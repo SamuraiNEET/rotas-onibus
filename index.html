@@ -325,6 +325,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .seg button{font-size:14px}
 .pal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .pal.one{grid-template-columns:1fr}
+#turnPal{display:block}#turnPal[hidden]{display:none}.tsel{display:flex;align-items:center;gap:10px}.tsel select{flex:1;min-width:0}.tsel .trn{flex:none;width:44px;height:44px;font-size:22px;display:grid;place-items:center}
 #tuPop{position:fixed;z-index:1300;display:flex;flex-direction:column;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 8px 30px #000a}
 #tuPop button{display:flex;align-items:center;gap:10px;justify-content:flex-start;min-width:210px;font-size:16px}
 #tuPop button b{font-size:20px}
@@ -379,16 +380,31 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
 const stopIcon = st => L.divIcon({className:'', iconSize:[24,24], iconAnchor:[12,12], html:'<div class="stp' + (st===1 ? ' y' : st===0 ? ' n' : '') + '"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/></svg></div>'});
 const TURN = {
-  'straight':   {icon:'↑', label:'Em frente', text:'Siga em frente'},
-  'open-left':  {icon:'↖', label:'Aberta esq.', text:'Faça a curva aberta à esquerda'},
-  'open-right': {icon:'↗', label:'Aberta dir.', text:'Faça a curva aberta à direita'},
-  'sharp-left': {icon:'↰', label:'Fechada esq.', text:'Faça a curva fechada à esquerda'},
-  'sharp-right':{icon:'↱', label:'Fechada dir.', text:'Faça a curva fechada à direita'},
-  'uturn':      {icon:'↶', label:'Retorno', text:'Faça o retorno'},
-  'round':      {icon:'⟳', label:'Rotatória', text:'Entre na rotatória'},
-  'uturn-left': {icon:'↶', label:'Retorno esquerdo', text:'Faça o retorno à esquerda'},
-  'uturn-right':{icon:'↷', label:'Retorno direito', text:'Faça o retorno à direita'}
+  'straight':   {g:'Seguir', icon:'↑', label:'Em frente', text:'Siga em frente'},
+  'keep-left':  {g:'Seguir', icon:'⇖', label:'Mantenha-se à esquerda', text:'Mantenha-se à esquerda'},
+  'keep-right': {g:'Seguir', icon:'⇗', label:'Mantenha-se à direita', text:'Mantenha-se à direita'},
+  'open-left':  {g:'Curvas', icon:'↖', label:'Aberta esq.', text:'Faça a curva aberta à esquerda'},
+  'open-right': {g:'Curvas', icon:'↗', label:'Aberta dir.', text:'Faça a curva aberta à direita'},
+  'left':       {g:'Curvas', icon:'←', label:'Vire à esquerda', text:'Vire à esquerda'},
+  'right':      {g:'Curvas', icon:'→', label:'Vire à direita', text:'Vire à direita'},
+  'sharp-left': {g:'Curvas', icon:'↰', label:'Fechada esq.', text:'Faça a curva fechada à esquerda'},
+  'sharp-right':{g:'Curvas', icon:'↱', label:'Fechada dir.', text:'Faça a curva fechada à direita'},
+  'uturn':      {g:'Retornos', icon:'↶', label:'Retorno', text:'Faça o retorno'},
+  'uturn-left': {g:'Retornos', icon:'↶', label:'Retorno esquerdo', text:'Faça o retorno à esquerda'},
+  'uturn-right':{g:'Retornos', icon:'↷', label:'Retorno direito', text:'Faça o retorno à direita'},
+  'round':      {g:'Rotatória', icon:'⟳', label:'Rotatória', text:'Entre na rotatória'},
+  'round-1':    {g:'Rotatória', icon:'⟳1', label:'Rotatória: 1ª saída', text:'Na rotatória, pegue a primeira saída'},
+  'round-2':    {g:'Rotatória', icon:'⟳2', label:'Rotatória: 2ª saída', text:'Na rotatória, pegue a segunda saída'},
+  'round-3':    {g:'Rotatória', icon:'⟳3', label:'Rotatória: 3ª saída', text:'Na rotatória, pegue a terceira saída'},
+  'round-4':    {g:'Rotatória', icon:'⟳4', label:'Rotatória: 4ª saída', text:'Na rotatória, pegue a quarta saída'},
+  'fork-left':  {g:'Pistas', icon:'⑂', label:'Bifurcação esq.', text:'Na bifurcação, mantenha-se à esquerda'},
+  'fork-right': {g:'Pistas', icon:'⑂', label:'Bifurcação dir.', text:'Na bifurcação, mantenha-se à direita'},
+  'merge-left': {g:'Pistas', icon:'⇇', label:'Entrar na via esq.', text:'Entre na via à esquerda'},
+  'merge-right':{g:'Pistas', icon:'⇉', label:'Entrar na via dir.', text:'Entre na via à direita'},
+  'exit-left':  {g:'Pistas', icon:'⤴', label:'Saída esq.', text:'Pegue a saída à esquerda'},
+  'exit-right': {g:'Pistas', icon:'⤴', label:'Saída dir.', text:'Pegue a saída à direita'}
 };
+const TURN_GROUPS = ['Seguir','Curvas','Retornos','Rotatória','Pistas'];
 const flipTurn = k => k.includes('left') ? k.replace('left','right') : k.includes('right') ? k.replace('right','left') : k;
 const turnIcon = k => L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="trn">${(TURN[k]||TURN.straight).icon}</div>`});
 const checkIcon = () => L.divIcon({className:'', iconSize:[28,38], iconAnchor:[14,36], html:'<div class="pin"><svg viewBox="0 0 28 38"><path d="M14 36C14 36 3 22 3 13a11 11 0 0 1 22 0c0 9-11 23-11 23z" fill="#7c3aed" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg></div>'});
@@ -810,7 +826,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 86</p>`;
+    <p class="ver">Versão 87</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -991,7 +1007,8 @@ function renderEdit(){
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
     <div id="drawRow"><label class="lbl">Ao tocar no mapa</label><div class="seg"><button id="dRuas" class="${edit.nextFree?'':'on'}">Seguir as ruas</button><button id="dLivre" class="${edit.nextFree?'on':''}">Desenho livre</button></div></div>
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos</button><button id="mTurns">Curvas</button><button id="mChecks">Controle</button></div>
-    <div id="turnPal" class="pal" hidden>${Object.entries(TURN).filter(([k]) => !k.startsWith('uturn')).map(([k,t]) => `<button data-k="${k}" class="${k===edit.turnKind?'on':''}"><b>${t.icon}</b><small>${t.label}</small></button>`).join('')}<button id="tuBtn" class="${edit.turnKind.startsWith('uturn')?'on':''}"></button></div>
+    <div id="turnPal" class="pal" hidden><label class="lbl" for="turnSel">Tipo de curva (como no GPS)</label><div class="tsel"><b id="turnIco" class="trn"></b><select id="turnSel" aria-label="Tipo de curva">${TURN_GROUPS.map(g => `<optgroup label="${g}">${Object.entries(TURN).filter(([k,t]) => t.g===g).map(([k,t]) => `<option value="${k}" ${k===edit.turnKind?'selected':''}>${t.label}</option>`).join('')}</optgroup>`).join('')}</select></div></div>
+    <button id="eRedo" class="ghost" style="width:100%;margin:8px 0 0" hidden>Refazer o desenho (usa as curvas)</button>
     <p class="info" id="eInfo"></p>
     <div class="row">
       <button id="eUndo">Desfazer</button><button id="eClear">Limpar</button>
@@ -1005,22 +1022,10 @@ function renderEdit(){
   const setDraw = free => { edit.nextFree = free; $('#dRuas').classList.toggle('on', !free); $('#dLivre').classList.toggle('on', free); updateInfo(); };
   $('#dRuas').onclick = () => setDraw(false); $('#dLivre').onclick = () => setDraw(true);
   if(!TURN[edit.turnKind] || edit.turnKind==='uturn') edit.turnKind = 'open-right';
-  let tuLast = edit.turnKind.startsWith('uturn') ? edit.turnKind : 'uturn-left';
-  const tuShow = () => { const t = TURN['uturn']; $('#tuBtn').innerHTML = `<b>${t.icon}</b><small>${t.label}</small>`; };
-  const mark = () => $('#turnPal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k ? x.dataset.k===edit.turnKind : edit.turnKind.startsWith('uturn')));
-  $('#turnPal').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; mark(); });
-  tuShow();
-  $('#tuBtn').onclick = e => {
-    e.stopPropagation(); const old = $('#tuPop'); if(old){ old.remove(); return; }
-    const pop = document.createElement('div'); pop.id = 'tuPop';
-    pop.innerHTML = ['uturn-left','uturn-right'].map(k => `<button data-k="${k}" class="${k===edit.turnKind?'on':''}"><b>${TURN[k].icon}</b> ${TURN[k].label}</button>`).join('');
-    document.body.appendChild(pop);
-    const r = e.currentTarget.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    pop.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width/2 - w/2)) + 'px';
-    pop.style.top = (r.top - h - 8 > 10 ? r.top - h - 8 : r.bottom + 8) + 'px';
-    pop.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('button[data-k]'); if(!b) return; edit.turnKind = b.dataset.k; tuLast = edit.turnKind; mark(); pop.remove(); };
-    setTimeout(() => document.addEventListener('click', () => { const q = $('#tuPop'); if(q) q.remove(); }, {once:true}), 0);
-  };
+  const turnShow = () => { $('#turnSel').value = edit.turnKind; $('#turnIco').textContent = TURN[edit.turnKind].icon; };
+  $('#turnSel').onchange = e => { edit.turnKind = e.target.value; turnShow(); };
+  turnShow();
+  $('#eRedo').onclick = redoDrawing;
   $('#eUndo').onclick = undo;
   $('#eClear').onclick = () => { if(edit.mode==='checks'){ if(edit.checks.length){ push(); edit.checks=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='turns'){ if(edit.turns.length){ push(); edit.turns=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='stops'){ toast('Para excluir um ponto de ônibus, toque nele no mapa.'); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
@@ -1060,7 +1065,7 @@ function undo(){
   edit.points = h.points; edit.free = h.free || h.points.map(() => false); edit.snap = h.snap; edit.turns = h.turns || []; edit.checks = h.checks || []; const s=$('#eSnap'); if(s) s.checked = edit.snap;
   syncRows(); recompute();
 }
-function syncRows(){ $('#drawRow').hidden = !(edit.mode==='route' && edit.snap); $('#turnPal').hidden = edit.mode!=='turns'; }
+function syncRows(){ $('#eRedo').hidden = !(edit.mode==='route' && edit.points.length>=2); $('#drawRow').hidden = !(edit.mode==='route' && edit.snap); $('#turnPal').hidden = edit.mode!=='turns'; }
 function setMode(m){
   edit.mode = m;
   $('#mRoute').classList.toggle('on', m==='route'); $('#mStops').classList.toggle('on', m==='stops'); $('#mTurns').classList.toggle('on', m==='turns'); $('#mChecks').classList.toggle('on', m==='checks');
@@ -1675,6 +1680,28 @@ function pointAtLine(g, cum, s){
   let lo = 0, hi = cum.length-1; while(hi-lo>1){ const mid=(lo+hi)>>1; if(cum[mid] <= s) lo = mid; else hi = mid; }
   const L = (cum[hi]-cum[lo]) || 1, t = Math.max(0, Math.min(1, (s-cum[lo])/L)), a = g[lo], b = g[hi];
   return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+}
+async function redoDrawing(){
+  if(!edit || edit.points.length<2) return;
+  const btn = $('#eRedo'); btn.disabled = true; btn.textContent = 'Refazendo…';
+  const base = edit.geometry && edit.geometry.length>1 ? edit.geometry : edit.points;
+  let raw = simplify(base, 6); if(raw.length>400) raw = simplify(base, 12);
+  let pts = null, how = 'suavizado';
+  try{ pts = await matchTrack(raw); if(pts) how = 'ajustado às ruas'; }catch(e){}
+  if(!pts) pts = smoothTrack(raw);
+  pts = simplify(pts, 4); if(pts.length>400) pts = simplify(pts, 10);
+  push();
+  const cum = cumulative(pts), kept = [];
+  edit.turns.forEach(t => { const pr = project(pts, cum, [t.lat,t.lng], 0, pts.length-1); if(pr.d < 80){ const q = pointAtLine(pts, cum, pr.along); kept.push({...t, lat:+q[0].toFixed(6), lng:+q[1].toFixed(6)}); } });
+  let auto = []; try{ auto = detectTurns(pts); }catch(e){}
+  let added = 0;
+  auto.forEach(t => { const pr = project(pts, cum, [t.lat,t.lng], 0, pts.length-1); if(!kept.some(k => Math.abs(project(pts, cum, [k.lat,k.lng], 0, pts.length-1).along - pr.along) < 40)){ kept.push(t); added++; } });
+  kept.sort((a,b) => project(pts, cum, [a.lat,a.lng], 0, pts.length-1).along - project(pts, cum, [b.lat,b.lng], 0, pts.length-1).along);
+  edit.snap = false; const sn = $('#eSnap'); if(sn) sn.checked = false;
+  edit.points = pts; edit.free = pts.map(() => false); edit.geometry = pts.map(p => p.slice()); edit.steps = []; edit.dist = cum.at(-1); edit.turns = kept;
+  drawEdit(); syncRows(); updateInfo();
+  btn.disabled = false; btn.textContent = 'Refazer o desenho (usa as curvas)';
+  toast('Desenho ' + how + '. ' + kept.length + ' curva(s) mantida(s)' + (added ? ', ' + added + ' nova(s) achada(s)' : '') + '.', 5000);
 }
 function detectTurns(pts){
   if(pts.length<4) return [];
