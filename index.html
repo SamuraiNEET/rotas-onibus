@@ -258,6 +258,12 @@ body.brk .beams.v2 .tl{background:#ff7070;box-shadow:0 0 6px 3px rgba(255,60,60,
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
 #authModal[hidden]{display:none}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
+.amh{display:flex;align-items:center;gap:10px;margin:0 36px 10px 0}
+.amh h2{margin:0!important}
+.avb{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--accent);background:var(--panel2)}
+.avb img,#bLogin.av img{width:100%;height:100%;object-fit:cover;display:block}
+.avb svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+#bLogin.av{overflow:hidden}
 #authModal h2{margin:0 36px 10px 0;font-size:19px}
 #authModal .x{position:absolute;right:10px;top:10px;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1}
 #amBody .sync{margin:0;padding:0;border:0}
@@ -321,7 +327,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 </div>
 <div id="toast" role="status"></div>
 <button id="bLogin" hidden>Login</button>
-<div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><h2 id="amT">Login</h2><div id="amBody"></div></div></div>
+<div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><h2 id="amT">Login</h2><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
 <div id="fabs">
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
@@ -773,7 +779,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 82</p>`;
+    <p class="ver">Versão 83</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1742,26 +1748,28 @@ function syncHtml(){
     <div class="row"><button class="primary" id="sIn">Entrar</button><button id="sNew">Criar conta</button></div><div class="foot"><button class="ghost" id="sForgot">Esqueci a senha</button></div></div>`;
 }
 function updLogin(){ const b=$('#bLogin'); if(!b) return; b.hidden = !sync.on; b.classList.toggle('av', !!sync.user);
-  if(sync.user){ b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'; b.setAttribute('aria-label','Perfil'); b.title='Perfil'; }
+  if(sync.user){ b.innerHTML = avHtml(); b.setAttribute('aria-label','Perfil'); b.title='Perfil'; }
   else { b.textContent = 'Login'; b.removeAttribute('aria-label'); b.title=''; } }
 function laneVal(){ const v = pref.get('lane','3'); return v==='5' ? '3' : v; }
 function laneBtns(){
-  const ar = `<span class="ar">${vehSvg('arrow','#ffb020','#ffb020',.8)}</span>`;
+  const k = vehKind(), c = vehColor(), d = vehColor2();
+  const ic = k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:18px;height:18px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], .85) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:34px;width:auto">`;
+  const ar = `<span class="ar">${ic}</span>`;
   return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><i></i>${ar}<i></i></button>`).join('');
 }
 function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
-    <div class="opt lane"><span>Posição na pista</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
-    <label class="opt"><span>Dia e noite automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
-    <button class="opt btn" id="oIcon" type="button"><span>Ícone do mapa</span><span class="icprev">${iconThumb()}</span></button>
+    <label class="opt"><span>Dia e Noite Automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
     ${(k => k==='dot' || k==='arrow')(vehKind())
       ? `<label class="opt off"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" disabled aria-disabled="true"></label>`
-      : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}</div>
+      : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}
+    <div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
+    <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button></div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
 function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
 function openIcons(){
-  $('#amT').textContent = 'Ícone do mapa';
+  $('#amT').textContent = 'Ícone'; setAv(false);
   $('#amBody').innerHTML = `<div id="icBox">${iconPickerHtml()}<div class="row" style="margin-top:14px"><button class="primary" id="icOk">Pronto</button></div></div>`;
   bindIconPicker($('#amBody'), openIcons); $('#icOk').onclick = openAuth;
 }
@@ -1773,7 +1781,23 @@ function bindSets(){
   a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
   if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
 }
-function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; $('#amBody').innerHTML = syncHtml() + setsHtml(); bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+const AV_PERSON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
+function avHtml(){ const a = pref.get('avatar',''); return a ? `<img src="${a}" alt="">` : AV_PERSON; }
+function setAv(on){ const b = $('#amAv'); b.hidden = !on; if(on) b.innerHTML = avHtml(); }
+$('#amAv').onclick = () => $('#amFile').click();
+$('#amFile').onchange = e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
+  if(!/^image\//.test(f.type)){ toast('Escolha apenas uma foto.'); return; }
+  const im = new Image(), u = URL.createObjectURL(f);
+  im.onload = () => {
+    const S = 160, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), m = Math.min(im.width, im.height);
+    x.drawImage(im, (im.width-m)/2, (im.height-m)/2, m, m, 0, 0, S, S); URL.revokeObjectURL(u);
+    pref.set('avatar', c.toDataURL('image/jpeg', .85)); setAv(true); updLogin(); toast('Foto atualizada.');
+  };
+  im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
+  im.src = u;
+};
+function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); $('#amBody').innerHTML = syncHtml() + setsHtml(); bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
