@@ -261,6 +261,12 @@ body.brk .beams.v2 .tl{background:#ff7070;box-shadow:0 0 6px 3px rgba(255,60,60,
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
 #authModal[hidden]{display:none}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
+.lg{position:relative}
+.lgb{min-height:0;height:34px;padding:0 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:13px;font-weight:700;white-space:nowrap}
+.lgm{position:absolute;left:0;top:40px;z-index:20;min-width:190px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #000a;padding:4px}
+.lgm[hidden]{display:none}
+.lgm button{display:block;width:100%;text-align:left;background:transparent;min-height:40px;border-radius:9px;font-size:14px}
+.lgm button:hover,.lgm button:focus{background:#ffffff14}
 .amh{display:flex;align-items:center;gap:10px;margin:0 36px 10px 0}
 .amh h2{margin:0!important}
 .avb{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--accent);background:var(--panel2)}
@@ -330,7 +336,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 </div>
 <div id="toast" role="status"></div>
 <button id="bLogin" hidden>Login</button>
-<div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><h2 id="amT">Login</h2><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
+<div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
 <div id="fabs">
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
@@ -342,6 +348,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="firebase-config.js"></script>
+<script src="i18n.js"></script>
 <script>
 'use strict';
 /* ========== utilidades ========== */
@@ -613,7 +620,7 @@ function openStopPopup(s, m){
 }
 
 function toast(msg, ms=2600){
-  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  const t=$('#toast'); t.textContent=tr(msg); t.classList.add('show');
   clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'), ms);
 }
 new ResizeObserver(() => document.documentElement.style.setProperty('--sheetH', $('#sheet').offsetHeight+'px')).observe($('#sheet'));
@@ -782,7 +789,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 84</p>`;
+    <p class="ver">Versão 85</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1291,7 +1298,7 @@ $('#bLocate').onclick = () => {
 let nav=null, wake=null, voiceOn = pref.get('voz','1')==='1';
 function say(t){
   if(!voiceOn || !('speechSynthesis' in window)) return;
-  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='pt-BR'; speechSynthesis.speak(u); }catch(e){}
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(tr(t)); u.lang=i18n.tag; speechSynthesis.speak(u); }catch(e){}
 }
 async function lockScreen(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange', () => { if(nav && document.visibilityState==='visible') lockScreen(); });
@@ -1784,6 +1791,15 @@ function bindSets(){
   a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
   if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
 }
+function langBtn(){ const c = i18n.LANGS.find(l => l.id===i18n.lang); $('#amLang').textContent = c.s + ' ▾'; $('#amLang').setAttribute('lang', c.tag); }
+$('#amLang').onclick = e => {
+  e.stopPropagation(); const m = $('#amLangMenu');
+  if(!m.hidden){ m.hidden = true; $('#amLang').setAttribute('aria-expanded','false'); return; }
+  m.innerHTML = i18n.LANGS.filter(l => l.id!==i18n.lang).map(l => `<button type="button" role="option" data-l="${l.id}">${l.s} · ${l.n}</button>`).join('');
+  m.hidden = false; $('#amLang').setAttribute('aria-expanded','true');
+};
+$('#amLangMenu').onclick = e => { const b = e.target.closest('button[data-l]'); if(!b) return; e.stopPropagation(); i18n.set(b.dataset.l); $('#amLangMenu').hidden = true; $('#amLang').setAttribute('aria-expanded','false'); langBtn(); openAuth(); };
+$('#authModal').addEventListener('click', () => { $('#amLangMenu').hidden = true; });
 const AV_PERSON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
 function avHtml(){ const a = pref.get('avatar',''); return a ? `<img src="${a}" alt="">` : AV_PERSON; }
 function setAv(on){ const b = $('#amAv'); b.hidden = !on; if(on) b.innerHTML = avHtml(); }
@@ -1800,7 +1816,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); $('#amBody').innerHTML = syncHtml() + setsHtml(); bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml(); bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });

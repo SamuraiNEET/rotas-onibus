@@ -1,0 +1,176 @@
+/* Pacote de idiomas: português (padrão) e espanhol. O texto do app é escrito em português; no espanhol ele é trocado na tela. */
+(function(){
+  const LANGS = [{id:'pt', s:'PT-BR', n:'Português (Brasil)', tag:'pt-BR'}, {id:'es', s:'ES', n:'Español', tag:'es-ES'}];
+  const ES = {
+    'Rotas de ônibus':'Rutas de autobús',
+    'Minhas linhas':'Mis líneas', 'Linhas':'Líneas', 'Linha':'Línea', 'Gravar':'Grabar', '+ Nova':'+ Nueva', 'Nova linha':'Nueva línea',
+    'Seguir':'Seguir', 'Voltar':'Volver', 'Cancelar':'Cancelar', 'Salvar':'Guardar', 'Editar':'Editar', 'Editar linha':'Editar línea',
+    'Duplicar':'Duplicar', 'Excluir':'Eliminar', 'Apagar':'Borrar', 'Apagar?':'¿Borrar?', 'Limpar':'Limpiar', 'Desfazer':'Deshacer',
+    'Pronto':'Listo', 'Entrar':'Entrar', 'Sair':'Salir', 'Login':'Iniciar sesión', 'Perfil':'Perfil', 'Mapa':'Mapa', 'Dados':'Datos',
+    'Buscar':'Buscar', 'Buscando…':'Buscando…', 'Ver':'Ver', 'Ver no mapa':'Ver en el mapa', 'Ver a linha toda':'Ver toda la línea',
+    'Adicionar linha':'Agregar línea', '+ Adicionar trajeto':'+ Agregar trayecto', 'Publicar em Linhas':'Publicar en Líneas',
+    'Carregar mais linhas':'Cargar más líneas', 'Substituir pela minha cópia':'Reemplazar por mi copia', 'Confirmar?':'¿Confirmar?',
+    'Dia e Noite Automático':'Día y Noche Automático', 'Farol':'Faros', 'Posição':'Posición', 'Ícone':'Icono', 'Ícone do mapa':'Icono del mapa',
+    'Paleta de cor':'Paleta de color', 'Cores (corpo e detalhe)':'Colores (cuerpo y detalle)', 'Cor do corpo':'Color del cuerpo', 'Cor do detalhe':'Color del detalle',
+    'Esquerda':'Izquierda', 'Centro':'Centro', 'Direita':'Derecha', 'Automático':'Automático', 'Nenhuma':'Ninguna',
+    'Salvar backup':'Guardar copia de seguridad', 'Importar backup':'Importar copia de seguridad', 'Trocar e-mail':'Cambiar correo', 'Trocar senha':'Cambiar contraseña',
+    'Trocar foto':'Cambiar foto', 'Foto do perfil':'Foto de perfil', 'Criar conta':'Crear cuenta', 'Esqueci a senha':'Olvidé mi contraseña', 'Enviar link':'Enviar enlace',
+    'Sincronizado como':'Sincronizado como', 'Sincronizar PC e celular.':'Sincroniza PC y celular.', 'Sincronização: conectando…':'Sincronización: conectando…',
+    'Senha (mínimo 6 caracteres)':'Contraseña (mínimo 6 caracteres)', 'Senha atual':'Contraseña actual', 'Novo e-mail':'Correo nuevo', 'E-mail':'Correo',
+    'Caminhão':'Camión', 'Ônibus':'Autobús', 'Moto':'Moto', 'Carro':'Coche', 'Bolinha':'Punto', 'Seta':'Flecha',
+    'Ida':'Ida', 'Volta':'Vuelta', 'Trajeto':'Trayecto', 'Rota única':'Ruta única', 'Cor da ida':'Color de ida', 'Cor da volta':'Color de vuelta', 'Cor da rota':'Color de la ruta',
+    'Curvas':'Curvas', 'Controle':'Control', 'Pontos':'Paradas', 'Ponto':'Punto', 'Ponto de ônibus':'Parada de autobús', 'Ponto de ônibus aqui':'Parada de autobús aquí',
+    'Ponto de ônibus marcado.':'Parada de autobús marcada.', 'Ponto de controle ':'Punto de control ', 'Nome do ponto':'Nombre de la parada', 'Nome do ponto de controle':'Nombre del punto de control',
+    'Para':'Para', 'Ignorar':'Ignorar', 'Para nesta linha':'Para en esta línea', 'Ignorar nesta linha':'Ignorar en esta línea',
+    'Nesta linha: IGNORA (oculto)':'En esta línea: IGNORA (oculta)', 'Nesta linha: PARA aqui':'En esta línea: PARA aquí', 'Nesta linha: automático':'En esta línea: automático',
+    'Remover ponto':'Quitar punto', 'Excluir ponto':'Eliminar parada', 'Excluir curva':'Eliminar curva',
+    'Em frente':'Recto', 'Aberta esq.':'Abierta izq.', 'Aberta dir.':'Abierta der.', 'Fechada esq.':'Cerrada izq.', 'Fechada dir.':'Cerrada der.', 'Retorno':'Cambio de sentido',
+    'Retorno esquerdo':'Cambio de sentido a la izquierda', 'Retorno direito':'Cambio de sentido a la derecha', 'Rotatória':'Rotonda',
+    'Siga em frente':'Siga recto', 'Faça o retorno':'Haga el cambio de sentido', 'Entre na rotatória':'Entre en la rotonda',
+    'Faça a curva aberta à esquerda':'Haga la curva abierta a la izquierda', 'Faça a curva aberta à direita':'Haga la curva abierta a la derecha',
+    'Faça a curva fechada à esquerda':'Haga la curva cerrada a la izquierda', 'Faça a curva fechada à direita':'Haga la curva cerrada a la derecha',
+    'Faça o retorno à esquerda':'Haga el cambio de sentido a la izquierda', 'Faça o retorno à direita':'Haga el cambio de sentido a la derecha',
+    'Siga em frente até o fim da linha':'Siga recto hasta el final de la línea',
+    'à esquerda':'a la izquierda', 'à direita':'a la derecha',
+    'Sem mais curvas até o fim.':'Sin más curvas hasta el final.', 'Você chegou ao fim da linha':'Ha llegado al final de la línea',
+    'Você está fora do trajeto desta linha.':'Está fuera del trayecto de esta línea.', 'Você saiu do trajeto':'Se salió del trayecto', 'De volta ao trajeto':'De vuelta al trayecto',
+    'Volte para a linha no mapa':'Vuelva a la línea en el mapa', 'fora do trajeto':'fuera del trayecto', 'Fora do trajeto':'Fuera del trayecto',
+    'Voz ligada':'Voz activada', 'Voz desligada':'Voz desactivada', 'Voz ligada. Toque para silenciar':'Voz activada. Toca para silenciar', 'Voz desligada. Toque para ligar':'Voz desactivada. Toca para activar',
+    'Parar':'Detener', 'Pausar':'Pausar', 'Continuar':'Continuar', 'Terminar':'Terminar', 'Iniciar':'Iniciar', 'Descartar':'Descartar', 'Gravando trajeto':'Grabando trayecto',
+    'distância':'distancia', 'tempo':'tiempo', 'precisão GPS':'precisión GPS', 'restante':'restante', 'sem nome':'sin nombre',
+    'Ajustando…':'Ajustando…', 'Ajustando às ruas…':'Ajustando a las calles…',
+    'Faça a linha normalmente. O app desenha por onde você passa. Toque em':'Haz la línea con normalidad. La app dibuja por donde pasas. Toca en',
+    'quando passar por um.':'cuando pases por una.',
+    'Trajeto muito curto. Ande mais um pouco ou toque em Cancelar.':'Trayecto muy corto. Camina un poco más o toca en Cancelar.',
+    'Ainda sem sinal de GPS.':'Aún sin señal de GPS.', 'Sem sinal de GPS por enquanto.':'Sin señal de GPS por ahora.', 'Aguardando sinal de GPS…':'Esperando señal de GPS…',
+    'Procurando sua posição…':'Buscando tu posición…', 'Este navegador não tem GPS.':'Este navegador no tiene GPS.', 'Permita a localização no navegador para usar o GPS.':'Permite la ubicación en el navegador para usar el GPS.',
+    'Minha posição':'Mi posición', 'Voltar para a minha posição':'Volver a mi posición', 'Mudar a visão do mapa':'Cambiar la vista del mapa', 'Trocar estilo do mapa':'Cambiar estilo del mapa',
+    'Mapa de dia. Toque para trocar dia e noite':'Mapa de día. Toca para cambiar día y noche', 'Mapa à noite. Toque para trocar dia e noite':'Mapa de noche. Toca para cambiar día y noche',
+    'Mostrar ou ocultar pontos de ônibus':'Mostrar u ocultar paradas de autobús', 'Norte para cima':'Norte arriba', 'Rumo à frente (2D)':'Rumbo al frente (2D)', 'Visão 3D':'Vista 3D',
+    'O mapa não carregou. Confira a internet do celular.':'El mapa no cargó. Revisa el internet del celular.',
+    'Arrastar para esconder ou mostrar a lista':'Arrastra para ocultar o mostrar la lista',
+    'Nenhuma linha ainda. Toque em':'Aún no hay líneas. Toca en', '+ Nova':'+ Nueva',
+    'e marque no mapa os pontos por onde o ônibus passa, ou em':'y marca en el mapa los puntos por donde pasa el autobús, o en',
+    'para o app desenhar enquanto você anda a linha.':'para que la app dibuje mientras haces la línea.',
+    'Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em':'No se encontró ninguna línea. Para publicar la tuya, abre la línea en Mis líneas y toca en',
+    'Número ou nome (ex.: 313)':'Número o nombre (ej.: 313)', 'Número da linha (ex.: 313)':'Número de la línea (ej.: 313)',
+    'Nome da rota (ex.: T. Aero Rancho - via Centro)':'Nombre de la ruta (ej.: T. Aero Rancho - vía Centro)', 'Nome do ponto A (ex.: T. Aero Rancho)':'Nombre del punto A (ej.: T. Aero Rancho)',
+    'Linha salva.':'Línea guardada.', 'Linha corrompida.':'Línea dañada.', 'Linha grande demais para publicar.':'Línea demasiado grande para publicar.',
+    'Publicação substituída.':'Publicación reemplazada.', 'Adicione a linha, edite e depois toque aqui para substituir.':'Agrega la línea, edítala y luego toca aquí para reemplazar.',
+    'Só o desenvolvedor publica em Linhas. Você pode adicionar e alterar as linhas para você.':'Solo el desarrollador publica en Líneas. Puedes agregar y modificar las líneas para ti.',
+    'Entre na sincronização para ver as Linhas.':'Inicia la sincronización para ver las Líneas.',
+    'Entre na sincronização (no fim da lista) para usar as Linhas compartilhadas.':'Inicia la sincronización (al final de la lista) para usar las Líneas compartidas.',
+    'O Firebase ainda não liberou as Linhas (falta atualizar as regras).':'Firebase aún no habilitó las Líneas (faltan actualizar las reglas).',
+    'Não consegui carregar (sem internet?).':'No pude cargar (¿sin internet?).', 'Não consegui publicar (sem internet?).':'No pude publicar (¿sin internet?).',
+    'Não consegui apagar.':'No pude borrar.', 'Não consegui substituir.':'No pude reemplazar.', 'Não consegui salvar neste navegador.':'No pude guardar en este navegador.', 'Não consegui salvar os pontos.':'No pude guardar los puntos.',
+    'Sem internet.':'Sin internet.', 'Sem conexão. Tento de novo quando voltar.':'Sin conexión. Lo intento de nuevo cuando vuelva.', 'Sem conexão com o serviço de ruas. Desenhei linhas retas.':'Sin conexión con el servicio de calles. Dibujé líneas rectas.',
+    'Salva sem as ruas ajustadas. Edite com internet para guiar as curvas.':'Guardada sin las calles ajustadas. Edita con internet para guiar las curvas.',
+    'Sincronização indisponível (sem internet?).':'Sincronización no disponible (¿sin internet?).', 'Saiu da sincronização. Seus dados continuam neste aparelho.':'Cerró la sincronización. Tus datos siguen en este dispositivo.',
+    'Arquivo inválido.':'Archivo no válido.', 'Nada novo para importar.':'Nada nuevo para importar.', 'Backup salvo na pasta de downloads.':'Copia guardada en la carpeta de descargas.',
+    'Marque pelo menos 2 pontos.':'Marca al menos 2 puntos.', 'Agora toque nos próximos pontos do trajeto.':'Ahora toca los siguientes puntos del trayecto.',
+    'Desenhe o trajeto antes de marcar curvas.':'Dibuja el trayecto antes de marcar curvas.', 'Desenhe o trajeto antes de marcar pontos de controle.':'Dibuja el trayecto antes de marcar puntos de control.',
+    'Toque mais perto da linha.':'Toca más cerca de la línea.', 'Já existe um ponto aqui.':'Ya existe un punto aquí.', 'O ponto está longe da linha em edição.':'El punto está lejos de la línea en edición.',
+    'Ponto sem sentido. Desenhe o trajeto antes para o app saber o sentido.':'Punto sin sentido. Dibuja el trayecto antes para que la app sepa el sentido.',
+    'Para excluir um ponto de ônibus, toque nele no mapa.':'Para eliminar una parada, tócala en el mapa.',
+    'Desvio registrado. Confirme na tela se quer gravar.':'Desvío registrado. Confirma en la pantalla si quieres guardarlo.', 'Desvio gravado.':'Desvío guardado.', 'Nenhum desvio gravado.':'Ningún desvío guardado.',
+    'Gravar como desvio?':'¿Guardar como desvío?', 'O mapa deu uma volta grande para chegar neste ponto.':'El mapa dio una vuelta grande para llegar a este punto.',
+    'Se o ônibus vira direto, desenhe esse trecho livre.':'Si el autobús gira directo, dibuja ese tramo libre.',
+    'Desenho livre':'Dibujo libre', 'Desenho livre:':'Dibujo libre:', 'Desenhar este trecho livre':'Dibujar este tramo libre', 'Seguir as ruas':'Seguir las calles',
+    'Ajustar o desenho às ruas':'Ajustar el dibujo a las calles', 'Trecho até aqui: linha reta':'Tramo hasta aquí: línea recta', 'Trecho até aqui: seguir ruas':'Tramo hasta aquí: seguir calles',
+    'Ao tocar no mapa':'Al tocar el mapa', 'Apagar daqui para frente':'Borrar de aquí en adelante', 'Criar rota inversa':'Crear ruta inversa', 'Escolha uma rota.':'Elige una ruta.',
+    'Nenhuma rota sai de onde a Ida termina. Mostrando todas.':'Ninguna ruta sale de donde termina la Ida. Mostrando todas.', 'Sentido pela linha em edição':'Sentido según la línea en edición',
+    'Vale para qualquer sentido':'Vale para cualquier sentido', 'Valer para qualquer sentido':'Valer para cualquier sentido',
+    'Navegação iniciada. ':'Navegación iniciada. ', 'Fim da linha. Iniciando ':'Fin de la línea. Iniciando ', 'Iniciando ':'Iniciando ', 'Saída ':'Salida ', 'Terminal ':'Terminal ', 'chegada B':'llegada B',
+    'Como seu nome vai aparecer nas Linhas? Use um apelido, não o e-mail.':'¿Cómo aparecerá tu nombre en las Líneas? Usa un apodo, no el correo.', 'Salvar nome':'Guardar nombre',
+    'Digite a sua senha atual.':'Escribe tu contraseña actual.', 'Digite um e-mail válido.':'Escribe un correo válido.', 'Digite seu e-mail no campo acima e toque de novo.':'Escribe tu correo en el campo de arriba y toca de nuevo.',
+    'Preencha e-mail e senha.':'Completa correo y contraseña.', 'E-mail inválido.':'Correo no válido.', 'E-mail ou senha incorretos.':'Correo o contraseña incorrectos.', 'Esse e-mail já tem conta. Toque em Entrar.':'Ese correo ya tiene cuenta. Toca en Entrar.',
+    'Senha fraca. Use pelo menos 6 caracteres.':'Contraseña débil. Usa al menos 6 caracteres.', 'Ative o login por e-mail e senha no Firebase.':'Activa el inicio de sesión por correo y contraseña en Firebase.',
+    'Use o mesmo e-mail e senha nos dois. Na primeira vez, toque em Criar conta.':'Usa el mismo correo y contraseña en ambos. La primera vez, toca en Crear cuenta.',
+    'Escolha apenas uma foto.':'Elige solo una foto.', 'Foto atualizada.':'Foto actualizada.', 'Não consegui abrir essa foto.':'No pude abrir esa foto.',
+    'Saia, entre de novo e tente outra vez.':'Cierra sesión, entra de nuevo e inténtalo otra vez.', 'Não deu certo (':'No funcionó (',
+    'Terminal: ponto no centro.':'Terminal: punto en el centro.', ': ponto no centro.':': punto en el centro.',
+    'Júlio de Castilho':'Júlio de Castilho', '© OpenStreetMap':'© OpenStreetMap',
+    'início':'inicio', 'fim':'fin', 'agora':'ahora', 'min':'min', 'ajustado às ruas':'ajustado a las calles', 'suavizado':'suavizado'
+  };
+  const RULES = [
+    [/^Versão (\d+)$/, 'Versión $1'],
+    [/^Linha (.+)$/, 'Línea $1'],
+    [/^Seguir (.+)$/, 'Seguir $1'],
+    [/^(\d+) trajeto\(s\) · (\d+) ponto\(s\)$/, '$1 trayecto(s) · $2 punto(s)'],
+    [/^(\d+) rotas?$/, '$1 ruta(s)'],
+    [/^Em (\d+) metros, (.+)$/, 'En $1 metros, $2'],
+    [/^Vire à esquerda$/, 'Gire a la izquierda'], [/^Vire à direita$/, 'Gire a la derecha'],
+    [/^Mantenha-se à esquerda$/, 'Manténgase a la izquierda'], [/^Mantenha-se à direita$/, 'Manténgase a la derecha'],
+    [/^Faça curva fechada à esquerda$/, 'Haga curva cerrada a la izquierda'], [/^Faça curva fechada à direita$/, 'Haga curva cerrada a la derecha'],
+    [/^Na bifurcação, mantenha-se à esquerda$/, 'En la bifurcación, manténgase a la izquierda'], [/^Na bifurcação, mantenha-se à direita$/, 'En la bifurcación, manténgase a la derecha'],
+    [/^Ponto de ônibus: (.+)$/, 'Parada de autobús: $1'], [/^Ponto: (.+)$/, 'Parada: $1'],
+    [/^Ponto (\d+)$/, 'Punto $1'], [/^Controle (\d+)$/, 'Control $1'], [/^Trajeto (.+)$/, 'Trayecto $1'],
+    [/^Terminal (.+)$/, 'Terminal $1'], [/^Mapa: (.+)$/, 'Mapa: $1'],
+    [/^(\d+) curva\(s\) marcada\(s\)\.?$/, '$1 curva(s) marcada(s).'],
+    [/^Trajeto (ajustado às ruas|suavizado)\. (.+)$/, 'Trayecto $1. $2'],
+    [/^Adicionei a linha (.+)$/, 'Agregué la línea $1'],
+    [/^Enviei um link para (.+)$/, 'Envié un enlace a $1']
+  ];
+  let lang = 'pt'; try{ lang = localStorage.getItem('rotas.lang') || 'pt'; }catch(e){}
+  if(!LANGS.some(l => l.id===lang)) lang = 'pt';
+  const split = s => { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); return [m[1], m[2], m[3]]; };
+  function tr(s){
+    if(lang==='pt' || typeof s!=='string' || !s) return s;
+    const [a, core, b] = split(s); if(!core) return s;
+    if(ES[core]!==undefined) return a + ES[core] + b;
+    for(const [re, to] of RULES){ if(re.test(core)) return a + core.replace(re, to) + b; }
+    return s;
+  }
+  const textOrig = new WeakMap(), attrOrig = new WeakMap(), ATTRS = ['placeholder','title','aria-label'];
+  let busy = false;
+  function doText(n){
+    if(!textOrig.has(n)) textOrig.set(n, n.nodeValue);
+    const o = textOrig.get(n), v = lang==='pt' ? o : tr(o);
+    if(n.nodeValue!==v) n.nodeValue = v;
+  }
+  function doEl(el){
+    ATTRS.forEach(a => {
+      if(!el.hasAttribute || !el.hasAttribute(a)) return;
+      let m = attrOrig.get(el); if(!m){ m = {}; attrOrig.set(el, m); }
+      if(m[a]===undefined || (lang==='pt' ? false : el.getAttribute(a)!==m['t_'+a])) m[a] = el.getAttribute(a);
+      const v = lang==='pt' ? m[a] : tr(m[a]); m['t_'+a] = v;
+      if(el.getAttribute(a)!==v) el.setAttribute(a, v);
+    });
+  }
+  function walk(root){
+    if(!root) return;
+    if(root.nodeType===3){ if(root.parentNode && !/^(SCRIPT|STYLE)$/.test(root.parentNode.nodeName)) doText(root); return; }
+    if(root.nodeType!==1 || /^(SCRIPT|STYLE)$/.test(root.nodeName)) return;
+    doEl(root);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let n; while((n = w.nextNode())){ if(n.nodeType===3){ if(!/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) doText(n); } else if(!/^(SCRIPT|STYLE)$/.test(n.nodeName)) doEl(n); }
+  }
+  let mo = null;
+  function apply(root){
+    busy = true;
+    try{ walk(root || document.body); document.title = lang==='pt' ? 'Rotas de ônibus' : tr('Rotas de ônibus'); document.documentElement.lang = (LANGS.find(l => l.id===lang)||LANGS[0]).tag; }
+    finally{ if(mo) mo.takeRecords(); busy = false; }
+  }
+  function start(){
+    mo = new MutationObserver(ms => {
+      if(busy) return; busy = true;
+      try{
+        ms.forEach(m => {
+          if(m.type==='characterData'){ textOrig.delete(m.target); doText(m.target); }
+          else if(m.type==='attributes'){ const a = m.attributeName; const m2 = attrOrig.get(m.target); if(m2 && m2['t_'+a]===m.target.getAttribute(a)) return; if(m2) delete m2[a]; doEl(m.target); }
+          else m.addedNodes.forEach(n => walk(n));
+        });
+      } finally { mo.takeRecords(); busy = false; }
+    });
+    mo.observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:ATTRS});
+    apply();
+  }
+  window.i18n = {
+    LANGS, tr,
+    get lang(){ return lang; },
+    get tag(){ return (LANGS.find(l => l.id===lang)||LANGS[0]).tag; },
+    set(l){ if(!LANGS.some(x => x.id===l) || l===lang) return; lang = l; try{ localStorage.setItem('rotas.lang', l); }catch(e){} apply(); }
+  };
+  window.tr = tr;
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
