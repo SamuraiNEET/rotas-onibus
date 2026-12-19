@@ -165,7 +165,10 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 body.night.farol .beams{opacity:1}
 /* farol (formato do desenho): feixe amarelo com entalhe + luz fraca nas laterais; lanterna e luz de freio atrás */
 .beams.v2 .lt{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - var(--sb,0px));width:calc(var(--vw,20px)*2.3);height:max(22px,calc(var(--bl,40px) - var(--fh,14px) + var(--sb,0px)));transform:translateX(-50%)}
-.beams.v2 .lt{--lh:max(22px,calc(var(--bl,40px) - var(--fh,14px) + var(--sb,0px)))}
+.beams.v2 .lt{--lh:max(22px,calc(var(--bl,40px) - var(--fh,14px) + var(--sb,0px)));--ww:var(--vw,20px)}
+/* a luz nunca passa da cunha que sai dos cantos da frente do veículo (25° para cada lado) */
+.beams.v2 .lt{clip-path:polygon(calc(50% - var(--ww)/2) 100%,calc(50% - var(--ww)/2 - var(--lh)*.466) 0,calc(50% + var(--ww)/2 + var(--lh)*.466) 0,calc(50% + var(--ww)/2) 100%)}
+.beams.v2.mono .lt{--ww:calc(var(--vw,20px)*.45)}
 .beams.v2 .lt em{position:absolute;bottom:0;font-style:normal;transform-origin:50% 100%;clip-path:polygon(40% 100%,0 0,100% 0,60% 100%)}
 /* dois cones fortes saindo das lanternas + dois cones fracos nas laterais */
 .beams.v2 .lo{display:none}
@@ -699,7 +702,7 @@ function renderList(){
   sheet.innerHTML = `
     <header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 65</p>`;
+    <p class="ver">Versão 66</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1095,7 +1098,7 @@ const TOP = {
   sport: {n:'Carro',    w:19, h:38, img:1}
 };
 /* lanternas: posição lateral (fração da largura) e recuo em relação à ponta da frente (fração do comprimento) */
-const LAMP = {bus:{lx:.36,sb:0}, truck:{lx:.36,sb:0}, sport:{lx:.33,sb:.07}, moto:{lx:0,sb:0}};
+const LAMP = {bus:{lx:.38,sb:0}, truck:{lx:.30,sb:0}, sport:{lx:.33,sb:.08}, moto:{lx:0,sb:0}};
 const ORIG = {arrow:['#ffb020','#ffb020']};
 function vehSvg(kind, c, d, sc){
   const v = TOP[kind], k = sc || 1;
