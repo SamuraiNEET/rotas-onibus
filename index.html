@@ -164,7 +164,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .bsp img,.bsp canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
 .bsp img{transform:rotate(var(--r,0deg));filter:drop-shadow(0 2px 3px #000a)}.bsp canvas{display:none}.bsp.rdy img{display:none}.bsp.rdy canvas{display:block}
 .bsp::before{content:'';position:absolute;inset:-70%;border-radius:50%;background:radial-gradient(circle,#ffd98acc 0%,#ffcf7a55 32%,#ffc86600 66%);mix-blend-mode:screen;opacity:0;transition:opacity .8s;pointer-events:none}
-body.night .bsp::before{opacity:.85}
+body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 .bsp.y canvas,.bsp.y img{filter:drop-shadow(0 0 3px #1fa971) drop-shadow(0 0 7px #1fa971aa)}.bsp.n{opacity:.45;filter:grayscale(1)}
 .rotk{width:30px;height:30px;border-radius:50%;background:#ffb21e;border:3px solid #fff;box-shadow:0 2px 8px #000a;display:grid;place-items:center;color:#10161f;font:700 17px/1 system-ui;touch-action:none}
 .rotrow{display:flex;gap:6px;margin:4px 0}.rotrow button{flex:1;padding:8px 2px}
@@ -929,7 +929,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 116</p>`;
+    <p class="ver">Versão 117</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -2125,10 +2125,14 @@ function st3Paint(){
   const els = document.querySelectorAll('.bsp[data-id]'); if(!els.length) return;
   if(!ST3.ready){ if(!ST3.loading && !(ST3.failed>2)) st3Load(); return; }
   const m = $('#map'), hd = parseFloat(m.style.getPropertyValue('--hd')) || 0, elDeg = $('#stage').classList.contains('tilt') ? 42 : 80, b = document.body.classList;
-  const lamp = b.contains('night') ? 1 : (b.contains('rain') || b.contains('cloudy') ? .35 : 0), W = innerWidth, H = innerHeight;
+  const base = b.contains('night') ? 1 : (b.contains('rain') || b.contains('cloudy') ? .35 : 0), W = innerWidth, H = innerHeight, night = b.contains('night');
+  const ref = (typeof me!=='undefined' && me && me.lat!=null) ? [me.lat, me.lng] : (c => [c.lat, c.lng])(map.getCenter());
   els.forEach(el => {
     const r = el.getBoundingClientRect(); if(r.right < -80 || r.left > W+80 || r.bottom < -80 || r.top > H+80) return;
     const s = stopsLib.find(x => x.id===el.dataset.id); if(!s) return;
+    /* luz só perto de você: apaga além de ~110 m e vai acendendo até ~30 m */
+    const d = hav(ref, [s.lat, s.lng]), p = Math.round(Math.max(0, Math.min(1, (110 - d)/80))*5)/5, lamp = base*p;
+    el.style.setProperty('--gl', night ? p : 0);
     const yaw = (((stopRot(s) - hd) % 360) + 360) % 360, k = Math.round(yaw/4) + '|' + elDeg + '|' + lamp; if(el._k === k) return; el._k = k;
     const cv = el.querySelector('canvas'), src = ST3.render(yaw, elDeg, lamp), x = cv.getContext('2d'); x.clearRect(0,0,256,256); x.drawImage(src, 0, 0); el.classList.add('rdy');
   });
@@ -2175,7 +2179,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '116';
+const APP_VER = '117';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
