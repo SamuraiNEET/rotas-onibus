@@ -545,7 +545,7 @@ function applyTiles(){
   const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5 && !wxLvl, rt = document.documentElement.style;
   document.body.classList.toggle('sun', sun);
   if(sun){
-    const L = Math.min(12, 4/Math.tan(alt*Math.PI/180)), a = (az+180)*Math.PI/180;
+    const VHT = {bus:7, truck:7.5, moto:3.4, sport:3, arrow:2, dot:2}, L = Math.min(16, (VHT[pref.get('veh','dot')]||4)/Math.tan(alt*Math.PI/180)), a = (az+180)*Math.PI/180;
     rt.setProperty('--wx', (L*Math.sin(a)).toFixed(2)+'px'); rt.setProperty('--wy', (-L*Math.cos(a)).toFixed(2)+'px');
     rt.setProperty('--sha', Math.min(.5, alt/14*.5).toFixed(2)); rt.setProperty('--shb', (1 + L/6).toFixed(1)+'px');
   }
@@ -870,7 +870,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 95</p>`;
+    <p class="ver">Versão 96</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1914,9 +1914,38 @@ applyAnim();
 /* ===== veículos 3D no mapa (carro e cavalo): three.js só é baixado quando o 3D está ligado ===== */
 const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint'},
-  truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true}
+  truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true},
+  bus:{file:'models/onibus.glb', w:2.96, len:12.3, R:.51, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/trans$/, ext:[[.995,.51,3.775,1,1],[-.995,.51,3.775,1,-1],[.895,.51,-2.11,0,1],[-.895,.51,-2.11,0,-1]], wc:[], wm:/^\u0000$/},
+  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
+async function v3Wheels(T, GL, sp, g){
+  const gl = await new Promise((ok, no) => GL.load(sp.wf, ok, undefined, no)), r = gl.scene; r.rotation.y = sp.wrot || 0; r.updateMatrixWorld(true);
+  const split = !!sp.wrot, ms = []; r.traverse(o => { if(o.isMesh) ms.push(o); });
+  const proto = [new T.Group(), new T.Group()];
+  for(const m of ms){
+    const geo = m.geometry.clone();
+    for(const k of Object.keys(geo.attributes)){ const a = geo.attributes[k], sz = a.itemSize, f = new Float32Array(a.count*sz); for(let i=0;i<a.count;i++) for(let c=0;c<sz;c++) f[i*sz+c] = [a.getX,a.getY,a.getZ,a.getW][c].call(a,i); geo.setAttribute(k, new T.BufferAttribute(f, sz)); }
+    geo.applyMatrix4(m.matrixWorld);
+    const pos = geo.attributes.position, idx = geo.index ? geo.index.array : null, n = idx ? idx.length/3 : pos.count/3, bins = [[],[]];
+    for(let i=0;i<n;i++){ const t = idx ? [idx[i*3], idx[i*3+1], idx[i*3+2]] : [i*3, i*3+1, i*3+2]; let cz = 0; for(const v of t) cz += pos.getZ(v); cz /= 3; bins[split && cz >= 0 ? 1 : 0].push(t); }
+    for(let b=0;b<2;b++){
+      if(!bins[b].length) continue;
+      const gg = new T.BufferGeometry(), map = new Map(), order = [], ni = [];
+      for(const t of bins[b]) for(const v of t){ if(!map.has(v)){ map.set(v, order.length); order.push(v); } ni.push(map.get(v)); }
+      for(const k in geo.attributes){ const a = geo.attributes[k], sz = a.itemSize, arr = new Float32Array(order.length*sz); order.forEach((v,j) => { for(let c=0;c<sz;c++) arr[j*sz+c] = a.array[v*sz+c]; }); gg.setAttribute(k, new T.BufferAttribute(arr, sz)); }
+      gg.setIndex(ni); const me = new T.Mesh(gg, m.material); me.castShadow = true; proto[b].add(me);
+    }
+  }
+  const sized = proto.filter(p => p.children.length).map(p => { const bb = new T.Box3().setFromObject(p), c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()); p.children.forEach(ch => ch.geometry.translate(-c.x, -c.y, -c.z)); return {p, w:sz.x, h:sz.y}; });
+  sized.sort((a,b) => b.w - a.w);   /* [0] = a mais larga (dupla, ou a única) */
+  const piv = [];
+  for(const e of sp.ext){
+    const src = sized[e[3]] || sized[0], s = e[1]*2/src.h, pv = new T.Group(); pv.position.set(e[0], e[1], e[2]);
+    const inner = new T.Group(); inner.scale.set(e[4]*s*(e[5]||1), s, s); src.p.children.forEach(ch => inner.add(ch.clone())); pv.add(inner); g.add(pv); piv.push(pv);
+  }
+  return piv;
+}
 function v3Hide(){ document.body.classList.remove('v3d'); }
 function v3Kick(){ if(document.body.classList.contains('m3d') && !V3.raf) V3.raf = requestAnimationFrame(v3Loop); if(!document.body.classList.contains('m3d')) v3Hide(); }
 async function v3Load(k){
@@ -1935,12 +1964,13 @@ async function v3Load(k){
       }
       const gl = await new Promise((ok, no) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load(sp.file, ok, undefined, no); });
       if(V3.model){ V3.sc.remove(V3.model); }
-      const g = new T.Group(), root = gl.scene; root.position.y = sp.lift; g.add(root); g.position.z = -sp.cz; root.updateMatrixWorld(true);
+      const g = new T.Group(), root = gl.scene; root.position.y = sp.lift; if(sp.rot) root.rotation.y = sp.rot; g.add(root); g.position.z = -sp.cz; root.updateMatrixWorld(true);
+      const GLd = new GLTFLoader(); GLd.setMeshoptDecoder(MeshoptDecoder);
       const piv = sp.wc.map(c => { const p = new T.Group(); p.position.set(c[0], c[1]+sp.lift, c[2]); g.add(p); return p; });
       V3.red = []; V3.paint = []; const ms = []; root.traverse(o => { if(o.isMesh) ms.push(o); });
       for(const m of ms){
         m.castShadow = true; const mn = m.material.name || '';
-        if(mn==='GlassMtl' || mn==='VIDRO' || /^clearglass/.test(mn)){ m.material = m.material.clone(); Object.assign(m.material, {color:new T.Color(0x03050a), transparent:true, opacity:.93, roughness:.05, metalness:.6}); }
+        if(mn==='GlassMtl' || mn==='VIDRO' || /^clearglass/.test(mn) || (sp.glass && sp.glass.test(mn))){ m.material = m.material.clone(); Object.assign(m.material, {color:new T.Color(0x03050a), transparent:true, opacity:.93, roughness:.05, metalness:.6}); }
         if(mn==='GlassRed'){ m.material = m.material.clone(); m.material.emissive = new T.Color(0xff1010); V3.red.push(m.material); }
         if(mn===sp.paint){ m.material = m.material.clone(); V3.paint.push(m.material); if(k==='truck'){ m.material.map = null; m.material.metalness = .5; m.material.roughness = .35; m.material.color = new T.Color(0xc4161f); } }
         if(!sp.wm.test(mn)) continue;
@@ -1949,7 +1979,9 @@ async function v3Load(k){
         if(bd < .9) piv[best].attach(m);
       }
       if(k==='sport'){ const belly = new T.Mesh(new T.BoxGeometry(1.55,.03,3.9), new T.MeshStandardMaterial({color:0x08090c, roughness:.9})); belly.position.set(0,.2,-.15); g.add(belly); }
-      if(sp.tail){ const tm = new T.MeshStandardMaterial({color:0xff2020, emissive:0xff0000, emissiveIntensity:1}); V3.red.push(tm); for(const sx of [-1,1]){ const t = new T.Mesh(new T.BoxGeometry(.3,.2,.06), tm); t.position.set(sx*.9, sp.lift+.5, -4.14); g.add(t); } }
+      if(sp.wf){ const extra = await v3Wheels(T, GLd, sp, g); extra.forEach(w => piv.push(w)); }
+      if(sp.tail){ const tm = new T.MeshStandardMaterial({color:0xff2020, emissive:0xff0000, emissiveIntensity:1}); V3.red.push(tm); for(const sx of [-1,1]){ const t = new T.Mesh(new T.BoxGeometry(.3,.2,.06), tm); t.position.set(sx*(sp.tx != null ? sp.tx : .9), sp.ty != null ? sp.ty : sp.lift+.5, sp.tz != null ? sp.tz : -4.14); g.add(t); } }
+      { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
       V3.model = g; V3.wheels = piv; V3.kind = k; V3.spec = sp; V3.sc.add(g); V3.failed = false;
     }catch(e){ if(!V3.failed){ V3.failed = true; toast('Não consegui carregar o veículo 3D. Usando o ícone.'); } V3.kind = '!' + k; }
     finally { V3.loading = null; }
@@ -2092,7 +2124,7 @@ function iconPickerHtml(){
     <div class="swatches" style="justify-content:center"><input type="color" id="iCol1" value="${c||'#2f7bff'}" aria-label="Cor do corpo"><input type="color" id="iCol2" value="${d}" aria-label="Cor do detalhe"></div>`;
 }
 function bindIconPicker(root, again){
-  const pick = (kk, c1, c2) => { if(kk) pref.set('veh', kk); if(c1!==null) pref.set('vehColor', c1); if(c2!==null) pref.set('vehColor2', c2); applyMeIcon(); again(); };
+  const pick = (kk, c1, c2) => { if(kk) pref.set('veh', kk); if(c1!==null) pref.set('vehColor', c1); if(c2!==null) pref.set('vehColor2', c2); applyMeIcon(); applyTiles(); again(); };
   root.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => pick(b.dataset.ic, null, null));
   root.querySelectorAll('[data-c1]').forEach(b => b.onclick = () => pick(null, b.dataset.c1, b.dataset.c2 ?? null));
   root.querySelector('#iCol1').onchange = e => pick(null, e.target.value, null);
