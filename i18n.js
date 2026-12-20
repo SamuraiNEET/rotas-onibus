@@ -32,6 +32,8 @@
     'Na bifurcação, mantenha-se à esquerda':'En la bifurcación, manténgase a la izquierda', 'Na bifurcação, mantenha-se à direita':'En la bifurcación, manténgase a la derecha', 'Entre na via à esquerda':'Entre en la vía de la izquierda', 'Entre na via à direita':'Entre en la vía de la derecha', 'Pegue a saída à esquerda':'Tome la salida a la izquierda', 'Pegue a saída à direita':'Tome la salida a la derecha',
     'Seguir':'Seguir', 'Curvas':'Curvas', 'Retornos':'Cambios de sentido', 'Pistas':'Carriles', 'Tipo de curva (como no GPS)':'Tipo de curva (como en el GPS)',
     'Refazer o desenho (usa as curvas)':'Rehacer el trazado (usa las curvas)', 'Refazendo…':'Rehaciendo…',
+    'Animação':'Animación', 'Animação 2D':'Animación 2D', 'Animação 3D':'Animación 3D', 'Poucos efeitos, economiza bateria':'Pocos efectos, ahorra batería', 'Só veículos, com todos os efeitos':'Solo vehículos, con todos los efectos',
+    'No 3D só aparecem veículos. A bolinha e a seta ficam no 2D.':'En 3D solo aparecen vehículos. El punto y la flecha quedan en 2D.',
     'Em frente':'Recto', 'Aberta esq.':'Abierta izq.', 'Aberta dir.':'Abierta der.', 'Fechada esq.':'Cerrada izq.', 'Fechada dir.':'Cerrada der.', 'Retorno':'Cambio de sentido',
     'Retorno esquerdo':'Cambio de sentido a la izquierda', 'Retorno direito':'Cambio de sentido a la derecha', 'Rotatória':'Rotonda',
     'Siga em frente':'Siga recto', 'Faça o retorno':'Haga el cambio de sentido', 'Entre na rotatória':'Entre en la rotonda',

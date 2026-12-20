@@ -260,6 +260,11 @@ body.brk .beams.v2 .tl{background:#ff7070;box-shadow:0 0 6px 3px rgba(255,60,60,
 #bLogin[hidden],body[data-view=nav] #bLogin{display:none}
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
 #authModal[hidden]{display:none}
+#animPop{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}#animPop[hidden]{display:none}
+#animPop .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 14px;box-shadow:0 12px 40px #000a}
+#animPop h2{margin:0 36px 6px 0;font-size:19px}#animPop .x{position:absolute;right:10px;top:10px;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1}
+#animPop .sets{margin-top:6px;padding-top:6px}#animPop .opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+#fabs .fx{font:800 15px/1 system-ui,sans-serif;letter-spacing:.3px}#fabs .fx:not(.on){color:#8fa0b8}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
 #rain{position:absolute;inset:0;width:100%;height:100%;z-index:860;pointer-events:none;display:none}
 body.rain #rain{display:block}
@@ -362,8 +367,11 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
   <button id="bCompass" hidden aria-label="Mudar a visão do mapa"><svg viewBox="0 0 24 24" id="cNeedle"><path d="M12 2.5l4.5 10h-9z" fill="#ff5d5d" stroke="none"/><path d="M12 21.5l-4.5-10h9z" fill="currentColor" stroke="none" opacity=".7"/></svg></button>
+  <button id="b2d" class="fx" aria-label="Animação 2D">2D</button>
+  <button id="b3d" class="fx" aria-label="Animação 3D">3D</button>
   <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
 </div>
+<div id="animPop" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="apT"><button class="x ghost" id="apX" aria-label="Fechar">×</button><h2 id="apT">Animação</h2><div class="sets" id="apBody"></div></div></div>
 <section id="sheet" aria-live="polite"></section>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
@@ -826,7 +834,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 87</p>`;
+    <p class="ver">Versão 88</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1039,15 +1047,15 @@ function updateInfo(msg){
   if(msg){ el.innerHTML = msg; return; }
   if(edit.mode==='stops'){
     const v = Object.values(edit.sel||{}); 
-    el.innerHTML = `<b>${stopsLib.length} ponto(s) no mapa</b>. Nesta linha: <b style="color:#1fa971">${v.filter(x=>x===1).length} param</b> (verde) · <b>${v.filter(x=>x===0).length} ignorados</b> (cinza, ocultos na navegação). Toque num ponto perto da linha para escolher <i>Para</i> ou <i>Ignorar</i>. Toque no mapa para marcar um novo, arraste para mover.`;
+    el.innerHTML = `<b>${stopsLib.length} ponto(s) no mapa</b> · <b style="color:#1fa971">${v.filter(x=>x===1).length} param</b> · <b>${v.filter(x=>x===0).length} ignorados</b>`;
     return;
   }
   if(edit.mode==='checks'){
-    el.innerHTML = `<b>${edit.checks.length} ponto(s) de controle.</b> Toque na linha onde fica a agulha. Toque na agulha para dar nome ou excluir. O horário previsto é calculado de um ponto de controle até o próximo, e do último até o final (B).`;
+    el.innerHTML = `<b>${edit.checks.length} ponto(s) de controle</b>`;
     return;
   }
   if(edit.mode==='turns'){
-    el.innerHTML = `<b>${edit.turns.length} curva(s) marcada(s).</b> Escolha o tipo acima e toque na linha onde fica a curva. O app avisa por voz antes dela. Toque numa curva para excluir. Serve principalmente nos trechos em desenho livre.`;
+    el.innerHTML = `<b>${edit.turns.length} curva(s) marcada(s)</b>`;
     return;
   }
   const n = edit.points.length, free = edit.snap && edit.nextFree ? ' <b>Desenho livre:</b> o app liga os pontos em linha reta, sem seguir a rua. Marque as curvas na aba Curvas.' : '';
@@ -1826,6 +1834,42 @@ function setsHtml(){
     <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button></div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
+/* ===== animação 2D / 3D ===== */
+function animMode(){ const v = pref.get('anim','2d'); return v==='3d' ? '3d' : v==='off' ? 'off' : '2d'; }
+function applyAnim(){
+  const m = animMode(); document.body.classList.toggle('m3d', m==='3d'); document.body.classList.toggle('m2d', m==='2d');
+  const a = $('#b2d'), b = $('#b3d'); if(a) a.classList.toggle('on', m==='2d'); if(b) b.classList.toggle('on', m==='3d');
+  if(a) a.setAttribute('aria-pressed', m==='2d'); if(b) b.setAttribute('aria-pressed', m==='3d');
+}
+function setAnim(m){ pref.set('anim', m); applyAnim(); }
+function animBody(){
+  const m = animMode(), k = vehKind(), lamp = k==='dot' || k==='arrow';
+  return `<label class="opt"><span>Animação 2D<small>Poucos efeitos, economiza bateria</small></span><input type="checkbox" role="switch" id="paM2" ${m==='2d'?'checked':''}></label>
+    <label class="opt"><span>Animação 3D<small>Só veículos, com todos os efeitos</small></span><input type="checkbox" role="switch" id="paM3" ${m==='3d'?'checked':''}></label>
+    <div style="height:1px;background:var(--line);margin:6px 0"></div>
+    <label class="opt"><span>Dia e Noite Automático</span><input type="checkbox" role="switch" id="paAuto" ${tmode==='auto'?'checked':''}></label>
+    <label class="opt ${lamp?'off':''}"><span>Farol</span><input type="checkbox" role="switch" id="paFarol" ${lamp?'disabled aria-disabled="true"':(pref.get('farol','1')==='1'?'checked':'')}></label>
+    <label class="opt"><span>Clima</span><input type="checkbox" role="switch" id="paClima" ${pref.get('clima','1')==='1'?'checked':''}></label>
+    ${m==='3d' ? '<p class="info" style="margin:8px 0 0">No 3D só aparecem veículos. A bolinha e a seta ficam no 2D.</p>' : ''}`;
+}
+function openAnim(){
+  $('#apBody').innerHTML = animBody(); $('#animPop').hidden = false;
+  bindAnim();
+}
+function bindAnim(){
+  const m2 = $('#paM2'), m3 = $('#paM3');
+  m2.onchange = () => { setAnim(m2.checked ? '2d' : 'off'); openAnim(); };
+  m3.onchange = () => { setAnim(m3.checked ? '3d' : 'off'); openAnim(); };
+  const a = $('#paAuto'), f = $('#paFarol');
+  a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
+  if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
+  $('#paClima').onchange = () => { pref.set('clima', $('#paClima').checked ? '1' : '0'); wxCheck(true); };
+}
+$('#b2d').onclick = $('#b3d').onclick = openAnim;
+$('#apX').onclick = () => { $('#animPop').hidden = true; };
+$('#animPop').addEventListener('click', e => { if(e.target.id==='animPop') $('#animPop').hidden = true; });
+applyAnim();
+
 function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
 function openIcons(){
   $('#amT').textContent = 'Ícone'; setAv(false);
