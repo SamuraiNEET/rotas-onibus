@@ -58,7 +58,7 @@ button[disabled]{opacity:.45}
 #sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .card{background:var(--panel2);border-radius:14px;padding:12px;margin-bottom:10px}
 .card .top{display:flex;align-items:center;gap:12px}
-.lbadge{flex:none;display:flex;align-items:center;gap:8px;background:#fff;color:#0b1b3a;border-radius:10px;padding:9px 14px 6px;border-bottom:6px solid var(--c);font:800 21px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px #0006;max-width:150px;min-width:84px}
+.lbadge{flex:none;display:flex;align-items:center;gap:6px;background:#fff;color:#0b1b3a;border-radius:10px;padding:9px 9px 6px;border-bottom:6px solid var(--c);font:800 21px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px #0006;max-width:140px;min-width:0}
 .lbadge svg{width:24px;height:24px;fill:#0b1b3a;flex:none}.lbadge b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:14px;height:14px;border-radius:50%;flex:none}
 .meta{flex:1;min-width:0}
@@ -931,7 +931,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 119</p>`;
+    <p class="ver">Versão 120</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -2181,7 +2181,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '119';
+const APP_VER = '120';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
