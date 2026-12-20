@@ -60,6 +60,8 @@ button[disabled]{opacity:.45}
 .card .top{display:flex;align-items:center;gap:12px}
 .card.line .top button[data-lact=open]{background:transparent;border:0;box-shadow:none;padding:0 2px;min-width:22px;width:22px;color:#c8d3e3;font-size:18px}
 .navgo{display:grid;place-items:center;width:52px;padding:0;min-height:46px}.navgo svg{display:block;filter:drop-shadow(0 1px 1px #0005)}
+.card.line .top button[data-cat=open]{background:transparent;border:0;box-shadow:none;padding:0 2px;min-width:22px;width:22px;color:#c8d3e3;font-size:18px}
+.rt{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #ffffff14}.rt .meta{flex:1;min-width:0}.rt strong{font-size:14px}.rt .ci{min-height:40px;width:44px;padding:0}.rt .got{width:44px;text-align:center;color:#3ddc97;font-size:20px}
 .lbadge{flex:none;display:flex;align-items:center;gap:6px;background:#fff;color:#0b1b3a;border-radius:10px;padding:9px 9px 6px;border-bottom:6px solid var(--c);font:800 21px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px #0006;max-width:140px;min-width:0}
 .lbadge svg{width:24px;height:24px;fill:#0b1b3a;flex:none}.lbadge b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:14px;height:14px;border-radius:50%;flex:none}
@@ -935,7 +937,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 124</p>`;
+    <p class="ver">Versão 125</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -944,6 +946,9 @@ sheet.addEventListener('click', e => {
   if(cb){
     const x = cat.items.find(i => i.id===cb.closest('[data-cid]').dataset.cid); if(!x) return;
     if(cb.dataset.cat==='see') seeCatalog(x); else if(cb.dataset.cat==='get') importCatalog(x);
+    else if(cb.dataset.cat==='open'){ cat.open = cat.open===x.id ? null : x.id; if(cat.redraw) cat.redraw(); }
+    else if(cb.dataset.cat==='seeone') seeCatalog(x, [+cb.closest('[data-ri]').dataset.ri]);
+    else if(cb.dataset.cat==='getone') importCatalog(x, [+cb.closest('[data-ri]').dataset.ri]);
     else if(cb.dataset.cat==='rep'){
       const items = routes.filter(r => lineKey(r)===x.lineKey);
       if(!items.length){ toast('Adicione a linha, edite e depois toque aqui para substituir.', 5000); return; }
@@ -2185,7 +2190,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '124';
+const APP_VER = '125';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2301,6 +2306,11 @@ let cat = {items:[], q:'', err:'', busy:false, last:null, more:false};
 const ICO_EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICO_PLUS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICO_TRASH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+function catRoutesHtml(x){
+  const d = catData(x); if(!d) return '';
+  const have = new Set(routes.map(r => routeSig(r, r.line)));
+  return '<div class="vars">' + (d.routes||[]).map((r,i) => { const got = have.has(routeSig(r, x.line)); return `<div class="rt" data-ri="${i}"><span class="dot" style="background:${esc(r.color||'#888')}"></span><div class="meta"><strong>${esc(r.label || r.name || 'Trajeto ' + (i+1))}</strong><small>${r.type==='volta'?'Volta':'Ida'}${r.dist ? ' · ' + fmtDist(r.dist) : ''}</small></div><button class="ghost ci" data-cat="seeone" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button>${got ? '<span class="got" title="Você já tem">✓</span>' : `<button class="primary ci" data-cat="getone" title="Adicionar este trajeto" aria-label="Adicionar este trajeto">${ICO_PLUS}</button>`}</div>`; }).join('') + '</div>';
+}
 function catColor(x){ if(x._c) return x._c; try{ const d = JSON.parse(x.data); x._c = (d.routes && d.routes[0] && d.routes[0].color) || COLORS[0]; }catch(e){ x._c = COLORS[0]; } return x._c; }
 async function renderCatalog(q, more){
   view='cat'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
@@ -2310,11 +2320,12 @@ async function renderCatalog(q, more){
     sheet.innerHTML = `<div class="stick"><header><h1>Linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
-      ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div></div>
+      ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div><button class="ghost" data-cat="open" aria-expanded="${cat.open===x.id}" aria-label="${cat.open===x.id?'Fechar':'Abrir'} os trajetos da linha ${esc(x.line)}">${cat.open===x.id?'▴':'▾'}</button></div>${cat.open===x.id ? catRoutesHtml(x) : ''}
         <div class="sub cicons"><button class="ghost ci" data-cat="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-cat="get" title="Adicionar linha" aria-label="Adicionar linha">${ICO_PLUS}</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + `<button class="ghost ci del" data-cat="del" title="Apagar" aria-label="Apagar">${ICO_TRASH}</button>` : ''}</div></div>`).join('')}
       ${cat.more && !cat.busy ? '<div class="row" style="margin-top:10px"><button id="cMore">Carregar mais linhas</button></div>' : ''}
       ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar em Linhas</b>.</p>' : ''}`;
     $('#cBack').onclick = () => renderList();
+    cat.redraw = draw;
     const mb = $('#cMore'); if(mb) mb.onclick = () => renderCatalog(undefined, true);
     const go = () => renderCatalog($('#cQ').value.trim()); $('#cGo').onclick = go; $('#cQ').onkeydown = e => { if(e.key==='Enter') go(); };
   };
@@ -2331,8 +2342,14 @@ async function renderCatalog(q, more){
   }catch(e){ cat.items=[]; cat.err = e.code==='permission-denied' ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'; }
   cat.busy = false; if(view==='cat') draw();
 }
-function importCatalog(x){
-  let d; try{ d = JSON.parse(x.data); }catch(e){ toast('Linha corrompida.'); return; }
+const routeSig = (r, line) => lineKey({line}) + '|' + (r.type||'') + '|' + String(r.label || r.name || '').trim().toLowerCase();
+function catData(x){ if(x._d===undefined){ try{ x._d = JSON.parse(x.data); }catch(e){ x._d = null; } } return x._d; }
+function importCatalog(x, only){
+  const d = catData(x); if(!d){ toast('Linha corrompida.'); return; }
+  const have = new Set(routes.map(r => routeSig(r, r.line)));
+  const pick = (d.routes||[]).filter((r,i) => (!only || only.includes(i)) && !have.has(routeSig(r, x.line)));
+  const skipped = (d.routes||[]).filter((r,i) => (!only || only.includes(i)) && have.has(routeSig(r, x.line))).length;
+  if(!pick.length){ toast(only ? 'Você já tem este trajeto.' : 'Você já tem todos os trajetos desta linha.', 4000); return; }
   const map_ = {}; let ns = 0;
   (d.stops||[]).forEach(st => {
     if(!st || typeof st.lat!=='number' || typeof st.lng!=='number') return;
@@ -2341,19 +2358,19 @@ function importCatalog(x){
     const o = {...st, id:uid()}; stopsLib.push(o); map_[st.id] = o.id; ns++;
   });
   const base = Date.now();
-  (d.routes||[]).forEach((r,i) => {
+  pick.forEach((r,i) => {
     const sel = {}; Object.keys(r.sel||{}).forEach(k => { if(map_[k]) sel[map_[k]] = r.sel[k]; });
     const o = {...r, id:uid(), savedAt:base+i, sel}; delete o.next; routes.push(o);
   });
   migrateRoutes(); saveRoutes(); saveStops();
-  openLine = lineKey({line:x.line}); toast('Adicionei a linha ' + x.line + ': ' + (d.routes||[]).length + ' trajetos e ' + ns + ' pontos novos. Agora ela é sua e pode editar.', 6000); renderList();
+  openLine = lineKey({line:x.line}); toast('Adicionei ' + pick.length + ' trajeto(s) da linha ' + x.line + (skipped ? ' (já tinha ' + skipped + ')' : '') + (ns ? ' e ' + ns + ' pontos novos' : '') + '. Agora é seu e pode editar.', 6000); renderList();
 }
-function seeCatalog(x){
-  let d; try{ d = JSON.parse(x.data); }catch(e){ return; }
+function seeCatalog(x, only){
+  const d = catData(x); if(!d) return;
   overview.clearLayers(); const all = [];
-  (d.routes||[]).forEach(r => { caseLine(r.geometry).addTo(overview); L.polyline(r.geometry, {color:r.color, weight:5, opacity:1, dashArray:r.type==='volta'?'12 8':null}).bindTooltip(esc(r.name||r.line), {sticky:true}).addTo(overview); all.push(...r.geometry); });
+  (d.routes||[]).filter((r,i) => !only || only.includes(i)).forEach(r => { caseLine(r.geometry).addTo(overview); L.polyline(r.geometry, {color:r.color, weight:5, opacity:1, dashArray:r.type==='volta'?'12 8':null}).bindTooltip(esc(r.name||r.line), {sticky:true}).addTo(overview); all.push(...r.geometry); });
   (d.stops||[]).forEach(st => L.marker([st.lat,st.lng], {icon:stopIcon(), interactive:false}).addTo(overview));
-  setArrows((d.routes||[]).map(r => ({g:r.geometry})));
+  setArrows((d.routes||[]).filter((r,i) => !only || only.includes(i)).map(r => ({g:r.geometry})));
   if(all.length) map.fitBounds(L.latLngBounds(all), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
 }
 function stopListen(){ unsubs.forEach(f => { try{ f(); }catch(e){} }); unsubs = []; }
