@@ -151,7 +151,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
 .leaflet-popup-content{margin:8px;display:flex;flex-direction:column;gap:6px}
 .leaflet-popup-content button{min-height:40px;font-size:14px;white-space:nowrap}
-.dark-map.dkfb .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.5) contrast(1.35) saturate(.6)}
+.dark-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.5) contrast(1.35) saturate(.6)}
 .leaflet-control-attribution{font-size:10px!important}
 
 .seg{display:flex;gap:6px;margin:12px 0 4px;background:var(--panel2);padding:4px;border-radius:14px}
@@ -210,7 +210,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 body.m3d:not(.zooming) .me .dim{display:block}
 body.m3d.farol.night .me .dim{opacity:1}
 body.m3d.farol.rain:not(.night) .me .dim,body.m3d.farol.cloudy:not(.night) .me .dim{opacity:.16}
-body.dark-map.dkfb.m3d.farol .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
+body.dark-map.m3d.farol .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
 .me .dim.a{background:rgba(1,3,9,.5);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
 .me .dim.b{background:rgba(1,3,9,.3);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
 /* 3D: farol realista (mancha de luz suave na rua) no lugar do feixe amarelo do 2D */
@@ -522,10 +522,6 @@ const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catc
 const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:21}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:21, maxNativeZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
-/* mapa da noite: estilo escuro com as ruas claras (CARTO Dark). Se não carregar, volta ao mapa normal escurecido por filtro. */
-const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:21, maxNativeZoom:20, attribution:'© OpenStreetMap © CARTO'});
-let darkErr = 0, darkOk = 0;
-darkTiles.on('tileload', () => { darkOk++; }); darkTiles.on('tileerror', () => { darkErr++; if(darkErr > 6 && !darkOk){ document.body.classList.add('dkfb'); applyTiles(); } });
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -546,9 +542,6 @@ applyFarol();
 function applyTiles(){
   const night = tmode==='night' || (tmode==='auto' && isNightCG());
   document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode);
-  { const useDark = night && !document.body.classList.contains('dkfb');
-    if(useDark){ if(!map.hasLayer(darkTiles)) map.addLayer(darkTiles); if(map.hasLayer(osm)) map.removeLayer(osm); }
-    else { if(!map.hasLayer(osm)) map.addLayer(osm); if(map.hasLayer(darkTiles)) map.removeLayer(darkTiles); } }
   /* sombra dos veículos: só de dia e com o sol acima do horizonte; direção e tamanho seguem a hora */
   const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5 && !wxLvl, rt = document.documentElement.style;
   document.body.classList.toggle('sun', sun);
@@ -886,7 +879,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 107</p>`;
+    <p class="ver">Versão 108</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -2061,7 +2054,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '107';
+const APP_VER = '108';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
