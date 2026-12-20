@@ -61,7 +61,8 @@ button[disabled]{opacity:.45}
 .card.line .top button[data-lact=open]{background:transparent;border:0;box-shadow:none;padding:0 2px;min-width:22px;width:22px;color:#c8d3e3;font-size:18px}
 .navgo{display:grid;place-items:center;width:52px;padding:0;min-height:46px}.navgo svg{display:block;filter:drop-shadow(0 1px 1px #0005)}
 .card.line .top button[data-cat=open]{background:transparent;border:0;box-shadow:none;padding:0 2px;min-width:22px;width:22px;color:#c8d3e3;font-size:18px}
-.rt{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #ffffff14}.rt .meta{flex:1;min-width:0}.rt strong{font-size:14px}.rt{gap:clamp(6px,2vw,10px)}.rt .ci{min-height:0;height:clamp(34px,9.5vw,40px);width:clamp(38px,10.5vw,44px);padding:0;border-radius:10px}.rt .ci svg{width:clamp(17px,5vw,21px);height:clamp(17px,5vw,21px)}.rt .got{width:clamp(38px,10.5vw,44px);text-align:center;color:#3ddc97;font-size:20px}
+.rt{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #ffffff14}.rt .meta{flex:1;min-width:0}.rt strong{font-size:14px}.rt{gap:clamp(6px,2vw,10px)}.rt .ci{min-height:0;height:clamp(34px,9.5vw,40px);width:clamp(38px,10.5vw,44px);padding:0;border-radius:10px}.rt .ci svg{width:clamp(17px,5vw,21px);height:clamp(17px,5vw,21px)}.rt .ci.del{color:#fff;background:#d6342f;border:0}.rt .ci.del.danger{background:#a11d1a;font-size:11px;font-weight:700;width:auto;padding:0 8px}
+.rt .got{width:clamp(38px,10.5vw,44px);text-align:center;color:#3ddc97;font-size:20px}
 .lrow{display:flex;gap:8px;align-items:stretch}.lrow input{flex:1;min-width:0}
 .icsel{display:flex;gap:4px}.icsel button{width:42px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px;background:#ffffff0d;border:2px solid transparent}.icsel button svg{width:22px;height:22px;fill:#aab6c8}.icsel button.on{border-color:var(--accent);background:#ffb2201f}.icsel button.on svg{fill:#fff}
 .lbadge{flex:none;display:flex;align-items:center;gap:6px;background:#fff;color:#0b1b3a;border-radius:10px;padding:9px 9px 6px;border-bottom:6px solid var(--c);font:800 21px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px #0006;max-width:140px;min-width:0}
@@ -944,7 +945,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 127</p>`;
+    <p class="ver">Versão 128</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -955,6 +956,14 @@ sheet.addEventListener('click', e => {
     if(cb.dataset.cat==='see') seeCatalog(x); else if(cb.dataset.cat==='get') importCatalog(x);
     else if(cb.dataset.cat==='open'){ cat.open = cat.open===x.id ? null : x.id; if(cat.redraw) cat.redraw(); }
     else if(cb.dataset.cat==='seeone') seeCatalog(x, [+cb.closest('[data-ri]').dataset.ri]);
+    else if(cb.dataset.cat==='delone'){
+      if(!cb.dataset.sure){ cb.dataset.sure='1'; cb.textContent='Apagar?'; cb.classList.add('danger'); setTimeout(()=>{ if(cb.isConnected){ delete cb.dataset.sure; cb.innerHTML=ICO_TRASH; cb.classList.remove('danger'); } }, 3500); return; }
+      const d = catData(x), i = +cb.closest('[data-ri]').dataset.ri; if(!d) return;
+      const left = (d.routes||[]).filter((r,k) => k!==i);
+      const done = () => { toast('Trajeto apagado.'); renderCatalog(); };
+      if(!left.length) sync.db.collection('catalog').doc(x.id).delete().then(() => { cat.items = cat.items.filter(y => y.id!==x.id); cat.open = null; if(view==='cat') renderCatalog(); toast('Linha apagada (era o último trajeto).'); }).catch(() => toast('Não consegui apagar.'));
+      else sync.db.collection('catalog').doc(x.id).set({fromUid:x.fromUid, by:x.by, line:x.line, lineKey:x.lineKey, nr:left.length, ns:(d.stops||[]).length, data:JSON.stringify({...d, routes:left}), ts:Date.now()}).then(done).catch(() => toast('Não consegui apagar.'));
+    }
     else if(cb.dataset.cat==='getone') importCatalog(x, [+cb.closest('[data-ri]').dataset.ri]);
     else if(cb.dataset.cat==='rep'){
       const items = routes.filter(r => lineKey(r)===x.lineKey);
@@ -2198,7 +2207,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '127';
+const APP_VER = '128';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2317,7 +2326,7 @@ const ICO_TRASH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" s
 function catRoutesHtml(x){
   const d = catData(x); if(!d) return '';
   const have = new Set(routes.map(r => routeSig(r, r.line)));
-  return '<div class="vars">' + (d.routes||[]).map((r,i) => { const got = have.has(routeSig(r, x.line)); return `<div class="rt" data-ri="${i}"><span class="dot" style="background:${esc(r.color||'#888')}"></span><div class="meta"><strong>${esc(r.label || r.name || 'Trajeto ' + (i+1))}</strong><small>${r.type==='volta'?'Volta':'Ida'}${r.dist ? ' · ' + fmtDist(r.dist) : ''}</small></div><button class="ghost ci" data-cat="seeone" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button>${got ? '<span class="got" title="Você já tem">✓</span>' : `<button class="primary ci" data-cat="getone" title="Adicionar este trajeto" aria-label="Adicionar este trajeto">${ICO_PLUS}</button>`}</div>`; }).join('') + '</div>';
+  return '<div class="vars">' + (d.routes||[]).map((r,i) => { const got = have.has(routeSig(r, x.line)); return `<div class="rt" data-ri="${i}"><span class="dot" style="background:${esc(r.color||'#888')}"></span><div class="meta"><strong>${esc(r.label || r.name || 'Trajeto ' + (i+1))}</strong><small>${r.type==='volta'?'Volta':'Ida'}${r.dist ? ' · ' + fmtDist(r.dist) : ''}</small></div><button class="ghost ci" data-cat="seeone" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button>${got ? '<span class="got" title="Você já tem">✓</span>' : `<button class="primary ci" data-cat="getone" title="Adicionar este trajeto" aria-label="Adicionar este trajeto">${ICO_PLUS}</button>`}${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? `<button class="ci del" data-cat="delone" title="Apagar este trajeto" aria-label="Apagar este trajeto">${ICO_TRASH}</button>` : ''}</div>`; }).join('') + '</div>';
 }
 function catIcon(x){ const d = catData(x); return d && d.routes && d.routes[0] && d.routes[0].icon || 'bus'; }
 function catColor(x){ if(x._c) return x._c; try{ const d = JSON.parse(x.data); x._c = (d.routes && d.routes[0] && d.routes[0].color) || COLORS[0]; }catch(e){ x._c = COLORS[0]; } return x._c; }
