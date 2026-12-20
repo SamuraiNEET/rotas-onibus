@@ -866,7 +866,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 100</p>`;
+    <p class="ver">Versão 101</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1244,7 +1244,7 @@ const vehColor2 = () => hex(pref.get('vehColor2',''), '#ffffff');
 const hexRgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
 const TOP = {
   arrow: {n:'Seta', w:24, h:30, svg:(c,d) => `<path d="M12 1L2 28l10-7z" fill="${c}"/><path d="M12 1l10 27-10-7z" fill="${d}"/>`},
-  bus:   {n:'Ônibus',   w:14, h:62, img:1},
+  bus:   {n:'Ônibus',   w:15, h:62, img:1},
   truck: {n:'Caminhão', w:24, h:55, img:1},
   moto:  {n:'Moto',     w:19, h:40, img:1},
   sport: {n:'Carro',    w:20, h:42, img:1}
@@ -1883,8 +1883,7 @@ applyAnim();
 const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50},
   truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, range:70},
-  bus:{file:'models/onibus.glb', w:2.96, len:12.3, R:.51, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/trans$/, ext:[[.995,.51,3.775,1,1],[-.995,.51,3.775,1,-1],[.895,.51,-2.11,0,1],[-.895,.51,-2.11,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-6.14, ty:.95, tx:.95, tsz:[.3,.16], range:65},
-  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', tail:true, tz:-.96, ty:.98, tx:0, tsz:[.16,.06], range:35}
+  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.33, ty:1.05, tx:1.0, tsz:[.14,.4], range:65},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', tail:true, tz:-.96, ty:.98, tx:0, tsz:[.16,.06], range:35}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
 async function v3Wheels(T, GL, sp, g){
@@ -1938,7 +1937,7 @@ async function v3Load(k){
       V3.red = []; V3.paint = []; const ms = []; root.traverse(o => { if(o.isMesh) ms.push(o); });
       for(const m of ms){
         m.castShadow = true; const mn = m.material.name || '';
-        if(mn==='GlassMtl' || mn==='VIDRO' || /^clearglass/.test(mn) || (sp.glass && sp.glass.test(mn))){ m.material = m.material.clone(); Object.assign(m.material, {color:new T.Color(0x03050a), transparent:true, opacity:.93, roughness:.05, metalness:.6}); }
+        if(mn==='GlassMtl' || /^(VIDRO|clearglass)/.test(mn) || (sp.glass && sp.glass.test(mn))){ m.material = m.material.clone(); Object.assign(m.material, {color:new T.Color(0x03050a), map:null, transparent:false, opacity:1, roughness:.85, metalness:0, envMapIntensity:.2}); m.material.needsUpdate = true; }
         if(mn==='GlassRed'){ m.material = m.material.clone(); m.material.emissive = new T.Color(0xff1010); V3.red.push(m.material); }
         if(mn===sp.paint){ m.material = m.material.clone(); m.material.userData.c0 = m.material.color.clone(); V3.paint.push(m.material); if(k==='truck'){ m.material.map = null; m.material.metalness = .5; m.material.roughness = .35; m.material.color = new T.Color(0xc4161f); m.material.userData.c0 = m.material.color.clone(); } }
         if(!sp.wm.test(mn)) continue;
@@ -1947,6 +1946,7 @@ async function v3Load(k){
         if(bd < .9) piv[best].attach(m);
       }
       if(k==='sport'){ const belly = new T.Mesh(new T.BoxGeometry(1.55,.03,3.9), new T.MeshStandardMaterial({color:0x08090c, roughness:.9})); belly.position.set(0,.2,-.15); g.add(belly); }
+      if(sp.fill){ const f = sp.fill, fm = new T.Mesh(new T.BoxGeometry(f[0],f[1],f[2]), new T.MeshStandardMaterial({color:0x07090c, roughness:.6})); fm.position.set(0, f[3], f[4]); g.add(fm); }
       if(sp.wf){ const extra = await v3Wheels(T, GLd, sp, g); extra.forEach(w => piv.push(w)); }
       if(sp.tail){ const tm = new T.MeshStandardMaterial({color:0xff2020, emissive:0xff0000, emissiveIntensity:1}); V3.red.push(tm); for(const sx of [-1,1]){ const t = new T.Mesh(new T.BoxGeometry(sp.tsz ? sp.tsz[0] : .3, sp.tsz ? sp.tsz[1] : .2, .06), tm); t.position.set(sx*(sp.tx != null ? sp.tx : .9), sp.ty != null ? sp.ty : sp.lift+.5, sp.tz != null ? sp.tz : -4.14); g.add(t); } }
       { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
