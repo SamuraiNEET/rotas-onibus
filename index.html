@@ -58,6 +58,8 @@ button[disabled]{opacity:.45}
 #sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .card{background:var(--panel2);border-radius:14px;padding:12px;margin-bottom:10px}
 .card .top{display:flex;align-items:center;gap:12px}
+.lbadge{flex:none;display:flex;align-items:center;gap:5px;background:#fff;color:#0b1b3a;border-radius:7px;padding:4px 8px 3px;border-bottom:4px solid var(--c);font:800 15px/1.1 system-ui,sans-serif;box-shadow:0 1px 4px #0006;max-width:112px}
+.lbadge svg{width:17px;height:17px;fill:#0b1b3a;flex:none}.lbadge b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:14px;height:14px;border-radius:50%;flex:none}
 .meta{flex:1;min-width:0}
 .meta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -70,8 +72,8 @@ button[disabled]{opacity:.45}
 select{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:44px}
 #nextRow label{display:block;color:var(--muted);font-size:14px;margin:10px 0 6px}
 input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
-.swatches{display:flex;gap:10px;margin:12px 0}
-.swatches label{position:relative;width:34px;height:34px}
+.swatches{display:flex;flex-wrap:nowrap;gap:6px;margin:12px 0}
+.swatches label{position:relative;flex:1 1 0;min-width:0;max-width:34px;aspect-ratio:1}
 .swatches input{position:absolute;opacity:0;inset:0;margin:0}
 .swatches span{display:block;width:100%;height:100%;border-radius:50%;border:3px solid transparent}
 .swatches input:checked+span{border-color:#fff}
@@ -132,7 +134,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .ic-box img{max-height:56px;max-width:100%;object-fit:contain}
 .ic-dot{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0008}
 .swatches{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
-.swatches button{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
+.swatches button{width:31px;height:31px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
 .swatches button.on{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
 .swatches input[type=color]{position:static;opacity:1;inset:auto;width:44px;height:38px;border:0;border-radius:10px;background:none;padding:0}
 .tgl{position:relative;display:flex;justify-content:center;margin:12px 0;cursor:pointer}
@@ -145,7 +147,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .selrow{display:flex;gap:10px;align-items:center}.selrow select{flex:1;min-width:0}
 .dotc{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0008}
 #colPop{position:fixed;z-index:1300;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 30px #000a;max-width:calc(100vw - 20px)}
-#colPop .swatches{margin:0}
+#colPop .swatches{margin:0;gap:5px}
 .me.dir b{display:block}
 .leaflet-container{font-family:var(--font)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
@@ -414,7 +416,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 'use strict';
 /* ========== utilidades ========== */
 const $ = s => document.querySelector(s);
-const COLORS = ['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#c084fc','#2dd4bf'];
+const COLORS = ['#2f6fe0','#ffc928','#b5472e','#2fb457','#e0202a','#f6a69c','#9aa3ad','#d6248a','#7fd0f7'];   /* azul, amarelo, vermelho-tijolo, verde, vermelho, salmão, cinza, magenta, azul-claro */
 const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
@@ -919,8 +921,8 @@ function renderList(){
     const open = openLine===g.key;
     return `<div class="card line" data-line="${esc(g.key)}">
       <div class="top">
-        <span class="dot" style="background:${g.items[0].color}"></span>
-        <div class="meta"><strong>${esc(g.name)}</strong><small>${g.items.length} rota${g.items.length>1?'s':''}</small></div>
+        <span class="lbadge" style="--c:${g.items[0].color}"><svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v5h14V5H5zm2 8a1.3 1.3 0 1 0 0 2.6A1.3 1.3 0 0 0 7 13zm10 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg><b>${esc(g.name)}</b></span>
+        <div class="meta"><strong>${esc(g.items[0].label || g.name)}</strong><small>${g.items.length} rota${g.items.length>1?'s':''}</small></div>
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
@@ -929,7 +931,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 117</p>`;
+    <p class="ver">Versão 118</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -2179,7 +2181,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '117';
+const APP_VER = '118';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
