@@ -63,7 +63,7 @@
     'e marque no mapa os pontos por onde o ônibus passa, ou em':'y marca en el mapa los puntos por donde pasa el autobús, o en',
     'para o app desenhar enquanto você anda a linha.':'para que la app dibuje mientras haces la línea.',
     'Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em':'No se encontró ninguna línea. Para publicar la tuya, abre la línea en Mis líneas y toca en',
-    'Número ou nome (ex.: 313)':'Número o nombre (ej.: 313)', 'Número da linha (ex.: 313)':'Número de la línea (ej.: 313)',
+    'Título':'Título', 'Rota (ex.: T. Aero Rancho - T. General Osório)':'Ruta (ej.: T. Aero Rancho - T. General Osório)', 'Início (ex.: Terminal)':'Inicio (ej.: Terminal)', 'Fim (ex.: Bairro)':'Fin (ej.: Barrio)', 'Número ou nome (ex.: 313)':'Número o nombre (ej.: 313)', 'Número da linha (ex.: 313)':'Número de la línea (ej.: 313)',
     'Nome da rota (ex.: T. Aero Rancho - via Centro)':'Nombre de la ruta (ej.: T. Aero Rancho - vía Centro)', 'Nome do ponto A (ex.: T. Aero Rancho)':'Nombre del punto A (ej.: T. Aero Rancho)',
     'Linha salva.':'Línea guardada.', 'Linha corrompida.':'Línea dañada.', 'Linha grande demais para publicar.':'Línea demasiado grande para publicar.',
     'Publicação substituída.':'Publicación reemplazada.', 'Adicione a linha, edite e depois toque aqui para substituir.':'Agrega la línea, edítala y luego toca aquí para reemplazar.',

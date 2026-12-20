@@ -61,7 +61,7 @@ button[disabled]{opacity:.45}
 .card.line .top button[data-lact=open]{background:transparent;border:0;box-shadow:none;padding:0 2px;min-width:22px;width:22px;color:#c8d3e3;font-size:18px}
 .navgo{display:grid;place-items:center;width:52px;padding:0;min-height:46px}.navgo svg{display:block;filter:drop-shadow(0 1px 1px #0005)}
 .card.line .top button[data-cat=open]{background:transparent;border:0;box-shadow:none;padding:0 2px;min-width:22px;width:22px;color:#c8d3e3;font-size:18px}
-.rt{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #ffffff14}.rt .meta{flex:1;min-width:0}.rt strong{font-size:14px}.rt .ci{min-height:40px;width:44px;padding:0}.rt .got{width:44px;text-align:center;color:#3ddc97;font-size:20px}
+.rt{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #ffffff14}.rt .meta{flex:1;min-width:0}.rt strong{font-size:14px}.rt{gap:clamp(6px,2vw,10px)}.rt .ci{min-height:0;height:clamp(34px,9.5vw,40px);width:clamp(38px,10.5vw,44px);padding:0;border-radius:10px}.rt .ci svg{width:clamp(17px,5vw,21px);height:clamp(17px,5vw,21px)}.rt .got{width:clamp(38px,10.5vw,44px);text-align:center;color:#3ddc97;font-size:20px}
 .lrow{display:flex;gap:8px;align-items:stretch}.lrow input{flex:1;min-width:0}
 .icsel{display:flex;gap:4px}.icsel button{width:42px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px;background:#ffffff0d;border:2px solid transparent}.icsel button svg{width:22px;height:22px;fill:#aab6c8}.icsel button.on{border-color:var(--accent);background:#ffb2201f}.icsel button.on svg{fill:#fff}
 .lbadge{flex:none;display:flex;align-items:center;gap:6px;background:#fff;color:#0b1b3a;border-radius:10px;padding:9px 9px 6px;border-bottom:6px solid var(--c);font:800 21px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px #0006;max-width:140px;min-width:0}
@@ -188,9 +188,9 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 #sheet.dragging{transition:none}
 #grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
-.cicons{gap:10px;flex-wrap:nowrap}
-.cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(44px,13vw,54px);height:clamp(44px,13vw,54px);min-width:0;padding:0;border-radius:12px}
-.cicons .ci svg{width:clamp(20px,6vw,24px);height:clamp(20px,6vw,24px)}
+.cicons{gap:clamp(6px,2vw,10px);flex-wrap:nowrap}
+.cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(38px,10.5vw,44px);height:clamp(34px,9.5vw,40px);min-width:0;padding:0;border-radius:10px}
+.cicons .ci svg{width:clamp(17px,5vw,21px);height:clamp(17px,5vw,21px)}
 .cicons .ci.del{color:#fff;background:#d6342f;border:0}
 .cicons .ci.del.danger{background:#a11d1a;font-size:11px;font-weight:700}
 .card.line>.top .meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
@@ -206,9 +206,9 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 .lanes .lb .ar{position:relative;display:flex;width:100%;justify-content:center}
 .lanes .lb.l .ar{justify-content:flex-start;padding-left:9px}.lanes .lb.r .ar{justify-content:flex-end;padding-right:9px}
 .lanes .lb.on{border-color:#ffb020;background:#2a3348}
-.cicons{gap:10px;flex-wrap:nowrap}
-.cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(44px,13vw,54px);height:clamp(44px,13vw,54px);min-width:0;padding:0;border-radius:12px}
-.cicons .ci svg{width:clamp(20px,6vw,24px);height:clamp(20px,6vw,24px)}
+.cicons{gap:clamp(6px,2vw,10px);flex-wrap:nowrap}
+.cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(38px,10.5vw,44px);height:clamp(34px,9.5vw,40px);min-width:0;padding:0;border-radius:10px}
+.cicons .ci svg{width:clamp(17px,5vw,21px);height:clamp(17px,5vw,21px)}
 .cicons .ci.del{color:#fff;background:#d6342f;border:0}
 .cicons .ci.del.danger{background:#a11d1a;font-size:11px;font-weight:700}
 .card.line>.top .meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
@@ -944,7 +944,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 126</p>`;
+    <p class="ver">Versão 127</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1121,10 +1121,10 @@ function renderEdit(){
   sheet.innerHTML = `
     <header><h1>${edit.id?'Editar linha':'Nova linha'}</h1></header>
     <label class="lbl" for="eLine">Linha</label>
-    <div class="lrow"><div class="icsel" role="radiogroup" aria-label="Ícone">${[['home','Casa'],['bus','Ônibus'],['pin','Alfinete']].map(([k,n]) => `<button type="button" class="${(edit.icon||'bus')===k?'on':''}" data-lic="${k}" role="radio" aria-checked="${(edit.icon||'bus')===k}" aria-label="${n}" title="${n}">${LICONS[k]}</button>`).join('')}</div><input type="text" id="eLine" list="lineList" placeholder="Número ou nome (ex.: 313)" value="${esc(edit.line)}" maxlength="40"></div>
+    <div class="lrow"><div class="icsel" role="radiogroup" aria-label="Ícone">${[['home','Casa'],['bus','Ônibus'],['pin','Alfinete']].map(([k,n]) => `<button type="button" class="${(edit.icon||'bus')===k?'on':''}" data-lic="${k}" role="radio" aria-checked="${(edit.icon||'bus')===k}" aria-label="${n}" title="${n}">${LICONS[k]}</button>`).join('')}</div><input type="text" id="eLine" list="lineList" placeholder="Título" aria-label="Título" value="${esc(edit.line)}" maxlength="40"></div>
     <datalist id="lineList">${groupLines().map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>
-    <input type="text" id="eLabel" placeholder="Nome da rota (ex.: T. Aero Rancho - via Centro)" value="${esc(edit.label)}" maxlength="60" aria-label="Nome da rota" style="margin-top:8px">
-    <div class="stoprow"><input type="text" id="eNA" placeholder="Nome do ponto A (ex.: T. Aero Rancho)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Nome do ponto A"><input type="text" id="eNB" placeholder="Nome do ponto B" value="${esc(edit.nameB)}" maxlength="40" aria-label="Nome do ponto B"></div>
+    <input type="text" id="eLabel" placeholder="Rota (ex.: T. Aero Rancho - T. General Osório)" value="${esc(edit.label)}" maxlength="60" aria-label="Rota" style="margin-top:8px">
+    <div class="stoprow"><input type="text" id="eNA" placeholder="Início (ex.: Terminal)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Início"><input type="text" id="eNB" placeholder="Fim (ex.: Bairro)" value="${esc(edit.nameB)}" maxlength="40" aria-label="Fim"></div>
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <label class="switch"><input type="checkbox" id="eSnap" ${edit.snap?'checked':''}> Ajustar o desenho às ruas</label>
     <div id="drawRow"><label class="lbl">Ao tocar no mapa</label><div class="seg"><button id="dRuas" class="${edit.nextFree?'':'on'}">Seguir as ruas</button><button id="dLivre" class="${edit.nextFree?'on':''}">Desenho livre</button></div></div>
@@ -2198,7 +2198,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '126';
+const APP_VER = '127';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
