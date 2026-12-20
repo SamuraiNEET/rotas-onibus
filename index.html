@@ -160,6 +160,15 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .stoprow{display:flex;gap:8px;margin-top:8px}
 .stoprow input{flex:1;min-width:0}
 .stoprow button{flex:none;min-width:44px;padding:0}
+.bsp{position:absolute;width:var(--bsz,44px);height:var(--bsz,44px);left:calc(var(--bsz,44px)/-2);top:calc(var(--bsz,44px)/-2);transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1));transition:transform .6s linear}
+.bsp img,.bsp canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.bsp img{transform:rotate(var(--r,0deg));filter:drop-shadow(0 2px 3px #000a)}.bsp canvas{display:none}.bsp.rdy img{display:none}.bsp.rdy canvas{display:block}
+.bsp::before{content:'';position:absolute;inset:-70%;border-radius:50%;background:radial-gradient(circle,#ffd98acc 0%,#ffcf7a55 32%,#ffc86600 66%);mix-blend-mode:screen;opacity:0;transition:opacity .8s;pointer-events:none}
+body.night .bsp::before{opacity:.85}
+.bsp.y canvas,.bsp.y img{filter:drop-shadow(0 0 3px #1fa971) drop-shadow(0 0 7px #1fa971aa)}.bsp.n{opacity:.45;filter:grayscale(1)}
+.rotk{width:30px;height:30px;border-radius:50%;background:#ffb21e;border:3px solid #fff;box-shadow:0 2px 8px #000a;display:grid;place-items:center;color:#10161f;font:700 17px/1 system-ui;touch-action:none}
+.rotrow{display:flex;gap:6px;margin:4px 0}.rotrow button{flex:1;padding:8px 2px}
+.rotk{width:30px;height:30px;border-radius:50%;background:#ffb21e;border:3px solid #fff;box-shadow:0 2px 8px #000a;display:grid;place-items:center;color:#10161f;font:700 17px/1 system-ui;touch-action:none}
 .stp{width:24px;height:24px;border-radius:7px;background:#2f7bff;border:2px solid #fff;display:grid;place-items:center;box-shadow:0 1px 6px #0008}
 .stp.y{background:#1fa971}.stp.n{background:#667;opacity:.55}
 .stp svg{width:14px;height:14px;fill:#fff}
@@ -409,7 +418,8 @@ const COLORS = ['#ffb020','#3ddc97','#4da3ff','#ff6b6b','#c084fc','#2dd4bf'];
 const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
-const stopIcon = st => L.divIcon({className:'', iconSize:[24,24], iconAnchor:[12,12], html:'<div class="stp' + (st===1 ? ' y' : st===0 ? ' n' : '') + '"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/></svg></div>'});
+const stopRot = s => s && s.rot!==undefined ? s.rot : (s && s.b!==undefined ? (s.b+270)%360 : 0);   /* frente do abrigo para a rua (lado esquerdo do sentido) */
+const stopIcon = (st, s) => L.divIcon({className:'', iconSize:[0,0], html:'<div class="bsp' + (st===1 ? ' y' : st===0 ? ' n' : '') + '"' + (s ? ' data-id="' + s.id + '"' : '') + ' style="--r:' + Math.round(stopRot(s)-180) + 'deg"><img src="icones/ponto.png" alt="" draggable="false"><canvas width="256" height="256"></canvas></div>'});
 const TURN = {
   'straight':   {g:'Seguir', icon:'↑', label:'Em frente', text:'Siga em frente'},
   'keep-left':  {g:'Seguir', icon:'⇖', label:'Mantenha-se à esquerda', text:'Mantenha-se à esquerda'},
@@ -516,7 +526,7 @@ function bearing(a,b){
 const angDiff = (a,b) => { const d=Math.abs(a-b)%360; return d>180 ? 360-d : d; };
 const cardinal = b => ['norte','nordeste','leste','sudeste','sul','sudoeste','oeste','noroeste'][Math.round(b/45)%8];
 function nearStop(lat,lng,maxM,b){ return stopsLib.find(s => hav([s.lat,s.lng],[lat,lng])<=maxM && (b===undefined || s.b===undefined || angDiff(s.b,b)<75)); }
-function addToLib(s){ if(nearStop(s.lat,s.lng,12,s.b)) return false; const o={id:s.id||uid(), name:s.name||'Ponto', lat:s.lat, lng:s.lng}; if(s.b!==undefined) o.b=s.b; stopsLib.push(o); return true; }
+function addToLib(s){ if(nearStop(s.lat,s.lng,12,s.b)) return false; const o={id:s.id||uid(), name:s.name||'Ponto', lat:s.lat, lng:s.lng}; if(s.b!==undefined) o.b=s.b; if(s.rot!==undefined) o.rot=s.rot; stopsLib.push(o); return true; }
 if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s => addToLib(s))); saveStops(); pref.set('stopsMig','1'); }
 
 /* ========== mapa ========== */
@@ -627,6 +637,7 @@ const zvOf = z => z > 17 ? 1 + (z-17)*.3 : Math.max(.28, Math.min(1, (z-11)/6));
 function zoomScale(){
   const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(map.getZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(2));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
+  m.style.setProperty('--bsz', Math.max(44, Math.min(250, 6.4/mpp)).toFixed(0) + 'px');
   m.style.setProperty('--bm', (Math.min(70, Math.max(16, 13/mpp))/zv).toFixed(1) + 'px');                         /* cone de ~13 m (mínimo visível) */
   lightLen();
 }
@@ -663,8 +674,25 @@ function stopsForFocus(list){
   });
   return [...out.values()];
 }
+const stopMk = {}; let knob = null;
+function paintStop(s){ const m = stopMk[s.id], el = m && m.getElement(); const b = el && el.querySelector('.bsp'); if(b){ b.style.setProperty('--r', Math.round(stopRot(s)-180) + 'deg'); b._k = ''; } }
+function hideKnob(){ if(knob){ map.removeLayer(knob); knob = null; } }
+/* alça de giro: só aparece ao tocar no ponto (ou logo depois de colocá-lo); arraste com o dedo para girar livremente */
+function showKnob(s, m){
+  hideKnob();
+  const R = () => Math.max(44, Math.min(250, 6.4/(156543.03*Math.cos(s.lat*Math.PI/180)/Math.pow(2, map.getZoom()))))/2 + 18;
+  const pos = () => { const p = map.latLngToLayerPoint([s.lat,s.lng]), a = stopRot(s)*Math.PI/180, r = R(); return map.layerPointToLatLng(L.point(p.x + Math.sin(a)*r, p.y - Math.cos(a)*r)); };
+  knob = L.marker(pos(), {draggable:true, zIndexOffset:2000, icon:L.divIcon({className:'', iconSize:[30,30], iconAnchor:[15,15], html:'<div class="rotk">⟳</div>'})}).addTo(map);
+  knob.on('drag', () => { const p = map.latLngToLayerPoint([s.lat,s.lng]), q = map.latLngToLayerPoint(knob.getLatLng()); s.rot = Math.round((Math.atan2(q.x-p.x, -(q.y-p.y))*180/Math.PI + 360) % 360); paintStop(s); });
+  knob.on('dragend', () => { saveStops(); knob.setLatLng(pos()); });
+}
+function turnStop(s, delta){ s.rot = Math.round((stopRot(s) + delta + 360) % 360); saveStops(); paintStop(s); const m = stopMk[s.id]; if(m && knob) showKnob(s, m); }
+/* comando para girar: window.girarPonto(id, 'esquerda' | 'direita' | 'frente' | 'tras' | graus) */
+window.girarPonto = (id, cmd) => { const s = stopsLib.find(x => x.id===id); if(!s) return false;
+  if(typeof cmd==='number') s.rot = ((cmd%360)+360)%360; else if(cmd==='esquerda') s.rot = (stopRot(s)+270)%360; else if(cmd==='direita') s.rot = (stopRot(s)+90)%360; else if(cmd==='tras') s.rot = (stopRot(s)+180)%360; else if(cmd==='auto') delete s.rot; else return false;
+  saveStops(); paintStop(s); return true; };
 function drawStopsLayer(){
-  stopsLayer.clearLayers();
+  stopsLayer.clearLayers(); hideKnob();
   if(!showStops || !['list','combo','edit','det'].includes(view)) return;
   const editing = view==='edit' && edit && edit.mode==='stops';
   let list;
@@ -674,10 +702,11 @@ function drawStopsLayer(){
     (edit.recent||[]).forEach(id => { const st = stopsLib.find(x => x.id===id); if(st && !list.includes(st)) list.push(st); });
   } else list = stopsForFocus(stopFocus);
   list.forEach(s => {
-    const m = L.marker([s.lat,s.lng], {icon:stopIcon(editing ? (edit.sel||{})[s.id] : undefined), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
+    const m = L.marker([s.lat,s.lng], {icon:stopIcon(editing ? (edit.sel||{})[s.id] : undefined, s), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
     if(editing){
-      m.on('dragend', () => { const ll=m.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; saveStops(); });
-      m.on('click', () => openStopPopup(s, m));
+      stopMk[s.id] = m;
+      m.on('dragstart', hideKnob); m.on('dragend', () => { const ll=m.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; saveStops(); });
+      m.on('click', () => { openStopPopup(s, m); showKnob(s, m); });
     } else if(view==='list') m.bindPopup(esc(s.name), {closeButton:false, offset:[0,-8]});
   });
 }
@@ -691,6 +720,11 @@ function openStopPopup(s, m){
   const info = document.createElement('div'); info.className='sinfo';
   info.textContent = s.b===undefined ? 'Vale para qualquer sentido' : `Sentido: ${Math.round(s.b)}° (${cardinal(s.b)})`;
   box.append(info, inp, ok);
+  const rot = document.createElement('div'); rot.className = 'rotrow';
+  [['⟲ 90°',-90],['‹ 15°',-15],['15° ›',15],['90° ⟳',90]].forEach(([t,d]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => turnStop(s, d); rot.append(b); });
+  const q0 = document.createElement('div'); q0.className = 'sinfo'; q0.textContent = 'Girar o ponto (ou arraste a alça ⟳ no mapa)';
+  box.append(q0, rot);
+  if(s.rot!==undefined){ const au = document.createElement('button'); au.textContent = 'Giro automático (frente para a rua)'; au.onclick = () => { delete s.rot; saveStops(); paintStop(s); const m2 = stopMk[s.id]; if(m2 && knob) showKnob(s, m2); }; box.append(au); }
   const eg = edit && (edit.geometry.length>1 ? edit.geometry : edit.points);
   if(eg && eg.length>1 && project(eg, cumulative(eg), [s.lat,s.lng], 0, eg.length-1).d<=40){
     const cur = (edit.sel||{})[s.id], q = document.createElement('div'); q.className='sinfo';
@@ -894,7 +928,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 114</p>`;
+    <p class="ver">Versão 115</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1181,7 +1215,7 @@ function drawEdit(){
     });
   });
 }
-let lastPopupClose=0; map.on('popupclose', () => { lastPopupClose=Date.now(); });
+let lastPopupClose=0; map.on('popupclose', () => { lastPopupClose=Date.now(); hideKnob(); });
 map.on('click', e => {
   if(view!=='edit' || !edit) return;
   if(Date.now()-lastPopupClose<400) return;
@@ -1192,7 +1226,7 @@ map.on('click', e => {
     if(nearStop(lat,lng,12,b)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat, lng}; if(b!==undefined) s.b=b;
     else toast('Ponto sem sentido. Desenhe o trajeto antes para o app saber o sentido.', 4500);
-    stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); if(b!==undefined) edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); return;
+    stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); if(b!==undefined) edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); if(stopMk[s.id]) showKnob(s, stopMk[s.id]); return;
   }
   if(edit.mode==='checks'){
     const g = edit.geometry.length>1 ? edit.geometry : edit.points;
@@ -1413,7 +1447,7 @@ function startNav(r, quiet, combo){
   nav.done = L.polyline([], {color:'#8190a3', weight:6, opacity:.8, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
   const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
   mk(g[0],'A'); mk(g.at(-1),'B');
-  nav.stopGrp = L.layerGroup(nav.stops.map(s => L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false})));
+  nav.stopGrp = L.layerGroup(nav.stops.map(s => L.marker([s.lat,s.lng], {icon:stopIcon(undefined, s), interactive:false})));
   if(showStops) nav.stopGrp.addTo(navLayer);
   nav.targets.filter(t => !t.final).forEach(t => L.marker([t.lat,t.lng], {icon:checkIcon(), interactive:false}).addTo(navLayer));
   (r.turns||[]).forEach(t => L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:false}).addTo(navLayer));
@@ -1834,7 +1868,7 @@ function renderRec(){
     const bs = b===undefined ? undefined : Math.round(b);
     if(nearStop(me.lat, me.lng, 12, bs)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat:me.lat, lng:me.lng}; if(bs!==undefined) s.b = bs;
-    stopsLib.push(s); saveStops(); L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false}).addTo(navLayer);
+    stopsLib.push(s); saveStops(); L.marker([s.lat,s.lng], {icon:stopIcon(undefined, s), interactive:false}).addTo(navLayer);
     toast('Ponto de ônibus marcado.'); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
   };
   $('#rPause').onclick = () => { rc.paused = !rc.paused; $('#rPause').textContent = rc.paused ? 'Continuar' : 'Pausar'; };
@@ -2044,6 +2078,62 @@ function v3Loop(ts){
 }
 v3Kick();
 
+/* ===== pontos de ônibus em 3D: modelo fixo no chão (gira com o mapa), sombra e 2 lâmpadas que acendem à noite ===== */
+const ST3 = {loading:false, ready:false, cache:new Map()};
+async function st3Load(){
+  if(ST3.loading) return; ST3.loading = true;
+  try{
+    const T = V3.T || (V3.T = await import('three'));
+    const [{GLTFLoader}, {MeshoptDecoder}, {RoomEnvironment}] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/environments/RoomEnvironment.js')]);
+    const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:true}); ren.setPixelRatio(1); ren.setSize(S, S, false); ren.setClearColor(0,0); ren.shadowMap.enabled = true; ren.toneMapping = T.ACESFilmicToneMapping;
+    const sc = new T.Scene(); sc.environment = new T.PMREMGenerator(ren).fromScene(new RoomEnvironment(), .04).texture;
+    const hemi = new T.HemisphereLight(0x9fb4e0, 0x2a2d38, .8), key = new T.DirectionalLight(0xfff1dd, 1.7); key.position.set(-4,8,-3); key.castShadow = true; key.shadow.mapSize.set(512,512);
+    Object.assign(key.shadow.camera, {left:-5,right:5,top:5,bottom:-5,near:1,far:30}); sc.add(hemi, key);
+    const gr = new T.Mesh(new T.PlaneGeometry(30,30), new T.ShadowMaterial({opacity:.55})); gr.rotation.x = -Math.PI/2; gr.receiveShadow = true; sc.add(gr);
+    const gl = await new Promise((ok, no) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load('models/ponto.glb', ok, undefined, no); });
+    const root = gl.scene, box = new T.Box3().setFromObject(root), c = box.getCenter(new T.Vector3()), piv = new T.Group();
+    root.position.set(-c.x, 0, -c.z); piv.add(root); sc.add(piv); root.traverse(o => { if(o.isMesh){ o.castShadow = true; } });
+    /* 2 lâmpadas sob o teto */
+    const tx = (() => { const q = document.createElement('canvas'); q.width = q.height = 64; const x = q.getContext('2d'), g = x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,240,200,1)'); g.addColorStop(.25,'rgba(255,214,140,.55)'); g.addColorStop(1,'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0,0,64,64); return new T.CanvasTexture(q); })();
+    /* luminária de teto (modelo) no centro, virada para baixo */
+    const lg = await new Promise((ok, no) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load('models/luz.glb', ok, undefined, no); });
+    const fix = lg.scene, em = []; fix.rotation.y = Math.PI/2; fix.position.set(0, 2.42-.53, -.02); fix.traverse(o => { if(o.isMesh){ o.castShadow = false; em.push(o.material); } }); piv.add(fix);
+    const halo = new T.Sprite(new T.SpriteMaterial({map:tx, blending:T.AdditiveBlending, depthTest:false, depthWrite:false, transparent:true})); halo.scale.set(3.4,1.5,1); halo.position.set(0, 2.1, 0); halo.renderOrder = 20;
+    const pool = new T.Mesh(new T.PlaneGeometry(6,3.2), new T.MeshBasicMaterial({map:tx, blending:T.AdditiveBlending, depthTest:false, depthWrite:false, transparent:true})); pool.rotation.x = -Math.PI/2; pool.position.y = .02; pool.renderOrder = 19;
+    const pl = new T.PointLight(0xffe0a6, 0, 7, 2); pl.position.set(0, 1.7, 0); piv.add(halo, pool, pl);
+    const lamps = [{em, halo, pool, pl}];
+    const W = 6.4, cam = new T.OrthographicCamera(-W/2, W/2, W/2, -W/2, .1, 100);
+    ST3.render = (yaw, elDeg, lamp) => {
+      const k = Math.round(yaw/4)*4 + '|' + elDeg + '|' + lamp;
+      let hit = ST3.cache.get(k); if(hit){ ST3.cache.delete(k); ST3.cache.set(k, hit); return hit; }
+      const night = lamp >= 1;
+      hemi.intensity = night ? .28 : .8; key.intensity = night ? .45 : 1.7; sc.environmentIntensity = night ? .12 : .45; gr.material.opacity = night ? .3 : .55;
+      lamps.forEach(l => { l.em.forEach(m => m.emissiveIntensity = .15 + 2.6*lamp); l.halo.material.opacity = lamp*.55; l.pool.material.opacity = lamp*.5; l.pl.intensity = lamp*6; });
+      piv.rotation.y = -(Math.round(yaw/4)*4)*Math.PI/180;
+      const e = elDeg*Math.PI/180; cam.position.set(0, Math.sin(e)*30, -Math.cos(e)*30); cam.lookAt(0, 1.0, 0); cam.updateProjectionMatrix();
+      ren.render(sc, cam);
+      hit = document.createElement('canvas'); hit.width = hit.height = S; hit.getContext('2d').drawImage(cv, 0, 0);
+      ST3.cache.set(k, hit); if(ST3.cache.size > 160) ST3.cache.delete(ST3.cache.keys().next().value);
+      return hit;
+    };
+    ST3.ready = true;
+  }catch(e){ ST3.loading = false; ST3.failed = (ST3.failed||0) + 1; }
+}
+function st3Paint(){
+  const els = document.querySelectorAll('.bsp[data-id]'); if(!els.length) return;
+  if(!ST3.ready){ if(!ST3.loading && !(ST3.failed>2)) st3Load(); return; }
+  const m = $('#map'), hd = parseFloat(m.style.getPropertyValue('--hd')) || 0, elDeg = $('#stage').classList.contains('tilt') ? 42 : 80, b = document.body.classList;
+  const lamp = b.contains('night') ? 1 : (b.contains('rain') || b.contains('cloudy') ? .35 : 0), W = innerWidth, H = innerHeight;
+  els.forEach(el => {
+    const r = el.getBoundingClientRect(); if(r.right < -80 || r.left > W+80 || r.bottom < -80 || r.top > H+80) return;
+    const s = stopsLib.find(x => x.id===el.dataset.id); if(!s) return;
+    const yaw = (((stopRot(s) - hd) % 360) + 360) % 360, k = Math.round(yaw/4) + '|' + elDeg + '|' + lamp; if(el._k === k) return; el._k = k;
+    const cv = el.querySelector('canvas'), src = ST3.render(yaw, elDeg, lamp), x = cv.getContext('2d'); x.clearRect(0,0,256,256); x.drawImage(src, 0, 0); el.classList.add('rdy');
+  });
+}
+setInterval(() => { if(!document.hidden) st3Paint(); }, 140);
+
 function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
 function openIcons(){
   $('#amT').textContent = 'Ícone'; setAv(false);
@@ -2084,7 +2174,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '114';
+const APP_VER = '115';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
