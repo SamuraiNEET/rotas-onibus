@@ -925,7 +925,7 @@ function renderList(){
     return `<div class="card line" data-line="${esc(g.key)}">
       <div class="top">
         <span class="lbadge" style="--c:${g.items[0].color}"><svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v5h14V5H5zm2 8a1.3 1.3 0 1 0 0 2.6A1.3 1.3 0 0 0 7 13zm10 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg><b>${esc(g.name)}</b></span>
-        <div class="meta"><strong>${esc(g.items[0].label || g.name)}</strong><small>${g.items.length} rota${g.items.length>1?'s':''}</small></div>
+        <div class="meta"><small style="font-size:14px">${g.items.length} rota${g.items.length>1?'s':''}</small></div>
         <button class="primary" data-lact="go">Seguir</button>
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
@@ -934,7 +934,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 122</p>`;
+    <p class="ver">Versão 123</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -2184,7 +2184,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '122';
+const APP_VER = '123';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2300,6 +2300,7 @@ let cat = {items:[], q:'', err:'', busy:false, last:null, more:false};
 const ICO_EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICO_PLUS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICO_TRASH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+function catColor(x){ if(x._c) return x._c; try{ const d = JSON.parse(x.data); x._c = (d.routes && d.routes[0] && d.routes[0].color) || COLORS[0]; }catch(e){ x._c = COLORS[0]; } return x._c; }
 async function renderCatalog(q, more){
   view='cat'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
   if(q!==undefined && !more) cat.q = q;
@@ -2308,7 +2309,7 @@ async function renderCatalog(q, more){
     sheet.innerHTML = `<div class="stick"><header><h1>Linhas</h1><div class="hdr-btns"><button id="cBack">Voltar</button></div></header>
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
-      ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top"><div class="meta"><strong>Linha ${esc(x.line)}</strong><small>${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div></div>
+      ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div></div>
         <div class="sub cicons"><button class="ghost ci" data-cat="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-cat="get" title="Adicionar linha" aria-label="Adicionar linha">${ICO_PLUS}</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + `<button class="ghost ci del" data-cat="del" title="Apagar" aria-label="Apagar">${ICO_TRASH}</button>` : ''}</div></div>`).join('')}
       ${cat.more && !cat.busy ? '<div class="row" style="margin-top:10px"><button id="cMore">Carregar mais linhas</button></div>' : ''}
       ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar em Linhas</b>.</p>' : ''}`;
