@@ -19,10 +19,10 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;color-scheme:dark}
-#stage{position:absolute;inset:0;overflow:hidden;background:#0b121b;perspective:760px;perspective-origin:50% 58%}
+#stage{position:absolute;inset:0;overflow:hidden;background:#0b121b;perspective:760px;perspective-origin:50% 62%}
 #map{position:absolute;inset:0;background:#0b121b}
 #stage.rot #map{inset:auto;width:250%;height:300%;left:-75%;top:-92%;transform-origin:50% 50%;transform:rotate(var(--rot,0deg));transition:transform .6s linear}
-#stage.rot.tilt #map{transform:rotateX(40deg) rotate(var(--rot,0deg))}
+#stage.rot.tilt #map{transform:rotateX(var(--tilt,52deg)) rotate(var(--rot,0deg))}
 #stage.tilt::after{content:'';position:absolute;left:0;right:0;top:0;height:22%;background:linear-gradient(#0b121b,#0b121b00);pointer-events:none;z-index:500}
 button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -268,6 +268,8 @@ body.brk .beams.v2 .tl{background:#ff7070;box-shadow:0 0 6px 3px rgba(255,60,60,
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
 #rain{position:absolute;inset:0;width:100%;height:100%;z-index:860;pointer-events:none;display:none}
 body.rain #rain{display:block}
+#rain3{position:absolute;inset:0;width:100%;height:100%;z-index:860;pointer-events:none;display:none}
+body.rain.m3d #rain3{display:block}body.m3d #rain{display:none!important}
 .wxm{display:none;font-size:13px;line-height:1.25;margin-top:5px}
 .wxm b{display:block;font-size:14px}
 .wxm span{display:block;font-weight:700;letter-spacing:.02em}
@@ -360,6 +362,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 </div>
 <div id="wxBar" class="wxm" hidden><b></b><span></span></div>
 <canvas id="rain" aria-hidden="true"></canvas>
+<canvas id="rain3" aria-hidden="true"></canvas>
 <div id="toast" role="status"></div>
 <button id="bLogin" hidden>Login</button>
 <div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
@@ -834,7 +837,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 88</p>`;
+    <p class="ver">Versão 89</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1529,7 +1532,7 @@ function navUpdate(){
   const r=nav.route, g=r.geometry, p=[me.lat,me.lng];
   let pr = projectNav(g, p);
   nav.idx=pr.i; nav.along=pr.along;
-  if(!nav.started){ nav.started=true; const v = pref.get('navview','head'); setNavView(['head','3d','north'].includes(v) ? v : 'head'); map.setView(p, 17, {animate:false}); }
+  if(!nav.started){ nav.started=true; const v = pref.get('navview','head'); setNavView(v==='north' ? 'north' : 'head'); map.setView(p, 17, {animate:false}); }
   {
     let tgt = null;
     if((me.speed||0)>2 && me.heading!=null && !isNaN(me.heading)) tgt = me.heading;
@@ -1608,9 +1611,12 @@ function resetStage(){
 }
 function setNavView(mode){
   if(!nav) return;
+  const m3 = document.body.classList.contains('m3d');
+  if(mode!=='north') mode = m3 ? '3d' : 'head';
   nav.mode = mode; pref.set('navview', mode);
   $('#stage').classList.toggle('rot', mode!=='north'); $('#stage').classList.toggle('tilt', mode==='3d');
-  $('#map').style.setProperty('--isy', mode==='3d' ? (1/Math.cos(40*Math.PI/180)).toFixed(3) : '1');
+  $('#map').style.setProperty('--tilt', '52deg');
+  $('#map').style.setProperty('--isy', mode==='3d' ? (1/Math.cos(52*Math.PI/180)).toFixed(3) : '1');
   map.options.touchZoom = mode==='north' ? true : 'center';
   if(mode==='north') map.dragging.enable(); else { map.dragging.disable(); nav.follow = true; $('#bLocate').classList.add('on'); }
   map.invalidateSize({animate:false});
@@ -1626,8 +1632,8 @@ function applyHeading(){
 }
 $('#bCompass').onclick = () => {
   if(!nav || !nav.started) return;
-  const order = ['head','3d','north'], next = order[(order.indexOf(nav.mode)+1) % 3];
-  setNavView(next); toast({head:'Rumo à frente (2D)', '3d':'Visão 3D', north:'Norte para cima'}[next]);
+  const nxt = nav.mode==='north' ? (document.body.classList.contains('m3d') ? '3d' : 'head') : 'north';
+  setNavView(nxt); toast({head:'Rumo à frente (2D)', '3d':'Visão 3D', north:'Norte para cima'}[nxt]);
 };
 
 /* ========== gravar o trajeto andando (como no ciclismo) ========== */
@@ -1838,17 +1844,18 @@ function applyAnim(){
   const m = animMode(); document.body.classList.toggle('m3d', m==='3d'); document.body.classList.toggle('m2d', m==='2d');
   const a = $('#b2d'), b = $('#b3d'); if(a) a.classList.toggle('on', m==='2d'); if(b) b.classList.toggle('on', m==='3d');
   if(a) a.setAttribute('aria-pressed', m==='2d'); if(b) b.setAttribute('aria-pressed', m==='3d');
+  try{ if(rainLvl) rainSet(rainLvl); }catch(e){}
+  try{ if(nav && nav.started) setNavView(nav.mode); }catch(e){}
 }
 function setAnim(m){ pref.set('anim', m); applyAnim(); }
 function animBody(){
   const m = animMode(), k = vehKind(), lamp = k==='dot' || k==='arrow';
-  return `<label class="opt"><span>Animação 2D<small>Poucos efeitos, economiza bateria</small></span><input type="checkbox" role="switch" id="paM2" ${m==='2d'?'checked':''}></label>
-    <label class="opt"><span>Animação 3D<small>Só veículos, com todos os efeitos</small></span><input type="checkbox" role="switch" id="paM3" ${m==='3d'?'checked':''}></label>
+  return `<label class="opt"><span>Animação 2D</span><input type="checkbox" role="switch" id="paM2" ${m==='2d'?'checked':''}></label>
+    <label class="opt"><span>Animação 3D</span><input type="checkbox" role="switch" id="paM3" ${m==='3d'?'checked':''}></label>
     <div style="height:1px;background:var(--line);margin:6px 0"></div>
     <label class="opt"><span>Dia e Noite Automático</span><input type="checkbox" role="switch" id="paAuto" ${tmode==='auto'?'checked':''}></label>
     <label class="opt ${lamp?'off':''}"><span>Farol</span><input type="checkbox" role="switch" id="paFarol" ${lamp?'disabled aria-disabled="true"':(pref.get('farol','1')==='1'?'checked':'')}></label>
-    <label class="opt"><span>Clima</span><input type="checkbox" role="switch" id="paClima" ${pref.get('clima','1')==='1'?'checked':''}></label>
-    ${m==='3d' ? '<p class="info" style="margin:8px 0 0">No 3D só aparecem veículos. A bolinha e a seta ficam no 2D.</p>' : ''}`;
+    <label class="opt"><span>Clima</span><input type="checkbox" role="switch" id="paClima" ${pref.get('clima','1')==='1'?'checked':''}></label>`;
 }
 function openAnim(){
   $('#apBody').innerHTML = animBody(); $('#animPop').hidden = false;
@@ -2161,7 +2168,8 @@ const rc2 = $('#rain'), rx = rc2.getContext('2d'); let drops = [], rainRaf = 0, 
 function rainSize(){ const d = devicePixelRatio || 1; rc2.width = Math.round(innerWidth*d); rc2.height = Math.round(innerHeight*d); rx.setTransform(d,0,0,d,0,0); }
 function rainSet(l){
   rainLvl = l; cancelAnimationFrame(rainRaf); rainRaf = 0; rx.clearRect(0,0,rc2.width,rc2.height);
-  if(!l) { drops = []; return; }
+  rain3Set(document.body.classList.contains('m3d') ? l : 0);
+  if(!l || document.body.classList.contains('m3d')) { drops = []; return; }
   rainSize(); const n = Math.round(innerWidth*innerHeight/ (l===2 ? 2600 : 7000));
   drops = Array.from({length:n}, () => ({x:Math.random()*innerWidth, y:Math.random()*innerHeight, v:(l===2?760:560)*(.8+Math.random()*.5), len:(l===2?20:13)*(.7+Math.random()*.7), a:(.45+Math.random()*.4)}));
   rainT = 0; rainRaf = requestAnimationFrame(rainTick);
@@ -2182,6 +2190,45 @@ function rainTick(ts){
   }
   rainRaf = requestAnimationFrame(rainTick);
 }
+/* chuva em 3D (three.js, carregado só quando o 3D está ligado e chovendo) */
+let r3 = null, r3Lvl = 0, r3Raf = 0, r3Load = null;
+function rain3Set(l){
+  r3Lvl = l;
+  if(!l){ cancelAnimationFrame(r3Raf); r3Raf = 0; if(r3) r3.ren.clear(); return; }
+  if(r3){ rain3Fill(); if(!r3Raf) r3Raf = requestAnimationFrame(rain3Tick); return; }
+  if(!r3Load) r3Load = import('https://unpkg.com/three@0.160.0/build/three.module.js').then(T => { rain3Init(T); if(r3Lvl){ rain3Fill(); r3Raf = requestAnimationFrame(rain3Tick); } }).catch(() => { r3Load = null; setAnim('2d'); toast('Não consegui carregar o 3D. Usando o 2D.'); });
+}
+function rain3Init(T){
+  const cv = $('#rain3'), ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:true}); ren.setClearColor(0,0);
+  const sc = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .1, 120); cam.position.set(0, 6, 4); cam.lookAt(0, 1.2, -16);
+  const MAX = 2200, pos = new Float32Array(MAX*6), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setDrawRange(0, 0);
+  const mat = new T.LineBasicMaterial({color:0xc3d7f5, transparent:true, opacity:.5}), lines = new T.LineSegments(g, mat); lines.frustumCulled = false; sc.add(lines);
+  const rg = new T.RingGeometry(.82, 1, 24); rg.rotateX(-Math.PI/2); const rips = [];
+  for(let i=0;i<45;i++){ const m = new T.Mesh(rg, new T.MeshBasicMaterial({color:0xc3d7f5, transparent:true, opacity:0, depthWrite:false})); m.visible = false; sc.add(m); rips.push({m, t:9}); }
+  r3 = {T, ren, sc, cam, pos, g, mat, lines, rips, drops:[], t:0, rt:0};
+  rain3Size();
+}
+function rain3Size(){ if(!r3) return; const d = Math.min(devicePixelRatio||1, 2); r3.ren.setPixelRatio(d); r3.ren.setSize(innerWidth, innerHeight, false); r3.cam.aspect = innerWidth/innerHeight; r3.cam.updateProjectionMatrix(); }
+function rain3Fill(){
+  const n = r3Lvl===2 ? 2000 : 800; r3.drops = Array.from({length:n}, () => ({x:(Math.random()-.5)*44, y:Math.random()*16, z:4-Math.random()*60, v:15+Math.random()*7}));
+  r3.g.setDrawRange(0, n*2); r3.mat.opacity = r3Lvl===2 ? .6 : .42; r3.t = 0;
+}
+function rain3Tick(ts){
+  r3Raf = 0; if(!r3 || !r3Lvl) return;
+  const dt = Math.min(.05, r3.t ? (ts-r3.t)/1000 : .016); r3.t = ts;
+  const night = document.body.classList.contains('night'), col = night ? 0xc3d7f5 : 0x4d6a92; r3.mat.color.setHex(col);
+  const P = r3.pos, wind = .22, len = r3Lvl===2 ? .09 : .065;
+  r3.drops.forEach((d,i) => {
+    d.y -= d.v*dt; d.x -= d.v*dt*wind;
+    if(d.y < 0){ d.y = 14 + Math.random()*3; d.x = (Math.random()-.5)*44; d.z = 4-Math.random()*60; if(Math.random() < .35){ const r = r3.rips.find(q => q.t >= 1); if(r){ r.t = 0; r.m.position.set(d.x, .02, d.z); r.m.visible = true; r.m.material.color.setHex(col); } } }
+    const k = i*6; P[k] = d.x; P[k+1] = d.y; P[k+2] = d.z; P[k+3] = d.x + d.v*len*wind; P[k+4] = d.y + d.v*len; P[k+5] = d.z;
+  });
+  r3.g.attributes.position.needsUpdate = true;
+  r3.rips.forEach(r => { if(r.t >= 1) return; r.t += dt/.7; if(r.t >= 1){ r.m.visible = false; return; } const s = .12 + r.t*.55; r.m.scale.set(s,1,s); r.m.material.opacity = (1-r.t)*.7; });
+  r3.ren.render(r3.sc, r3.cam);
+  r3Raf = requestAnimationFrame(rain3Tick);
+}
+addEventListener('resize', rain3Size);
 addEventListener('resize', () => { if(rainLvl) rainSet(rainLvl); });
 wxCheck();
 
