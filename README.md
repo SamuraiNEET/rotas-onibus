@@ -18,3 +18,15 @@ match /catalog/{id} {
     && (resource.data.fromUid == request.auth.uid || request.auth.token.email == 'SEU_EMAIL');
 }
 ```
+
+Sugestões de atualização (qualquer pessoa logada envia; só o administrador lê, aplica ou recusa):
+
+```
+match /suggestions/{id} {
+  allow read: if request.auth != null && request.auth.token.email == 'SEU_EMAIL';
+  allow create, update: if request.auth != null && request.resource.data.fromUid == request.auth.uid
+    && id.matches(request.auth.uid + '_.*');
+  allow delete: if request.auth != null
+    && (resource.data.fromUid == request.auth.uid || request.auth.token.email == 'SEU_EMAIL');
+}
+```
