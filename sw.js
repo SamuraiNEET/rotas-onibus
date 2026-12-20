@@ -1,4 +1,4 @@
-const APP = 'rotas-app-v97';
+const APP = 'rotas-app-v98';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'i18n.js', 'icon-192.png', 'icon-512.png'];
 const LIBS = ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'];
 
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
-  if (u.origin === location.origin || LIBS.includes(req.url)) {
+  if (u.origin === location.origin || LIBS.includes(req.url) || req.url.startsWith('https://unpkg.com/three@0.160.0/')) {
     e.respondWith((async () => {
       const c = await caches.open(APP), hit = await c.match(req, {ignoreSearch: true});
       const net = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => hit);
