@@ -211,10 +211,11 @@ body.m3d.farol.night .me .dim,body.m3d.farol.rain .me .dim{opacity:1}
 .me .dim.a{background:rgba(1,3,9,.72);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
 .me .dim.b{background:rgba(1,3,9,.55);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
 /* 3D: farol realista (mancha de luz suave na rua) no lugar do feixe amarelo do 2D */
-body.m3d .beams.v2 .lt{display:none}
-.me .pool{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 4px);width:calc(var(--ww,20px)*1.6 + var(--lh,40px)*1.5);height:calc(var(--lh,40px)*2.1);transform:translateX(-50%);pointer-events:none;z-index:0;display:none;opacity:0;transition:opacity .8s;mix-blend-mode:screen;background:radial-gradient(ellipse 50% 100% at 50% 100%,rgba(255,240,200,.62) 0%,rgba(255,236,190,.3) 40%,rgba(255,230,170,.1) 68%,transparent 85%);-webkit-mask-image:linear-gradient(to top,#000 0,#000 55%,transparent 100%);mask-image:linear-gradient(to top,#000 0,#000 55%,transparent 100%)}
-body.m3d.farol .me .pool{display:block;opacity:.3}
-body.m3d.farol.night .me .pool,body.m3d.farol.rain .me .pool,body.m3d.farol.cloudy .me .pool{opacity:1}
+/* o feixe antigo saiu: só a luz realista (vale no 2D e no 3D) */
+.beams.v2 .lt{display:none}
+.me .pool{position:absolute;left:50%;bottom:calc(50% + var(--fh,14px) - 4px);width:calc(var(--ww,20px)*1.5 + var(--lh,40px)*1.35);height:calc(var(--lh,40px)*2.3);transform:translateX(-50%);pointer-events:none;z-index:0;display:none;opacity:0;transition:opacity .8s;mix-blend-mode:screen;background:radial-gradient(ellipse 50% 100% at 50% 100%,rgba(255,246,220,.82) 0%,rgba(255,240,200,.45) 32%,rgba(255,232,175,.16) 62%,transparent 86%);-webkit-mask-image:linear-gradient(to top,#000 0,#000 50%,transparent 100%);mask-image:linear-gradient(to top,#000 0,#000 50%,transparent 100%)}
+body.farol .me .pool{display:block;opacity:.3}
+body.farol.night .me .pool,body.farol.rain .me .pool,body.farol.cloudy .me .pool{opacity:1}
 body.farol .beams{opacity:.4}
 body.farol.night .beams,body.farol.rain .beams,body.farol.cloudy .beams{opacity:1}
 /* farol (formato do desenho): feixe amarelo com entalhe + luz fraca nas laterais; lanterna e luz de freio atrás */
@@ -865,7 +866,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 93</p>`;
+    <p class="ver">Versão 94</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
