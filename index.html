@@ -151,7 +151,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
 .leaflet-popup-content{margin:8px;display:flex;flex-direction:column;gap:6px}
 .leaflet-popup-content button{min-height:40px;font-size:14px;white-space:nowrap}
-.dark-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.5) contrast(1.35) saturate(.6)}
+.dark-map.dkfb .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.5) contrast(1.35) saturate(.6)}
 .leaflet-control-attribution{font-size:10px!important}
 
 .seg{display:flex;gap:6px;margin:12px 0 4px;background:var(--panel2);padding:4px;border-radius:14px}
@@ -210,7 +210,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 body.m3d:not(.zooming) .me .dim{display:block}
 body.m3d.farol.night .me .dim{opacity:1}
 body.m3d.farol.rain:not(.night) .me .dim,body.m3d.farol.cloudy:not(.night) .me .dim{opacity:.16}
-body.dark-map.m3d.farol .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
+body.dark-map.dkfb.m3d.farol .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
 .me .dim.a{background:rgba(1,3,9,.5);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
 .me .dim.b{background:rgba(1,3,9,.3);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
 /* 3D: farol realista (mancha de luz suave na rua) no lugar do feixe amarelo do 2D */
@@ -360,6 +360,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .pal button.on{background:var(--accent);color:#1a1200;font-weight:700}
 .pal b{font-size:22px;line-height:1}.pal small{font-size:12px}
 .trn{width:26px;height:26px;border-radius:50%;background:#7c3aed;color:#fff;font-size:16px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 6px #0008;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zs,1));transition:transform .6s linear}
+.arh{position:absolute;left:-13px;top:-13px;overflow:visible;filter:none}
 .arr{width:0;height:0;border:6px solid transparent;border-bottom:12px solid #fff;margin:-6px 0 0 -6px;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000)}
 #eFree{margin-top:8px;width:100%}
 @media (min-width:820px){
@@ -521,6 +522,10 @@ const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catc
 const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:21}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:21, maxNativeZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+/* mapa da noite: estilo escuro com as ruas claras (CARTO Dark). Se não carregar, volta ao mapa normal escurecido por filtro. */
+const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {subdomains:'abcd', maxZoom:21, maxNativeZoom:20, attribution:'© OpenStreetMap © CARTO'});
+let darkErr = 0, darkOk = 0;
+darkTiles.on('tileload', () => { darkOk++; }); darkTiles.on('tileerror', () => { darkErr++; if(darkErr > 6 && !darkOk){ document.body.classList.add('dkfb'); applyTiles(); } });
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -541,6 +546,9 @@ applyFarol();
 function applyTiles(){
   const night = tmode==='night' || (tmode==='auto' && isNightCG());
   document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode);
+  { const useDark = night && !document.body.classList.contains('dkfb');
+    if(useDark){ if(!map.hasLayer(darkTiles)) map.addLayer(darkTiles); if(map.hasLayer(osm)) map.removeLayer(osm); }
+    else { if(!map.hasLayer(osm)) map.addLayer(osm); if(map.hasLayer(darkTiles)) map.removeLayer(darkTiles); } }
   /* sombra dos veículos: só de dia e com o sol acima do horizonte; direção e tamanho seguem a hora */
   const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5 && !wxLvl, rt = document.documentElement.style;
   document.body.classList.toggle('sun', sun);
@@ -590,12 +598,18 @@ function drawArrows(){
   if(!arrowSrc.length || view==='nav' || view==='rec') return;
   const mpp = 156543.03 * Math.cos(map.getCenter().lat*Math.PI/180) / Math.pow(2, map.getZoom());
   let step = Math.max(30, 110*mpp), total = arrowSrc.reduce((s,x) => s + (x.g.length>1 ? cumulative(x.g).at(-1) : 0), 0);
-  if(total/step > 160) step = total/160;
+  if(total/step > 90) step = total/90;
+  const Lm = Math.max(10, 38*mpp), NAVY = '#0c1670';
   arrowSrc.forEach(({g}) => {
     if(g.length<2) return; const cum = cumulative(g); let next = step/2;
     for(let i=1;i<g.length;i++) while(cum[i]>=next){
-      const t = (next-cum[i-1]) / ((cum[i]-cum[i-1]) || 1), a=g[i-1], b=g[i];
-      L.marker([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t], {interactive:false, keyboard:false, icon:L.divIcon({className:'', iconSize:[0,0], html:`<div class="arr" style="transform:rotate(${bearing(a,b).toFixed(0)}deg)"></div>`})}).addTo(arrowLayer);
+      const s1 = next, s0 = Math.max(0, s1 - Lm), pts = [pointAt(g, cum, s0)];
+      for(let j=1;j<g.length;j++) if(cum[j] > s0 && cum[j] < s1) pts.push(g[j]);
+      const tip = pointAt(g, cum, s1); pts.push(tip);
+      const back = pts.length > 1 ? pts.at(-2) : pts[0], bd = bearing(back, tip);
+      L.polyline(pts, {color:NAVY, weight:10, opacity:1, lineCap:'butt', lineJoin:'round', interactive:false}).addTo(arrowLayer);
+      L.polyline(pts, {color:'#fff', weight:5, opacity:1, lineCap:'butt', lineJoin:'round', interactive:false}).addTo(arrowLayer);
+      L.marker(tip, {interactive:false, keyboard:false, icon:L.divIcon({className:'', iconSize:[0,0], html:`<svg class="arh" width="26" height="26" viewBox="0 0 26 26" style="transform:rotate(${bd.toFixed(0)}deg)"><path d="M13 1.5 L24 22 L13 17 L2 22 Z" fill="#fff" stroke="${NAVY}" stroke-width="2.6" stroke-linejoin="round"/></svg>`})}).addTo(arrowLayer);
       next += step;
     }
   });
@@ -872,7 +886,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 106</p>`;
+    <p class="ver">Versão 107</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -2047,7 +2061,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '106';
+const APP_VER = '107';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
