@@ -1058,10 +1058,8 @@ function updateInfo(msg){
     el.innerHTML = `<b>${edit.turns.length} curva(s) marcada(s)</b>`;
     return;
   }
-  const n = edit.points.length, free = edit.snap && edit.nextFree ? ' <b>Desenho livre:</b> o app liga os pontos em linha reta, sem seguir a rua. Marque as curvas na aba Curvas.' : '';
-  if(n===0) el.innerHTML = 'Toque no mapa para marcar o <b>início</b> da linha, depois os pontos por onde o ônibus passa, até o <b>fim</b>.' + free;
-  else if(n===1) el.innerHTML = 'Agora toque nos próximos pontos do trajeto.' + free;
-  else el.innerHTML = `<b>${n} pontos</b> · ${fmtDist(edit.dist || cumulative(edit.geometry.length?edit.geometry:edit.points).at(-1))}. Toque no mapa para continuar, arraste um ponto para mover, toque num ponto para opções.` + free;
+  const n = edit.points.length;
+  el.innerHTML = n ? `<b>${n} pontos</b> · ${fmtDist(edit.dist || cumulative(edit.geometry.length?edit.geometry:edit.points).at(-1))}` : '';
   if(edit.longLeg!==null && edit.longLeg===n-1 && !edit.free[n-1]){
     el.innerHTML += `<br><b>O mapa deu uma volta grande para chegar neste ponto.</b> Se o ônibus vira direto, desenhe esse trecho livre.<button id="eFree">Desenhar este trecho livre</button>`;
     $('#eFree').onclick = () => { push(); edit.free[n-1] = true; recompute(); };
