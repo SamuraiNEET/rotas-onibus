@@ -894,7 +894,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 113</p>`;
+    <p class="ver">Versão 114</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1619,6 +1619,9 @@ function navUpdate(){
   const sh = q => [q[0]+lo[0], q[1]+lo[1]], pS = [p[0], p[1]];
   const upto = g.slice(0, nav.idx+1).map(sh); upto.push(pS);
   nav.done.setLatLngs(upto); nav.rest.setLatLngs([pS].concat(g.slice(nav.idx+1).map(sh)));
+  /* fora da via: tracejado até o ponto mais próximo da rota */
+  if(!nav.link) nav.link = L.polyline([], {color:'#fff', weight:4, opacity:.95, dashArray:'3 9', lineCap:'round', interactive:false}).addTo(navLayer);
+  nav.link.setLatLngs(tg[0]===0 && tg[1]===0 && pr.d > 10 ? [pS, sh(cp)] : []);
   const lm = (lo[0]-(nav.loA?nav.loA[0]:0))*111320, ln = (lo[1]-(nav.loA?nav.loA[1]:0))*111320;
   if(!nav.loA || Math.hypot(lm,ln) > 3){ nav.loA = [lo[0],lo[1]]; setArrows([{g: g.map(sh)}]); }
 
@@ -2081,7 +2084,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '113';
+const APP_VER = '114';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
