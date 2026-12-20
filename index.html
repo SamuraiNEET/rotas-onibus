@@ -641,7 +641,8 @@ map.on('zoom', zoomScale); map.on('zoomend', zoomScale); zoomScale();
 let zoomT = 0; map.on('zoomstart', () => { clearTimeout(zoomT); document.body.classList.add('zooming'); }); map.on('zoomend', () => { clearTimeout(zoomT); zoomT = setTimeout(() => document.body.classList.remove('zooming'), 250); });
 let showStops = pref.get('showStops3','1')==='1';
 $('#bStops').classList.toggle('on', showStops);
-$('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops3', showStops?'1':'0'); $('#bStops').classList.toggle('on', showStops); drawStopsLayer(); toast(showStops ? 'Pontos da linha selecionada visíveis.' : 'Pontos ocultos.'); };
+$('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops3', showStops?'1':'0'); $('#bStops').classList.toggle('on', showStops); drawStopsLayer();
+  if(typeof nav!=='undefined' && nav && nav.stopGrp){ if(showStops) nav.stopGrp.addTo(navLayer); else navLayer.removeLayer(nav.stopGrp); } toast(showStops ? 'Pontos da linha selecionada visíveis.' : 'Pontos ocultos.'); };
 /* os pontos só aparecem para a(s) linha(s) em foco: linha aberta, trajeto em "Ver", combinação escolhida ou linha em edição */
 let stopFocus = [];
 const cumCache = new WeakMap();
@@ -893,7 +894,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 112</p>`;
+    <p class="ver">Versão 113</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1412,7 +1413,8 @@ function startNav(r, quiet, combo){
   nav.done = L.polyline([], {color:'#8190a3', weight:6, opacity:.8, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
   const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
   mk(g[0],'A'); mk(g.at(-1),'B');
-  nav.stops.forEach(s => L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false}).addTo(navLayer));
+  nav.stopGrp = L.layerGroup(nav.stops.map(s => L.marker([s.lat,s.lng], {icon:stopIcon(), interactive:false})));
+  if(showStops) nav.stopGrp.addTo(navLayer);
   nav.targets.filter(t => !t.final).forEach(t => L.marker([t.lat,t.lng], {icon:checkIcon(), interactive:false}).addTo(navLayer));
   (r.turns||[]).forEach(t => L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:false}).addTo(navLayer));
   map.on('dragstart', onUserDrag);
@@ -1467,11 +1469,11 @@ function renderNav(){
   $('#nVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); navBtns(); if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
   $('#nFit').onclick = () => {
     if(nav.follow){
-      nav.prevMode = nav.mode; setNavView('north'); nav.follow=false; $('#bLocate').classList.remove('on');
+      nav.prevMode = nav.mode; nav.prevZoom = map.getZoom(); setNavView('north'); nav.follow=false; $('#bLocate').classList.remove('on');
       map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]});
     } else {
       setNavView(nav.prevMode || 'head'); nav.follow = true; $('#bLocate').classList.add('on');
-      if(me) map.setView([me.lat,me.lng], Math.max(map.getZoom(),17));
+      if(me) map.setView([me.lat,me.lng], nav.prevZoom || Math.max(map.getZoom(),17), {animate:false});
     }
     navBtns();
   };
@@ -1609,8 +1611,16 @@ function navUpdate(){
   $('#nGps').textContent = '±' + Math.round(me.acc) + ' m';
 
   // parte já percorrida em cinza
-  const upto = g.slice(0, nav.idx+1); upto.push(p);
-  nav.done.setLatLngs(upto); nav.rest.setLatLngs([p].concat(g.slice(nav.idx+1)));
+  /* puxa a linha para a pista em que o GPS está: desloca a rota inteira pelo desvio lateral (só quando perto da via) */
+  const cp = pointAt(g, nav.cum, nav.along), lo = nav.lo || (nav.lo=[0,0]);
+  const dy = (p[0]-cp[0])*111320, dx = (p[1]-cp[1])*111320*Math.cos(p[0]*Math.PI/180), dm = Math.hypot(dx,dy);
+  const tg = (!offRoute && dm <= 30 && pr.d <= 30) ? [p[0]-cp[0], p[1]-cp[1]] : [0,0];
+  lo[0] += (tg[0]-lo[0])*.35; lo[1] += (tg[1]-lo[1])*.35;
+  const sh = q => [q[0]+lo[0], q[1]+lo[1]], pS = [p[0], p[1]];
+  const upto = g.slice(0, nav.idx+1).map(sh); upto.push(pS);
+  nav.done.setLatLngs(upto); nav.rest.setLatLngs([pS].concat(g.slice(nav.idx+1).map(sh)));
+  const lm = (lo[0]-(nav.loA?nav.loA[0]:0))*111320, ln = (lo[1]-(nav.loA?nav.loA[1]:0))*111320;
+  if(!nav.loA || Math.hypot(lm,ln) > 3){ nav.loA = [lo[0],lo[1]]; setArrows([{g: g.map(sh)}]); }
 
   applyHeading();
   if(nav.follow && !glideRaf) map.panTo(p, {animate:true, duration:.6});
@@ -1647,7 +1657,7 @@ function navUpdate(){
   } else {
     const s=steps[ni], d=s.at-nav.along;
     setHud(s.icon, fmtDist(d), s.text, s.name);
-    if(nav.stepMkI !== ni){ nav.stepMkI = ni; if(nav.stepMk) navLayer.removeLayer(nav.stepMk); nav.stepMk = L.marker(pointAt(r.geometry, nav.cum, s.at), {interactive:false, zIndexOffset:900, icon:L.divIcon({className:'', iconSize:[34,34], iconAnchor:[17,17], html:`<div class="mvr">${esc(s.icon)}</div>`})}).addTo(navLayer); }
+    if(nav.stepMkI !== ni){ nav.stepMkI = ni; if(nav.stepMk) navLayer.removeLayer(nav.stepMk); nav.stepMk = L.marker((q => [q[0]+(nav.lo?nav.lo[0]:0), q[1]+(nav.lo?nav.lo[1]:0)])(pointAt(r.geometry, nav.cum, s.at)), {interactive:false, zIndexOffset:900, icon:L.divIcon({className:'', iconSize:[34,34], iconAnchor:[17,17], html:`<div class="mvr">${esc(s.icon)}</div>`})}).addTo(navLayer); }
     $('#nInfo').innerHTML = `<b>${esc(s.text)}</b>${s.name?' em '+esc(s.name):''}`;
     const f = nav.flags[ni] || (nav.flags[ni]={});
     const phrase = s.text + (s.name ? ' em '+s.name : '');
@@ -2071,7 +2081,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '112';
+const APP_VER = '113';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
