@@ -870,7 +870,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 102</p>`;
+    <p class="ver">Versão 103</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1340,7 +1340,7 @@ function onPos(pos){
   me = {lat:c.latitude, lng:c.longitude, acc:c.accuracy, heading:c.heading, speed:c.speed};
   const ll = [me.lat, me.lng];
   lightLen();
-  { const sp = me.speed; if(sp!=null && !isNaN(sp)){ if(fg.sp!=null && sp < fg.sp - 0.8){ document.body.classList.add('brk'); clearTimeout(fg.bt); fg.bt = setTimeout(() => document.body.classList.remove('brk'), 2500); } fg.sp = sp; } }
+  { const sp = me.speed; if(sp!=null && !isNaN(sp)){ if(fg.sp!=null && sp < fg.sp - 0.8){ document.body.classList.add('brk'); clearTimeout(fg.bt); fg.bt = setTimeout(() => document.body.classList.remove('brk'), sp < 1 ? 7000 : 2500); } fg.sp = sp; } }
   if(!meMarker){
     meMarker = L.marker(ll, {icon:meIcon(), interactive:false, zIndexOffset:1000}).addTo(map);
     meCircle = L.circle(ll, {radius:me.acc, color:'#2f7bff', weight:1, fillOpacity:.1, interactive:false}).addTo(map);
@@ -1952,13 +1952,17 @@ async function v3Load(k){
       if(k==='sport'){ const belly = new T.Mesh(new T.BoxGeometry(1.55,.03,3.9), new T.MeshStandardMaterial({color:0x08090c, roughness:.9})); belly.position.set(0,.2,-.15); g.add(belly); }
       if(sp.fill){ const f = sp.fill, fm = new T.Mesh(new T.BoxGeometry(f[0],f[1],f[2]), new T.MeshStandardMaterial({color:0x07090c, roughness:.6})); fm.position.set(0, f[3], f[4]); g.add(fm); }
       if(sp.wf){ const extra = await v3Wheels(T, GLd, sp, g); extra.forEach(w => piv.push(w)); }
-      if(sp.tail){ const tm = new T.MeshStandardMaterial({color:0xff2020, emissive:0xff0000, emissiveIntensity:1}); V3.red.push(tm); for(const sx of [-1,1]){ const t = new T.Mesh(new T.BoxGeometry(sp.tsz ? sp.tsz[0] : .3, sp.tsz ? sp.tsz[1] : .2, .06), tm); t.position.set(sx*(sp.tx != null ? sp.tx : .9), sp.ty != null ? sp.ty : sp.lift+.5, sp.tz != null ? sp.tz : -4.14); g.add(t); } }
+      V3.dots = [];
+      if(sp.tail){
+        if(!V3.dotTex){ const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.35,'rgba(255,255,255,.85)'); gr.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0,0,64,64); V3.dotTex = new T.CanvasTexture(c); }
+        const tx = sp.tx != null ? sp.tx : sp.w*.27, r = Math.max(.09, sp.w*.05), tz = sp.tz != null ? sp.tz : sp.cz - sp.len/2, ty = sp.ty != null ? sp.ty : sp.lift + .5;
+        for(const sx of (tx > .05 ? [-1,1] : [0])){
+          const mk = (rad, col) => { const m = new T.Mesh(new T.CircleGeometry(rad, 24), new T.MeshBasicMaterial({map:V3.dotTex, color:col, transparent:true, opacity:0, blending:T.AdditiveBlending, depthWrite:false})); m.rotation.x = -Math.PI/2; m.position.set(sx*tx, ty + .04, tz); g.add(m); return m; };
+          V3.dots.push({core:mk(r, 0xff2a2a), halo:mk(r*3.4, 0xff1f1f)});
+        }
+      }
       { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
-      { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0,0,64,64);
-        const pl = 5 + sp.len*.45, lx = sp.tx != null ? sp.tx : sp.w*.27, gms = [];
-        for(const sx of (lx > .05 ? [-1,1] : [0])){ const gm = new T.Mesh(new T.PlaneGeometry(Math.max(.9, sp.w*.5), pl), new T.MeshBasicMaterial({map:new T.CanvasTexture(c), color:0xff2a2a, transparent:true, opacity:0, blending:T.AdditiveBlending, depthWrite:false}));
-          gm.rotation.x = -Math.PI/2; gm.position.set(sx*lx, .03, sp.cz - sp.len/2 - pl/2 + 1.0); g.add(gm); gms.push(gm); }
-        V3.glow = gms; }
+      V3.glow = null;
       V3.model = g; V3.wheels = piv; V3.kind = k; V3.spec = sp; V3.sc.add(g); V3.failed = false;
     }catch(e){ if(!V3.failed){ V3.failed = true; toast('Não consegui carregar o veículo 3D. Usando o ícone.'); } V3.kind = '!' + k; }
     finally { V3.loading = null; }
@@ -1987,7 +1991,7 @@ function v3Loop(ts){
   V3.hemi.intensity = night ? .28 : .8; V3.key.intensity = night ? .45 : (wet ? 1.0 : 1.7); V3.sc.environmentIntensity = night ? .12 : .45;
   { const pc = vehColor(); if(V3.pc !== pc + '|' + k){ V3.pc = pc + '|' + k; V3.paint.forEach(m => { if(pc) m.color.set(pc); else if(m.userData.c0) m.color.copy(m.userData.c0); }); } }
   V3.red.forEach(m => m.emissiveIntensity = brk ? 4 : (night ? 1.2 : .5));
-  if(V3.glow) V3.glow.forEach(gm => gm.material.opacity = brk ? .95 : (night || wet ? .3 : 0));
+  V3.dots.forEach(d => { d.core.material.opacity = brk ? 1 : (night || wet ? .5 : .32); d.halo.material.opacity = brk ? .85 : (night || wet ? .16 : 0); });
   const el_ = elDeg*Math.PI/180, D = V3.size/(2*pxm*Math.tan(12*Math.PI/180)); V3.cam.position.set(0, Math.sin(el_)*D, -Math.cos(el_)*D); V3.cam.lookAt(0, .5, 0);
   V3.ren.render(V3.sc, V3.cam); document.body.classList.add('v3d');
 }
