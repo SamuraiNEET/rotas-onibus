@@ -633,7 +633,8 @@ function drawArrows(){
 }
 map.on('zoomend', drawArrows);
 /* ícones e pontos encolhem quando o mapa está afastado (cidade inteira) e voltam ao normal perto */
-const zvOf = z => z > 17 ? 1 + (z-17)*.3 : Math.max(.28, Math.min(1, (z-11)/6));   /* veículos crescem além do zoom 17 */
+/* veículo em escala real com a via (11 px/m = escala 1), com tamanho mínimo para não sumir quando o mapa está longe */
+const zvOf = z => { const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); return Math.max(.42, Math.min(1.6, pxm/11)); };
 function zoomScale(){
   const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(map.getZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(2));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
@@ -928,7 +929,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 115</p>`;
+    <p class="ver">Versão 116</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -2174,7 +2175,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '115';
+const APP_VER = '116';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
