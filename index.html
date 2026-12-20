@@ -107,11 +107,11 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 
 .pt{width:26px;height:26px;border-radius:50%;background:#fff;color:#111;font-weight:700;font-size:12px;display:grid;place-items:center;border:3px solid var(--c,#ffb020);box-shadow:0 1px 6px #0008}
 .pt.end{background:var(--c,#ffb020);color:#111}
-.me{position:relative;width:22px;height:22px;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zs,1)) rotate(calc(var(--mh,0)*1deg));transition:transform .6s linear}
+.me{position:relative;width:22px;height:22px;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zv,var(--zs,1))) rotate(calc(var(--mh,0)*1deg));transition:transform .6s linear}
 .pin{width:28px;height:38px;transform-origin:50% 100%;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zs,1));transition:transform .6s linear;filter:drop-shadow(0 2px 3px #0008)}.pin svg{display:block}
 #nLog{margin:4px 0 0;font-size:12px}#nLog:empty{display:none}.stats small{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt,.stp{transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zs,1));transition:transform .6s linear}
-.me.p{width:72px;height:72px;display:grid;place-items:center;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zs,1))}
+.me.p{width:72px;height:72px;display:grid;place-items:center;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zv,var(--zs,1)))}
 .me.p img{position:relative;z-index:1;display:block;filter:drop-shadow(0 3px 3px #000a);transform:scaleX(var(--fx,1));transition:transform .25s}
 .me.p.rot img{transform:rotate(calc(var(--mh,0)*1deg));transition:transform .6s linear}
 .me.p .hdg{position:absolute;inset:0;display:none;transform:rotate(calc(var(--mh,0)*1deg));background:linear-gradient(to top,var(--vc) 0%,transparent 100%);clip-path:polygon(50% 50%,18% 0,82% 0);opacity:.8}
@@ -210,9 +210,9 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 body.m3d .me .dim{display:block}
 body.m3d.farol.night .me .dim{opacity:1}
 body.m3d.farol.rain:not(.night) .me .dim,body.m3d.farol.cloudy:not(.night) .me .dim{opacity:.16}
-body.dark-map.m3d.farol .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.3) contrast(1.3) saturate(.7)}
-.me .dim.a{background:rgba(1,3,9,.84);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
-.me .dim.b{background:rgba(1,3,9,.5);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
+body.dark-map.m3d.farol .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.55) contrast(1.3) saturate(.7)}
+.me .dim.a{background:rgba(1,3,9,.74);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
+.me .dim.b{background:rgba(1,3,9,.42);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
 /* 3D: farol realista (mancha de luz suave na rua) no lugar do feixe amarelo do 2D */
 /* o feixe antigo saiu: só a luz realista (vale no 2D e no 3D) */
 .beams.v2 .lt{display:none}
@@ -512,9 +512,9 @@ if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s 
 
 /* ========== mapa ========== */
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
-const map = L.map('map', {zoomControl:false, attributionControl:true}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
+const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:21}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:21, maxNativeZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -596,15 +596,16 @@ function drawArrows(){
 }
 map.on('zoomend', drawArrows);
 /* ícones e pontos encolhem quando o mapa está afastado (cidade inteira) e voltam ao normal perto */
+const zvOf = z => z > 17 ? 1 + (z-17)*.45 : Math.max(.28, Math.min(1, (z-11)/6));   /* veículos crescem além do zoom 17 */
 function zoomScale(){
-  const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2));
+  const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(map.getZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(2));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
-  m.style.setProperty('--bm', (Math.min(70, Math.max(16, 13/mpp))/f).toFixed(1) + 'px');                         /* cone de ~13 m (mínimo visível) */
+  m.style.setProperty('--bm', (Math.min(70, Math.max(16, 13/mpp))/zv).toFixed(1) + 'px');                         /* cone de ~13 m (mínimo visível) */
   lightLen();
 }
 /* farol dos veículos (exceto moto): vai até a borda do círculo de precisão do GPS */
 function lightLen(){
-  const m = $('#map'), f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6));
+  const m = $('#map'), f = zvOf(map.getZoom());
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());
   /* farol com alcance fixo de 10 m (a partir da frente do veículo), independente do círculo de precisão */
   m.style.setProperty('--bl', (Math.max(18, 10/mpp)/f).toFixed(1) + 'px');
@@ -864,7 +865,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 98</p>`;
+    <p class="ver">Versão 99</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1242,10 +1243,10 @@ const vehColor2 = () => hex(pref.get('vehColor2',''), '#ffffff');
 const hexRgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
 const TOP = {
   arrow: {n:'Seta', w:24, h:30, svg:(c,d) => `<path d="M12 1L2 28l10-7z" fill="${c}"/><path d="M12 1l10 27-10-7z" fill="${d}"/>`},
-  bus:   {n:'Ônibus',   w:22, h:60, img:1},
-  truck: {n:'Caminhão', w:22, h:54, img:1},
-  moto:  {n:'Moto',     w:16, h:40, img:1},
-  sport: {n:'Carro',    w:19, h:38, img:1}
+  bus:   {n:'Ônibus',   w:14, h:62, img:1},
+  truck: {n:'Caminhão', w:24, h:55, img:1},
+  moto:  {n:'Moto',     w:19, h:40, img:1},
+  sport: {n:'Carro',    w:20, h:42, img:1}
 };
 /* lanternas: posição lateral (fração da largura) e recuo em relação à ponta da frente (fração do comprimento) */
 const LAMP = {bus:{lx:.38,sb:0}, truck:{lx:.30,sb:0}, sport:{lx:.33,sb:.08}, moto:{lx:0,sb:0}};
@@ -1262,10 +1263,7 @@ function loadRaw(kind){
 }
 /* recolore só as partes coloridas (corpo) e as claras (detalhe); preto, vidro e rodas ficam como estão */
 /* ônibus: os dois painéis do teto são o "detalhe"; caminhão: o teto verde da cabine é o "detalhe" */
-const CLS = {
-  bus: (r,g,b) => { const V = Math.max(r,g,b)/255; if(r>=186 && g>=225) return [1,V]; if(r>=150 && r<186 && g>=190 && g<232 && b>=180) return [2,V]; return [0,V]; },
-  truck: (r,g,b) => { const V = Math.max(r,g,b)/255; if(g>r+12 && g>b+12 && V>.5) return [2,V]; if(b>r+14 && V>.38 && V<.8) return [1,V]; return [0,V]; }
-};
+const CLS = {};
 function tint(img, c1, c2, kind){
   const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
   const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
@@ -1885,7 +1883,7 @@ const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50},
   truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, range:70},
   bus:{file:'models/onibus.glb', w:2.96, len:12.3, R:.51, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/trans$/, ext:[[.995,.51,3.775,1,1],[-.995,.51,3.775,1,-1],[.895,.51,-2.11,0,1],[-.895,.51,-2.11,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-6.14, ty:.95, tx:.95, tsz:[.3,.16], range:65},
-  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, tail:true, tz:-.96, ty:.98, tx:0, tsz:[.16,.06], range:35}
+  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', tail:true, tz:-.96, ty:.98, tx:0, tsz:[.16,.06], range:35}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
 async function v3Wheels(T, GL, sp, g){
@@ -1916,7 +1914,7 @@ async function v3Wheels(T, GL, sp, g){
   return piv;
 }
 function v3Hide(){ document.body.classList.remove('v3d'); if(V3.ovr){ V3.ovr = 0; try{ applyMeIcon(); }catch(e){} } }
-function v3Kick(){ if(document.body.classList.contains('m3d') && !V3.raf) V3.raf = requestAnimationFrame(v3Loop); if(!document.body.classList.contains('m3d')) v3Hide(); }
+function v3Kick(){ if(animMode()!=='off' && !V3.raf) V3.raf = requestAnimationFrame(v3Loop); if(animMode()==='off') v3Hide(); }
 async function v3Load(k){
   const sp = V3SPEC[k]; if(!sp || V3.loading) return;
   V3.loading = (async () => {
@@ -1941,7 +1939,7 @@ async function v3Load(k){
         m.castShadow = true; const mn = m.material.name || '';
         if(mn==='GlassMtl' || mn==='VIDRO' || /^clearglass/.test(mn) || (sp.glass && sp.glass.test(mn))){ m.material = m.material.clone(); Object.assign(m.material, {color:new T.Color(0x03050a), transparent:true, opacity:.93, roughness:.05, metalness:.6}); }
         if(mn==='GlassRed'){ m.material = m.material.clone(); m.material.emissive = new T.Color(0xff1010); V3.red.push(m.material); }
-        if(mn===sp.paint){ m.material = m.material.clone(); V3.paint.push(m.material); if(k==='truck'){ m.material.map = null; m.material.metalness = .5; m.material.roughness = .35; m.material.color = new T.Color(0xc4161f); } }
+        if(mn===sp.paint){ m.material = m.material.clone(); m.material.userData.c0 = m.material.color.clone(); V3.paint.push(m.material); if(k==='truck'){ m.material.map = null; m.material.metalness = .5; m.material.roughness = .35; m.material.color = new T.Color(0xc4161f); m.material.userData.c0 = m.material.color.clone(); } }
         if(!sp.wm.test(mn)) continue;
         const b = new T.Box3().setFromObject(m), c = b.getCenter(new T.Vector3()); if(c.y > .9) continue;
         let best = 0, bd = 9; sp.wc.forEach((p,i) => { const d = Math.hypot(c.x-p[0], c.y-sp.lift-p[1], c.z-p[2]); if(d < bd){ bd = d; best = i; } });
@@ -1960,7 +1958,7 @@ async function v3Load(k){
   })();
 }
 function v3Loop(ts){
-  V3.raf = 0; if(!document.body.classList.contains('m3d')){ v3Hide(); return; }
+  V3.raf = 0; if(animMode()==='off'){ v3Hide(); return; }
   V3.raf = requestAnimationFrame(v3Loop);
   if(document.hidden || ts - V3.last < 33) return;
   const dt = Math.min(.1, (ts - V3.last)/1000); V3.last = ts;
@@ -1969,20 +1967,21 @@ function v3Loop(ts){
   if(V3.kind !== k && V3.kind !== '!'+k && !V3.loading) v3Load(k);
   const el = $('#meEl'), img = el && el.querySelector('img.veh, svg');
   if(!el || !img || V3.kind !== k || !V3.model){ v3Hide(); return; }
-  const T = V3.T, cv = $('#veh3d'), r = el.getBoundingClientRect(), zs = parseFloat(getComputedStyle($('#map')).getPropertyValue('--zs')) || 1, pxm0 = 15, pxm = pxm0 * zs;
+  const T = V3.T, cv = $('#veh3d'), r = el.getBoundingClientRect(), zs = parseFloat(getComputedStyle($('#map')).getPropertyValue('--zv')) || 1, pxm0 = 15, pxm = pxm0 * zs;
   const S = Math.max(120, Math.min(520, Math.round(sp.len*pxm*1.3 + 60))), cx = r.x + r.width/2, cy = r.y + r.height/2;
   if(Math.abs(S - V3.size) > 8){ V3.size = S; V3.ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); V3.ren.setSize(S, S, false); cv.style.width = cv.style.height = S + 'px'; }
   cv.style.left = Math.round(cx - V3.size/2) + 'px'; cv.style.top = Math.round(cy - V3.size/2) + 'px';
   const mh = parseFloat(getComputedStyle($('#map')).getPropertyValue('--mh')) || 0, tgt = -mh*Math.PI/180;
   V3.yaw += ((((tgt - V3.yaw + Math.PI) % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI) - Math.PI) * Math.min(1, dt*6); V3.model.rotation.y = V3.yaw;
   const spd = (typeof me !== 'undefined' && me && me.speed > 0) ? me.speed : 0; V3.ang += spd*dt/V3.spec.R; V3.wheels.forEach(w => w.rotation.x = -V3.ang);
-  const key = k + '|' + pxm0; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1;
-    const st = el.style; st.setProperty('--fh', (sp.len/2*pxm0*.67).toFixed(1) + 'px'); st.setProperty('--vw', (sp.w*pxm0).toFixed(1) + 'px'); st.setProperty('--ww', (sp.w*pxm0*.7).toFixed(1) + 'px'); st.setProperty('--lx', (sp.w*pxm0*.3).toFixed(1) + 'px'); st.setProperty('--sb', '0px'); st.setProperty('--lh', (sp.range*1.3).toFixed(1) + 'px'); }
+  const elDeg = $('#stage').classList.contains('tilt') ? 42 : 80, key = k + '|' + elDeg; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1;
+    const st = el.style; st.setProperty('--fh', (sp.len/2*pxm0*Math.sin(elDeg*Math.PI/180)).toFixed(1) + 'px'); st.setProperty('--vw', (sp.w*pxm0).toFixed(1) + 'px'); st.setProperty('--ww', (sp.w*pxm0*.7).toFixed(1) + 'px'); st.setProperty('--lx', (sp.w*pxm0*.3).toFixed(1) + 'px'); st.setProperty('--sb', '0px'); st.setProperty('--lh', (sp.range*1.3).toFixed(1) + 'px'); }
   const night = document.body.classList.contains('night'), wet = document.body.classList.contains('rain'), brk = document.body.classList.contains('brk');
   V3.hemi.intensity = night ? .28 : .8; V3.key.intensity = night ? .45 : (wet ? 1.0 : 1.7); V3.sc.environmentIntensity = night ? .12 : .45;
+  { const pc = vehColor(); if(V3.pc !== pc + '|' + k){ V3.pc = pc + '|' + k; V3.paint.forEach(m => { if(pc) m.color.set(pc); else if(m.userData.c0) m.color.copy(m.userData.c0); }); } }
   V3.red.forEach(m => m.emissiveIntensity = brk ? 4 : (night ? 1.2 : .5));
   if(V3.glow) V3.glow.material.opacity = brk ? .9 : (night || wet ? .25 : 0);
-  const el_ = 42*Math.PI/180, D = V3.size/(2*pxm*Math.tan(12*Math.PI/180)); V3.cam.position.set(0, Math.sin(el_)*D, -Math.cos(el_)*D); V3.cam.lookAt(0, .5, 0);
+  const el_ = elDeg*Math.PI/180, D = V3.size/(2*pxm*Math.tan(12*Math.PI/180)); V3.cam.position.set(0, Math.sin(el_)*D, -Math.cos(el_)*D); V3.cam.lookAt(0, .5, 0);
   V3.ren.render(V3.sc, V3.cam); document.body.classList.add('v3d');
 }
 v3Kick();
@@ -2315,23 +2314,24 @@ function rain3Set(l){
   if(!r3Load) r3Load = import('https://unpkg.com/three@0.160.0/build/three.module.js').then(T => { rain3Init(T); if(r3Lvl){ rain3Fill(); r3Raf = requestAnimationFrame(rain3Tick); } }).catch(() => { r3Load = null; setAnim('2d'); toast('Não consegui carregar o 3D. Usando o 2D.'); });
 }
 function rain3Init(T){
-  const cv = $('#rain3'), ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:true}); ren.setClearColor(0,0);
+  const cv = $('#rain3'), ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:false}); ren.setClearColor(0,0);
   const sc = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .1, 120); cam.position.set(0, 6, 4); cam.lookAt(0, 1.2, -16);
   const MAX = 2200, pos = new Float32Array(MAX*6), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setDrawRange(0, 0);
   const mat = new T.LineBasicMaterial({color:0xc3d7f5, transparent:true, opacity:.5}), lines = new T.LineSegments(g, mat); lines.frustumCulled = false; sc.add(lines);
   const rg = new T.RingGeometry(.82, 1, 24); rg.rotateX(-Math.PI/2); const rips = [];
-  for(let i=0;i<45;i++){ const m = new T.Mesh(rg, new T.MeshBasicMaterial({color:0xc3d7f5, transparent:true, opacity:0, depthWrite:false})); m.visible = false; sc.add(m); rips.push({m, t:9}); }
+  for(let i=0;i<18;i++){ const m = new T.Mesh(rg, new T.MeshBasicMaterial({color:0xc3d7f5, transparent:true, opacity:0, depthWrite:false})); m.visible = false; sc.add(m); rips.push({m, t:9}); }
   r3 = {T, ren, sc, cam, pos, g, mat, lines, rips, drops:[], t:0, rt:0};
   rain3Size();
 }
-function rain3Size(){ if(!r3) return; const d = Math.min(devicePixelRatio||1, 2); r3.ren.setPixelRatio(d); r3.ren.setSize(innerWidth, innerHeight, false); r3.cam.aspect = innerWidth/innerHeight; r3.cam.updateProjectionMatrix(); }
+function rain3Size(){ if(!r3) return; r3.ren.setPixelRatio(1); r3.ren.setSize(innerWidth, innerHeight, false); r3.cam.aspect = innerWidth/innerHeight; r3.cam.updateProjectionMatrix(); }
 function rain3Fill(){
-  const n = r3Lvl===2 ? 2000 : 800; r3.drops = Array.from({length:n}, () => ({x:(Math.random()-.5)*44, y:Math.random()*16, z:4-Math.random()*60, v:15+Math.random()*7}));
+  const n = r3Lvl===2 ? 900 : 380; r3.drops = Array.from({length:n}, () => ({x:(Math.random()-.5)*44, y:Math.random()*16, z:4-Math.random()*60, v:15+Math.random()*7}));
   r3.g.setDrawRange(0, n*2); r3.mat.opacity = r3Lvl===2 ? .6 : .42; r3.t = 0;
 }
 function rain3Tick(ts){
   r3Raf = 0; if(!r3 || !r3Lvl) return;
-  const dt = Math.min(.05, r3.t ? (ts-r3.t)/1000 : .016); r3.t = ts;
+  if(r3.t && ts - r3.t < 30){ r3Raf = requestAnimationFrame(rain3Tick); return; }
+  const dt = Math.min(.06, r3.t ? (ts-r3.t)/1000 : .016); r3.t = ts;
   const night = document.body.classList.contains('night'), col = night ? 0xc3d7f5 : 0x4d6a92; r3.mat.color.setHex(col);
   const P = r3.pos, wind = .22, len = r3Lvl===2 ? .09 : .065;
   r3.drops.forEach((d,i) => {
