@@ -274,11 +274,6 @@ body.brk .beams.v2 .tl{background:#ff7070;box-shadow:0 0 6px 3px rgba(255,60,60,
 #bLogin[hidden],body[data-view=nav] #bLogin{display:none}
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
 #authModal[hidden]{display:none}
-#animPop{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}#animPop[hidden]{display:none}
-#animPop .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 14px;box-shadow:0 12px 40px #000a}
-#animPop h2{margin:0 36px 6px 0;font-size:19px}#animPop .x{position:absolute;right:10px;top:10px;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1}
-#animPop .sets{margin-top:6px;padding-top:6px}#animPop .opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-#fabs .fx{font:800 15px/1 system-ui,sans-serif;letter-spacing:.3px}#fabs .fx:not(.on){color:#8fa0b8}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
 #rain{position:absolute;inset:0;width:100%;height:100%;z-index:860;pointer-events:none;display:none}
 body.rain #rain{display:block}
@@ -387,11 +382,8 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
   <button id="bCompass" hidden aria-label="Mudar a visão do mapa"><svg viewBox="0 0 24 24" id="cNeedle"><path d="M12 2.5l4.5 10h-9z" fill="#ff5d5d" stroke="none"/><path d="M12 21.5l-4.5-10h9z" fill="currentColor" stroke="none" opacity=".7"/></svg></button>
-  <button id="b2d" class="fx" aria-label="Animação 2D">2D</button>
-  <button id="b3d" class="fx" aria-label="Animação 3D">3D</button>
   <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
 </div>
-<div id="animPop" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="apT"><button class="x ghost" id="apX" aria-label="Fechar">×</button><h2 id="apT">Animação</h2><div class="sets" id="apBody"></div></div></div>
 <section id="sheet" aria-live="polite"></section>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
@@ -870,7 +862,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 96</p>`;
+    <p class="ver">Versão 97</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1565,7 +1557,7 @@ function navUpdate(){
   const r=nav.route, g=r.geometry, p=[me.lat,me.lng];
   let pr = projectNav(g, p);
   nav.idx=pr.i; nav.along=pr.along;
-  if(!nav.started){ nav.started=true; const v = pref.get('navview','head'); setNavView(v==='north' ? 'north' : 'head'); map.setView(p, 17, {animate:false}); }
+  if(!nav.started){ nav.started=true; const v = pref.get('navview','head'); setNavView(v==='north' ? 'north' : (animMode()==='3d' ? '3d' : 'head')); map.setView(p, 17, {animate:false}); }
   {
     let tgt = null;
     if((me.speed||0)>2 && me.heading!=null && !isNaN(me.heading)) tgt = me.heading;
@@ -1646,8 +1638,7 @@ function resetStage(){
 }
 function setNavView(mode){
   if(!nav) return;
-  const m3 = document.body.classList.contains('m3d');
-  if(mode!=='north') mode = m3 ? '3d' : 'head';
+  if(mode!=='north' && mode!=='3d') mode = 'head';
   nav.mode = mode; pref.set('navview', mode);
   $('#stage').classList.toggle('rot', mode!=='north'); $('#stage').classList.toggle('tilt', mode==='3d');
   $('#map').style.setProperty('--tilt', '52deg');
@@ -1667,7 +1658,8 @@ function applyHeading(){
 }
 $('#bCompass').onclick = () => {
   if(!nav || !nav.started) return;
-  const nxt = nav.mode==='north' ? (document.body.classList.contains('m3d') ? '3d' : 'head') : 'north';
+  const order = animMode()==='off' ? ['head','north'] : ['3d','head','north'], nxt = order[(order.indexOf(nav.mode)+1) % order.length];
+  if(nxt==='3d') setAnim('3d'); else if(nxt==='head' && animMode()!=='off') setAnim('2d');
   setNavView(nxt); toast({head:'Rumo à frente (2D)', '3d':'Visão 3D', north:'Norte para cima'}[nxt]);
 };
 
@@ -1864,6 +1856,8 @@ function laneBtns(){
 }
 function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
+    <label class="opt"><span>Animação 2D</span><input type="checkbox" role="switch" id="oM2" ${animMode()==='2d'?'checked':''}></label>
+    <label class="opt"><span>Animação 3D</span><input type="checkbox" role="switch" id="oM3" ${animMode()==='3d'?'checked':''}></label>
     <label class="opt"><span>Dia e Noite Automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
     ${(k => k==='dot' || k==='arrow')(vehKind())
       ? `<label class="opt off"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" disabled aria-disabled="true"></label>`
@@ -1877,46 +1871,19 @@ function setsHtml(){
 function animMode(){ const v = pref.get('anim','2d'); return v==='3d' ? '3d' : v==='off' ? 'off' : '2d'; }
 function applyAnim(){
   const m = animMode(); document.body.classList.toggle('m3d', m==='3d'); document.body.classList.toggle('m2d', m==='2d');
-  const a = $('#b2d'), b = $('#b3d'); if(a) a.classList.toggle('on', m==='2d'); if(b) b.classList.toggle('on', m==='3d');
-  if(a) a.setAttribute('aria-pressed', m==='2d'); if(b) b.setAttribute('aria-pressed', m==='3d');
   try{ if(rainLvl) rainSet(rainLvl); }catch(e){}
-  try{ if(nav && nav.started) setNavView(nav.mode); }catch(e){}
+  try{ if(nav && nav.started) setNavView(nav.mode==='north' ? 'north' : (m==='3d' ? '3d' : 'head')); }catch(e){}
   try{ v3Kick(); }catch(e){}
 }
 function setAnim(m){ pref.set('anim', m); applyAnim(); }
-function animBody(){
-  const m = animMode(), k = vehKind(), lamp = k==='dot' || k==='arrow';
-  return `<label class="opt"><span>Animação 2D</span><input type="checkbox" role="switch" id="paM2" ${m==='2d'?'checked':''}></label>
-    <label class="opt"><span>Animação 3D</span><input type="checkbox" role="switch" id="paM3" ${m==='3d'?'checked':''}></label>
-    <div style="height:1px;background:var(--line);margin:6px 0"></div>
-    <label class="opt"><span>Dia e Noite Automático</span><input type="checkbox" role="switch" id="paAuto" ${tmode==='auto'?'checked':''}></label>
-    <label class="opt ${lamp?'off':''}"><span>Farol</span><input type="checkbox" role="switch" id="paFarol" ${lamp?'disabled aria-disabled="true"':(pref.get('farol','1')==='1'?'checked':'')}></label>
-    <label class="opt"><span>Clima</span><input type="checkbox" role="switch" id="paClima" ${pref.get('clima','1')==='1'?'checked':''}></label>`;
-}
-function openAnim(){
-  $('#apBody').innerHTML = animBody(); $('#animPop').hidden = false;
-  bindAnim();
-}
-function bindAnim(){
-  const m2 = $('#paM2'), m3 = $('#paM3');
-  m2.onchange = () => { setAnim(m2.checked ? '2d' : 'off'); openAnim(); };
-  m3.onchange = () => { setAnim(m3.checked ? '3d' : 'off'); openAnim(); };
-  const a = $('#paAuto'), f = $('#paFarol');
-  a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
-  if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
-  $('#paClima').onchange = () => { pref.set('clima', $('#paClima').checked ? '1' : '0'); wxCheck(true); };
-}
-$('#b2d').onclick = $('#b3d').onclick = openAnim;
-$('#apX').onclick = () => { $('#animPop').hidden = true; };
-$('#animPop').addEventListener('click', e => { if(e.target.id==='animPop') $('#animPop').hidden = true; });
 applyAnim();
 
 /* ===== veículos 3D no mapa (carro e cavalo): three.js só é baixado quando o 3D está ligado ===== */
 const V3SPEC = {
-  sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint'},
-  truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true},
-  bus:{file:'models/onibus.glb', w:2.96, len:12.3, R:.51, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/trans$/, ext:[[.995,.51,3.775,1,1],[-.995,.51,3.775,1,-1],[.895,.51,-2.11,0,1],[-.895,.51,-2.11,0,-1]], wc:[], wm:/^\u0000$/},
-  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/}
+  sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50},
+  truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, range:70},
+  bus:{file:'models/onibus.glb', w:2.96, len:12.3, R:.51, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/trans$/, ext:[[.995,.51,3.775,1,1],[-.995,.51,3.775,1,-1],[.895,.51,-2.11,0,1],[-.895,.51,-2.11,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-6.14, ty:.95, tx:.95, tsz:[.3,.16], range:65},
+  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, tail:true, tz:-.96, ty:.98, tx:0, tsz:[.16,.06], range:35}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
 async function v3Wheels(T, GL, sp, g){
@@ -1946,7 +1913,7 @@ async function v3Wheels(T, GL, sp, g){
   }
   return piv;
 }
-function v3Hide(){ document.body.classList.remove('v3d'); }
+function v3Hide(){ document.body.classList.remove('v3d'); if(V3.ovr){ V3.ovr = 0; try{ applyMeIcon(); }catch(e){} } }
 function v3Kick(){ if(document.body.classList.contains('m3d') && !V3.raf) V3.raf = requestAnimationFrame(v3Loop); if(!document.body.classList.contains('m3d')) v3Hide(); }
 async function v3Load(k){
   const sp = V3SPEC[k]; if(!sp || V3.loading) return;
@@ -1980,8 +1947,11 @@ async function v3Load(k){
       }
       if(k==='sport'){ const belly = new T.Mesh(new T.BoxGeometry(1.55,.03,3.9), new T.MeshStandardMaterial({color:0x08090c, roughness:.9})); belly.position.set(0,.2,-.15); g.add(belly); }
       if(sp.wf){ const extra = await v3Wheels(T, GLd, sp, g); extra.forEach(w => piv.push(w)); }
-      if(sp.tail){ const tm = new T.MeshStandardMaterial({color:0xff2020, emissive:0xff0000, emissiveIntensity:1}); V3.red.push(tm); for(const sx of [-1,1]){ const t = new T.Mesh(new T.BoxGeometry(.3,.2,.06), tm); t.position.set(sx*(sp.tx != null ? sp.tx : .9), sp.ty != null ? sp.ty : sp.lift+.5, sp.tz != null ? sp.tz : -4.14); g.add(t); } }
+      if(sp.tail){ const tm = new T.MeshStandardMaterial({color:0xff2020, emissive:0xff0000, emissiveIntensity:1}); V3.red.push(tm); for(const sx of [-1,1]){ const t = new T.Mesh(new T.BoxGeometry(sp.tsz ? sp.tsz[0] : .3, sp.tsz ? sp.tsz[1] : .2, .06), tm); t.position.set(sx*(sp.tx != null ? sp.tx : .9), sp.ty != null ? sp.ty : sp.lift+.5, sp.tz != null ? sp.tz : -4.14); g.add(t); } }
       { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
+      { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0,0,64,64);
+        const pl = 4 + sp.len*.35, gm = new T.Mesh(new T.PlaneGeometry(sp.w*2.2, pl), new T.MeshBasicMaterial({map:new T.CanvasTexture(c), color:0xff2a2a, transparent:true, opacity:0, blending:T.AdditiveBlending, depthWrite:false}));
+        gm.rotation.x = -Math.PI/2; gm.position.set(0, .03, sp.cz - sp.len/2 - pl/2 + 1.2); g.add(gm); V3.glow = gm; }
       V3.model = g; V3.wheels = piv; V3.kind = k; V3.spec = sp; V3.sc.add(g); V3.failed = false;
     }catch(e){ if(!V3.failed){ V3.failed = true; toast('Não consegui carregar o veículo 3D. Usando o ícone.'); } V3.kind = '!' + k; }
     finally { V3.loading = null; }
@@ -1997,16 +1967,19 @@ function v3Loop(ts){
   if(V3.kind !== k && V3.kind !== '!'+k && !V3.loading) v3Load(k);
   const el = $('#meEl'), img = el && el.querySelector('img.veh, svg');
   if(!el || !img || V3.kind !== k || !V3.model){ v3Hide(); return; }
-  const T = V3.T, cv = $('#veh3d'), r = el.getBoundingClientRect(), pxm = Math.max(4, img.offsetWidth) * 1.9 / sp.w;
+  const T = V3.T, cv = $('#veh3d'), r = el.getBoundingClientRect(), zs = parseFloat(getComputedStyle($('#map')).getPropertyValue('--zs')) || 1, pxm0 = 15, pxm = pxm0 * zs;
   const S = Math.max(120, Math.min(520, Math.round(sp.len*pxm*1.3 + 60))), cx = r.x + r.width/2, cy = r.y + r.height/2;
   if(Math.abs(S - V3.size) > 8){ V3.size = S; V3.ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); V3.ren.setSize(S, S, false); cv.style.width = cv.style.height = S + 'px'; }
   cv.style.left = Math.round(cx - V3.size/2) + 'px'; cv.style.top = Math.round(cy - V3.size/2) + 'px';
   const mh = parseFloat(getComputedStyle($('#map')).getPropertyValue('--mh')) || 0, tgt = -mh*Math.PI/180;
   V3.yaw += ((((tgt - V3.yaw + Math.PI) % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI) - Math.PI) * Math.min(1, dt*6); V3.model.rotation.y = V3.yaw;
   const spd = (typeof me !== 'undefined' && me && me.speed > 0) ? me.speed : 0; V3.ang += spd*dt/V3.spec.R; V3.wheels.forEach(w => w.rotation.x = -V3.ang);
+  const key = k + '|' + pxm0; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1;
+    const st = el.style; st.setProperty('--fh', (sp.len/2*pxm0*.67).toFixed(1) + 'px'); st.setProperty('--vw', (sp.w*pxm0).toFixed(1) + 'px'); st.setProperty('--ww', (sp.w*pxm0*.7).toFixed(1) + 'px'); st.setProperty('--lx', (sp.w*pxm0*.3).toFixed(1) + 'px'); st.setProperty('--sb', '0px'); st.setProperty('--lh', (sp.range*1.3).toFixed(1) + 'px'); }
   const night = document.body.classList.contains('night'), wet = document.body.classList.contains('rain'), brk = document.body.classList.contains('brk');
   V3.hemi.intensity = night ? .28 : .8; V3.key.intensity = night ? .45 : (wet ? 1.0 : 1.7); V3.sc.environmentIntensity = night ? .12 : .45;
   V3.red.forEach(m => m.emissiveIntensity = brk ? 4 : (night ? 1.2 : .5));
+  if(V3.glow) V3.glow.material.opacity = brk ? .9 : (night || wet ? .25 : 0);
   const el_ = 42*Math.PI/180, D = V3.size/(2*pxm*Math.tan(12*Math.PI/180)); V3.cam.position.set(0, Math.sin(el_)*D, -Math.cos(el_)*D); V3.cam.lookAt(0, .5, 0);
   V3.ren.render(V3.sc, V3.cam); document.body.classList.add('v3d');
 }
@@ -2023,6 +1996,9 @@ function bindSets(){
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; pref.set('lane', b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
   $('#oClima').onchange = () => { pref.set('clima', $('#oClima').checked ? '1' : '0'); wxCheck(true); };
+  const m2 = $('#oM2'), m3 = $('#oM3'), syncM = () => { m2.checked = animMode()==='2d'; m3.checked = animMode()==='3d'; };
+  m2.onchange = () => { setAnim(m2.checked ? '2d' : 'off'); syncM(); };
+  m3.onchange = () => { setAnim(m3.checked ? '3d' : 'off'); syncM(); };
   const a = $('#oAuto'), f = $('#oFarol');
   a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
   if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
