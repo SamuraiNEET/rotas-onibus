@@ -744,14 +744,30 @@ function simplify(pts, tol){
   }
   return pts.filter((_,i) => keep[i]).map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]);
 }
+/* distância (m) de um ponto até um desvio já gravado */
+function detDist(d, p){ if(!d.geometry || d.geometry.length<2) return Infinity; if(!d._cum) Object.defineProperty(d, '_cum', {value:cumulative(d.geometry), enumerable:false, writable:true}); return project(d.geometry, d._cum, p, 0, d.geometry.length-1).d; }
+function onKnownDet(r, p, tol=40){ return (r.detours||[]).find(d => detDist(d, p) <= tol); }
+function sameDet(r, pts){
+  const n = pts.length; if(!n) return false;
+  return (r.detours||[]).some(d => pts.filter(p => detDist(d, p) <= 35).length >= n*.8);
+}
+/* desvio gravado = via alternativa ligada à linha (liga as pontas ao trajeto principal) */
+function detFull(r, d){
+  const g = d.geometry, base = r.geometry && r.geometry.length>1 ? r.geometry : r.points;
+  if(!base || base.length<2 || !g.length) return g;
+  const cum = cumulative(base), snap = p => { const pr = project(base, cum, p, 0, base.length-1); return pr.d < 90 ? pointAtLine(base, cum, pr.along) : null; };
+  const a = snap(g[0]), b = snap(g.at(-1));
+  return (a ? [a] : []).concat(g, b ? [b] : []);
+}
 function drawDetours(r, layer, focusId){
-  (r.detours||[]).forEach(d => L.polyline(d.geometry, {color:'#ff9f43', weight: focusId===d.id?7:4, opacity: focusId && focusId!==d.id ? .4 : .95, dashArray:'8 8', interactive:false}).addTo(layer));
+  (r.detours||[]).forEach(d => L.polyline(detFull(r, d), {color:'#ff9f43', weight: focusId===d.id?7:5, opacity: focusId && focusId!==d.id ? .4 : .95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer));
 }
 function finalizeDet(){
   const d = nav && nav.det; if(!nav) return; nav.det = null; if(!d || d.pts.length<3) return;
   const len = cumulative(d.pts).at(-1); if(len<80) return;
+  const r = routes.find(x => x.id===d.routeId); if(r && sameDet(r, d.pts)) return;   /* já gravado: não pergunta de novo */
   pendingDets.push({id:uid(), routeId:d.routeId, geometry:simplify(d.pts, 4), d:len});
-  say('Desvio registrado. Confirme na tela se quer gravar.'); showDetBar();
+  say('Desvio novo registrado. Confirme na tela se quer gravar.'); showDetBar();
 }
 function showDetBar(){
   const bar = $('#detBar'); detTemp.clearLayers();
@@ -837,7 +853,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 89</p>`;
+    <p class="ver">Versão 90</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -1544,7 +1560,8 @@ function navUpdate(){
     }
   }
   const remaining = Math.max(0, nav.total - nav.along);
-  const offRoute = pr.d > 60 && !nearTerminal(p);
+  const knownDet = pr.d > 60 ? onKnownDet(r, p) : null;
+  const offRoute = pr.d > 60 && !nearTerminal(p) && !knownDet;
   glideFix(pr);
   nav.off = offRoute ? nav.off+1 : 0;
   const hud = $('#hud');
@@ -1560,7 +1577,7 @@ function navUpdate(){
   applyHeading();
   if(nav.follow && !glideRaf) map.panTo(p, {animate:true, duration:.6});
 
-  if(!offRoute){ nav.lastOn = p; if(nav.det) finalizeDet(); }
+  if(!offRoute){ nav.lastOn = p; if(nav.det){ if(!knownDet && pr.d<=60) nav.det.pts.push(p); finalizeDet(); } }
   if(nav.off>=2){
     if(!nav.det) nav.det = {routeId:r.id, pts: nav.lastOn ? [nav.lastOn] : []};
     { const last = nav.det.pts.at(-1); if(!last || hav(last, p)>=8) nav.det.pts.push(p); }
@@ -1570,6 +1587,7 @@ function navUpdate(){
     const now=Date.now(); if(now-nav.offSaid>25000){ nav.offSaid=now; say('Você saiu do trajeto'); try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){} }
     return;
   }
+  if(knownDet){ hud.classList.remove('off'); setHud('⤴', '', 'Via alternativa', knownDet.name || 'Desvio já gravado'); $('#nInfo').textContent = 'Você está em um desvio já gravado desta linha.'; return; }
   hud.classList.remove('off');
   if(nav.wasOff && !offRoute){ nav.wasOff=false; say('De volta ao trajeto'); }
 
