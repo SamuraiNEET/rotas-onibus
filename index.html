@@ -653,14 +653,14 @@ function arrowPositions(g, cum, mpp){
   const cur = [];                                   /* amostras em curva: mudança de rumo > 12° numa janela de 44 m */
   for(let s = 22; s < tot-22; s += step) cur.push({s, c: Math.abs(sd(hd(s-22), hd(s+22))) > 12});
   let last = -1e9, i = 0, bent = false;
-  const put = s => { if(s > 30 && s < tot-12 && s-last >= Math.max(40, minGap*.5)){ out.push(s); last = s; bent = false; return true; } return false; };
+  const put = (s, L) => { if(s > 30 && s < tot-12 && s-last >= Math.max(40, minGap*.5)){ out.push(L ? {s, L} : s); last = s; bent = false; return true; } return false; };
   let s = 40;
   while(s < tot-10){
     const k = Math.min(cur.length-1, Math.max(0, Math.round((s-22)/step))), c = cur[k];
     if(c && c.c){
       let e = k; while(e+1 < cur.length && cur[e+1].c) e++;       /* fim da zona de curva */
       const s0 = cur[k].s, s1 = cur[e].s, len = s1 - s0;
-      if(len < 40){ put((s0+s1)/2); } else { const n = Math.max(1, Math.round(len/110)); for(let q=0;q<n;q++) put(s0 + len*(q+.5)/n); }
+      const n = Math.max(1, Math.round(len/110)), seg = (len + 24)/n; for(let q=0;q<n;q++) put(Math.min(tot-14, s0 - 12 + seg*(q+1)), Math.min(seg, 110));
       s = s1 + step; bent = true; continue;
     }
     const gap = Math.max(bent ? 120 : 220, minGap);
@@ -676,8 +676,8 @@ function drawArrows(){
   const Lm = Math.max(10, 38*mpp), NAVY = '#0c1670';
   arrowSrc.forEach(({g}) => {
     if(g.length<2) return; const cum = cumulative(g);
-    arrowPositions(g, cum, mpp).slice(0, 80).forEach(s1 => {
-      const s0 = Math.max(0, s1 - Lm), pts = [pointAt(g, cum, s0)];
+    arrowPositions(g, cum, mpp).slice(0, 80).forEach(a => {
+      const s1 = a.s != null ? a.s : a, s0 = Math.max(0, s1 - Math.max(Lm, a.L || 0)), pts = [pointAt(g, cum, s0)];
       for(let j=1;j<g.length;j++) if(cum[j] > s0 && cum[j] < s1) pts.push(g[j]);
       const tip = pointAt(g, cum, s1); pts.push(tip);
       const back = pts.length > 1 ? pts.at(-2) : pts[0], bd = bearing(back, tip);
@@ -1005,7 +1005,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 143</p>`;
+    <p class="ver">Versão 144</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2356,7 +2356,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '143';
+const APP_VER = '144';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
