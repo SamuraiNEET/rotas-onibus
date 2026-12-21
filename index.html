@@ -1005,7 +1005,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 145</p>`;
+    <p class="ver">Versão 146</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1716,7 +1716,7 @@ function glideTick(ts){
 function projectNav(g, p){
   const cum = nav.cum, hd = (me.speed||0)>2 && me.heading!=null && !isNaN(me.heading) ? me.heading : null;
   const k = Math.cos(p[0]*Math.PI/180), m = 111320;
-  const scan = (from, to) => {
+  const scan = (from, to, pen) => {
     let best = {d:Infinity, i:from, along:0, cost:Infinity};
     for(let i=from;i<to;i++){
       const a=g[i], b=g[i+1];
@@ -1726,15 +1726,17 @@ function projectNav(g, p){
       const d = Math.hypot(ax+t*dx, ay+t*dy);
       let cost = d;
       if(hd!==null && L2>25 && angDiff(bearing(a,b), hd)>100) cost += 35;
-      if(cost<best.cost) best = {d, i, along:cum[i]+t*Math.sqrt(L2), cost};
+      const along = cum[i]+t*Math.sqrt(L2);
+      if(pen){ const ah = along - nav.along, ok = 25 + (me.speed||0)*2; if(ah > ok) cost += (ah-ok)*.25; else if(ah < -15) cost += (-15-ah)*.25; }   /* não pula para outro trecho da rota que passa perto (ida/volta paralelas, cruzamentos) */
+      if(cost<best.cost) best = {d, i, along, cost};
     }
     return best;
   };
   if(!nav.started) return scan(0, g.length-1);
   const from = Math.max(0, nav.idx-3), reach = nav.along + Math.max(150, (me.speed||0)*8 + 80);
   let to = from; while(to < g.length-1 && cum[to] <= reach) to++;
-  let pr = scan(from, Math.max(from+1, to));
-  if(pr.d>80 || nav.off>=2){ const full = scan(0, g.length-1); if(full.cost < pr.cost) pr = full; }
+  let pr = scan(from, Math.max(from+1, to), true);
+  if(pr.d>80 || nav.off>=2){ const full = scan(0, g.length-1, nav.off<2); if(full.cost < pr.cost) pr = full; }
   return pr;
 }
 const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); };
@@ -2356,7 +2358,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '145';
+const APP_VER = '146';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
