@@ -65,6 +65,16 @@ button[disabled]{opacity:.45}
 .rt .got{width:clamp(38px,10.5vw,42px);text-align:center;color:#3ddc97;font-size:20px}
 .lrow{display:flex;gap:8px;align-items:stretch}.lrow input{flex:1;min-width:0}
 .icsel{display:flex;gap:4px}.icsel button{width:42px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px;background:#ffffff0d;border:2px solid transparent}.icsel button svg{width:22px;height:22px;fill:#aab6c8}.icsel button.on{border-color:var(--accent);background:#ffb2201f}.icsel button.on svg{fill:#fff}
+.bk{width:42px;height:42px;min-height:0;padding:0;font-size:23px;line-height:1;display:grid;place-items:center;border-radius:11px}
+.ttl{display:flex;align-items:center;gap:8px}.ttl svg{width:24px;height:24px;fill:#e8eef6;flex:none}
+.bell{position:relative;width:38px;height:38px;min-height:0;padding:0;display:grid;place-items:center;border-radius:11px;background:#2a3348;flex:none}.bell svg{width:21px;height:21px;fill:#ffb020}.bell .cnt{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;border-radius:9px;background:#e0202a;color:#fff;font:700 11px/17px system-ui;text-align:center;padding:0 4px}
+.hdr-btns{gap:6px}.hdr-btns button.sq{width:44px;height:42px;min-height:0;padding:0;display:grid;place-items:center;border-radius:11px;font-size:26px;font-weight:700;line-height:1}
+.catbtn{background:#fff!important;border-bottom:4px solid var(--accent)!important}.catbtn svg{width:22px;height:22px;fill:#0b1b3a}
+.recdot{width:17px;height:17px;border-radius:50%;background:#ff3b4a;display:block}
+#sheet .rrow{justify-content:center;gap:clamp(8px,3vw,14px);flex-wrap:nowrap}#sheet .row.rrow>button{width:clamp(56px,17vw,70px);min-width:0;height:clamp(48px,13vw,56px);min-height:0;padding:0;display:grid;place-items:center;border-radius:13px;flex:none}.rrow svg{width:26px;height:26px}.rrow img{width:44px;display:block;pointer-events:none;-webkit-user-drag:none}#sheet .row.rrow>button.danger{width:auto;padding:0 12px;font-size:12px;font-weight:700;background:#a11d1a}
+#bub{position:fixed;z-index:3000;transform:translate(-50%,-100%);background:#fff;color:#0b1b3a;padding:9px 13px;border-radius:12px;font:700 14px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px #000a;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}
+#bub.show{opacity:1}#bub::after{content:'';position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg)}
+#sheet .ci{width:clamp(38px,10.5vw,42px);height:clamp(38px,10.5vw,42px);min-height:0;min-width:0;padding:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:11px;font-size:18px}
 .lbadge{flex:none;display:flex;align-items:center;gap:6px;background:#fff;color:#0b1b3a;border-radius:10px;padding:9px 9px 6px;border-bottom:6px solid var(--c);font:800 21px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px #0006;max-width:140px;min-width:0}
 .lbadge svg{width:24px;height:24px;fill:#0b1b3a;flex:none}.lbadge b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:14px;height:14px;border-radius:50%;flex:none}
@@ -106,6 +116,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #hud.off .arrow{color:var(--bad)}
 
 #fabs{position:absolute;right:10px;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:column;gap:10px}
+body[data-view=nav] #fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) + 12px)}
 #fabs button{width:48px;height:48px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
 #fabs button.on{background:var(--accent);color:#1a1200}
 #fabs button[hidden]{display:none}
@@ -756,7 +767,9 @@ function toast(msg, ms=2600){
   const t=$('#toast'); t.textContent=tr(msg); t.classList.add('show');
   clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'), ms);
 }
-new ResizeObserver(() => document.documentElement.style.setProperty('--sheetH', $('#sheet').offsetHeight+'px')).observe($('#sheet'));
+let navFab = null;
+new ResizeObserver(() => { const h = $('#sheet').offsetHeight, st = document.documentElement.style; st.setProperty('--sheetH', h+'px');
+  if(document.body.dataset.view==='nav'){ navFab = navFab==null ? h : Math.min(navFab, h); st.setProperty('--navFab', navFab+'px'); } else { navFab = null; st.removeProperty('--navFab'); } }).observe($('#sheet'));
 
 /* ========== rota pelas ruas (OSRM público) ========== */
 function maneuverInfo(m){
@@ -875,7 +888,7 @@ function renderDetours(id){
   const r = routes.find(x => x.id===id); if(!r){ renderList(); return; }
   curDetRoute = id; view='det'; $('#hud').hidden = true; navLayer.clearLayers(); editLayer.clearLayers();
   drawOverview(id); drawDetours(r, overview); drawStopsLayer();
-  sheet.innerHTML = `<header><h1>Desvios de ${esc(r.name)}</h1><button id="dBack">Voltar</button></header>` +
+  sheet.innerHTML = `<header><h1>Desvios de ${esc(r.name)}</h1><button id="dBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></header>` +
     ((r.detours||[]).map(d => `<div class="card" data-did="${d.id}"><div class="top"><span class="dot" style="background:#ff9f43"></span><div class="meta"><strong>${esc(d.name)}</strong><small>${fmtDist(d.d)}</small></div><button class="ghost" data-dact="see">Ver</button><button class="ghost" data-dact="del">Excluir</button></div></div>`).join('') || '<p class="empty">Nenhum desvio gravado.</p>');
   $('#dBack').onclick = renderList;
 }
@@ -901,6 +914,13 @@ const LICONS = {
   pin:'<svg viewBox="0 0 24 24"><path d="M12 1.5a7 7 0 0 0-7 7c0 5.2 7 14 7 14s7-8.8 7-14a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg>'
 };
 const BUS_SVG = LICONS.bus;
+const IC = {
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="#ff4d4f" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  bell:'<svg viewBox="0 0 24 24"><path d="M12 2a1.6 1.6 0 0 0-1.6 1.6v.7A6.5 6.5 0 0 0 5.5 10.6V15l-2 2.5V19h17v-1.5L18.5 15v-4.4a6.5 6.5 0 0 0-4.9-6.3v-.7A1.6 1.6 0 0 0 12 2zm-2.2 18a2.2 2.2 0 0 0 4.4 0z"/></svg>'
+};
 const lineBadge = r => `<span class="lbadge" style="--c:${r.color}">${LICONS[r.icon] || LICONS.bus}<b>${esc(r.line || r.name || '')}</b></span>`;
 function groupLines(){
   const m = new Map();
@@ -943,9 +963,9 @@ function renderList(){
       ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="pub">${isAdmin() ? 'Publicar em Linhas' : 'Sugerir atualização'}</button></div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
-    <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat">Linhas</button><button id="bRec">Gravar</button><button class="primary" id="bNew">+ Nova</button></div></header></div>
+    <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 130</p>`;
+    <p class="ver">Versão 131</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
 }
@@ -985,7 +1005,7 @@ sheet.addEventListener('click', e => {
     if(k==='see'){ seeCatalog(x); return; }
     if(!sb.dataset.sure){ sb.dataset.sure='1'; const o = sb.innerHTML; sb.textContent = k==='apply' ? 'Aplicar?' : 'Recusar?'; sb.style.fontSize='11px'; setTimeout(()=>{ if(sb.isConnected){ delete sb.dataset.sure; sb.innerHTML=o; sb.style.fontSize=''; } }, 3500); return; }
     (k==='apply' ? applySuggestion(x).then(() => toast('Aplicado: a linha em Linhas foi atualizada.', 4500)) : sync.db.collection('suggestions').doc(x.id).delete().then(() => toast('Sugestão recusada.')))
-      .then(() => { sugs = sugs.filter(i => i.id!==x.id); renderSuggestions(); }).catch(() => toast('Não consegui concluir (regras do Firebase?).', 5000));
+      .then(() => { sugs = sugs.filter(i => i.id!==x.id); sugsN = sugs.length; renderSuggestions(); }).catch(() => toast('Não consegui concluir (regras do Firebase?).', 5000));
     return;
   }
   const lb = e.target.closest('button[data-lact]');
@@ -1066,7 +1086,7 @@ function renderCombo(key){
   const opts = (arr, sel, none) => (none ? '<option value="">Nenhuma</option>' : '') + arr.map(x => `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(lab(x))}</option>`).join('');
   view='combo'; $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); drawStopsLayer();
   sheet.innerHTML = `
-    <header><h1>Seguir ${esc(items[0].line)}</h1><button id="cBack">Voltar</button></header>
+    <header><h1>Seguir ${esc(items[0].line)}</h1><button id="cBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></header>
     <label class="tgl"><input type="checkbox" role="switch" id="cSw" ${c.mode===2?'checked':''} aria-label="Ligado: Rotas (ida e volta). Desligado: Rota única"><span class="trk"><span id="tTxt">${c.mode===2?'Rotas':'Rota única'}</span></span></label>
     <label class="lbl" for="cR1" id="cL1">Ida</label><div class="selrow"><select id="cR1"></select><button class="dotc" id="cD1" aria-label="Cor da rota"></button></div>
     <div id="cBox2"><label class="lbl" for="cR2">Volta</label><div class="selrow"><select id="cR2"></select><button class="dotc" id="cD2" aria-label="Cor da volta"></button></div></div>
@@ -1137,7 +1157,7 @@ function startEdit(r, isNew){
 }
 function renderEdit(){
   sheet.innerHTML = `
-    <header><h1>${edit.id?'Editar linha':'Nova linha'}</h1></header>
+    <header><h1>${edit.id?'Editar linha':'Nova linha'}</h1><button id="eBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></header>
     <label class="lbl" for="eLine">Linha</label>
     <div class="lrow"><div class="icsel" role="radiogroup" aria-label="Ícone">${[['home','Casa'],['bus','Ônibus'],['pin','Alfinete']].map(([k,n]) => `<button type="button" class="${(edit.icon||'bus')===k?'on':''}" data-lic="${k}" role="radio" aria-checked="${(edit.icon||'bus')===k}" aria-label="${n}" title="${n}">${LICONS[k]}</button>`).join('')}</div><input type="text" id="eLine" list="lineList" placeholder="Título" aria-label="Título" value="${esc(edit.line)}" maxlength="40"></div>
     <datalist id="lineList">${groupLines().map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>
@@ -1170,6 +1190,7 @@ function renderEdit(){
   $('#eUndo').onclick = undo;
   $('#eClear').onclick = () => { if(edit.mode==='checks'){ if(edit.checks.length){ push(); edit.checks=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='turns'){ if(edit.turns.length){ push(); edit.turns=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='stops'){ toast('Para excluir um ponto de ônibus, toque nele no mapa.'); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); edit=null; renderList(); };
+  $('#eBack').onclick = $('#eCancel').onclick;
   $('#eSave').onclick = saveEdit;
   $('#mRoute').onclick = () => setMode('route');
   $('#mStops').onclick = () => setMode('stops'); $('#mTurns').onclick = () => setMode('turns'); $('#mChecks').onclick = () => setMode('checks');
@@ -1896,9 +1917,14 @@ function renderRec(){
     <header><h1>Gravando trajeto</h1></header>
     <div class="stats"><div><b id="rDist">0 m</b><small>distância</small></div><div><b id="rTime">0:00</b><small>tempo</small></div><div><b id="rGps">--</b><small>precisão GPS</small></div></div>
     <p class="info">Faça a linha normalmente. O app desenha por onde você passa. Toque em <b>Ponto de ônibus</b> quando passar por um.</p>
-    <div class="row"><button id="rStop">Ponto de ônibus aqui</button><button id="rPause">Pausar</button><button class="primary" id="rEnd">Terminar</button></div>
-    <div class="foot"><button class="ghost" id="rCancel">Cancelar</button></div>`;
+    <div class="row rrow"><button id="rStop" aria-label="Ponto de ônibus aqui" title="Ponto de ônibus aqui"><img src="icones/ponto-icone.png" alt="" draggable="false"></button><button id="rPause" aria-label="Pausar" title="Pausar">${rc.paused ? IC.play : IC.pause}</button><button class="primary" id="rEnd" aria-label="Terminar" title="Terminar">${IC.stop}</button><button class="ghost" id="rCancel" aria-label="Cancelar" title="Cancelar">${IC.x}</button></div>`;
+  const stopBtn = $('#rStop'); let holdT = 0, held = false;
+  const bub = (txt, ms) => { let b = $('#bub'); if(!b){ b = document.createElement('div'); b.id = 'bub'; document.body.appendChild(b); } b.textContent = txt; const r = stopBtn.getBoundingClientRect(); b.style.left = (r.left + r.width/2) + 'px'; b.style.top = (r.top - 10) + 'px'; b.classList.add('show'); clearTimeout(b._t); if(ms) b._t = setTimeout(() => b.classList.remove('show'), ms); };
+  stopBtn.oncontextmenu = e => e.preventDefault();
+  stopBtn.addEventListener('pointerdown', () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { held = true; bub('Ponto de ônibus aqui'); }, 350); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => stopBtn.addEventListener(ev, () => { clearTimeout(holdT); const b = $('#bub'); if(b && held) setTimeout(() => b.classList.remove('show'), 700); }));
   $('#rStop').onclick = () => {
+    if(held){ held = false; return; }
     if(!me){ toast('Ainda sem sinal de GPS.'); return; }
     let b;
     if((me.speed||0)>1.5 && me.heading!=null && !isNaN(me.heading)) b = me.heading;
@@ -1907,9 +1933,9 @@ function renderRec(){
     if(nearStop(me.lat, me.lng, 12, bs)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat:me.lat, lng:me.lng}; if(bs!==undefined) s.b = bs;
     stopsLib.push(s); saveStops(); L.marker([s.lat,s.lng], {icon:stopIcon(undefined, s), interactive:false}).addTo(navLayer);
-    toast('Ponto de ônibus marcado.'); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
+    toast('Ponto de ônibus marcado.'); bub('Ponto de ônibus marcado', 1500); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
   };
-  $('#rPause').onclick = () => { rc.paused = !rc.paused; $('#rPause').textContent = rc.paused ? 'Continuar' : 'Pausar'; };
+  $('#rPause').onclick = () => { rc.paused = !rc.paused; const p = $('#rPause'); p.innerHTML = rc.paused ? IC.play : IC.pause; p.setAttribute('aria-label', rc.paused ? 'Continuar' : 'Pausar'); p.title = rc.paused ? 'Continuar' : 'Pausar'; };
   $('#rEnd').onclick = async () => {
     if(rc.pts.length<2 || rc.dist<100){ toast('Trajeto muito curto. Ande mais um pouco ou toque em Cancelar.', 3500); return; }
     const btn = $('#rEnd'); btn.disabled = true; btn.textContent = 'Ajustando…';
@@ -1925,7 +1951,7 @@ function renderRec(){
   };
   $('#rCancel').onclick = e => {
     const b = e.currentTarget;
-    if(rc.pts.length>5 && !b.dataset.sure){ b.dataset.sure='1'; b.textContent='Descartar a gravação?'; b.classList.add('danger'); setTimeout(() => { if(b.isConnected){ delete b.dataset.sure; b.textContent='Cancelar'; b.classList.remove('danger'); } }, 3500); return; }
+    if(rc.pts.length>5 && !b.dataset.sure){ b.dataset.sure='1'; b.textContent='Descartar?'; b.classList.add('danger'); setTimeout(() => { if(b.isConnected){ delete b.dataset.sure; b.innerHTML=IC.x; b.classList.remove('danger'); } }, 3500); return; }
     endRec(); renderList();
   };
 }
@@ -2216,7 +2242,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '130';
+const APP_VER = '131';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2306,7 +2332,7 @@ function bindIconPicker(root, again){
 }
 function renderIcon(){
   view='icon'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
-  sheet.innerHTML = `<header><h1>Ícone do mapa</h1><div class="hdr-btns"><button id="iBack">Voltar</button></div></header>` + iconPickerHtml();
+  sheet.innerHTML = `<header><h1>Ícone do mapa</h1><div class="hdr-btns"><button id="iBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></div></header>` + iconPickerHtml();
   $('#iBack').onclick = renderList;
   bindIconPicker(sheet, renderIcon);
 }
@@ -2340,11 +2366,11 @@ const ICO_EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 const ICO_PLUS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICO_TRASH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 /* ===== sugestões de atualização (só o administrador vê) ===== */
-let sugs = [];
+let sugs = [], sugsN = 0;
 async function renderSuggestions(){
   view='cat'; map.closePopup(); overview.clearLayers(); setArrows([]);
   const draw = (msg) => {
-    sheet.innerHTML = `<div class="stick"><header><h1>Sugestões</h1><div class="hdr-btns"><button id="sBack">Voltar</button></div></header></div>
+    sheet.innerHTML = `<div class="stick"><header><h1 class="ttl">${IC.bell}<span>Sugestões</span></h1><div class="hdr-btns"><button id="sBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></div></header></div>
       ${msg ? `<p class="info">${esc(msg)}</p>` : ''}
       ${sugs.map(x => `<div class="card line" data-sid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x), icon:catIcon(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · de ${esc(x.by||'alguém')}</small></div></div>
         <div class="sub cicons"><button class="ghost ci" data-sg="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-sg="apply" title="Aplicar: substitui a linha em Linhas por esta" aria-label="Aplicar">✓</button><button class="ci del" data-sg="no" title="Recusar" aria-label="Recusar">${ICO_TRASH}</button></div></div>`).join('')}
@@ -2355,7 +2381,7 @@ async function renderSuggestions(){
   draw('Buscando…');
   try{
     const snap = await sync.db.collection('suggestions').orderBy('ts','desc').limit(50).get();
-    sugs = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, lineKey:o.lineKey, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
+    sugsN = snap.size; sugs = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, lineKey:o.lineKey, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
     sugs.draw = draw; draw();
   }catch(e){ draw(e.code==='permission-denied' ? 'O Firebase ainda não liberou as sugestões (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'); return; }
   sugs.draw = draw;
@@ -2380,7 +2406,7 @@ async function renderCatalog(q, more){
   if(q!==undefined && !more) cat.q = q;
   if(!more){ cat.last = null; cat.more = false; }
   const draw = () => {
-    sheet.innerHTML = `<div class="stick"><header><h1>Linhas</h1><div class="hdr-btns">${isAdmin() ? '<button id="cSug">Sugestões</button>' : ''}<button id="cBack">Voltar</button></div></header>
+    sheet.innerHTML = `<div class="stick"><header><h1 class="ttl">${isAdmin() && sugsN>0 ? `<button id="cSug" class="bell" aria-label="Sugestões (${sugsN})" title="Sugestões">${IC.bell}<b class="cnt">${sugsN}</b></button>` : ''}${LICONS.bus}<span>Linhas</span></h1><div class="hdr-btns"><button id="cBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></div></header>
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x), icon:catIcon(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div><button class="ghost" data-cat="open" aria-expanded="${cat.open===x.id}" aria-label="${cat.open===x.id?'Fechar':'Abrir'} os trajetos da linha ${esc(x.line)}">${cat.open===x.id?'▴':'▾'}</button></div>${cat.open===x.id ? catRoutesHtml(x) : ''}
@@ -2395,6 +2421,7 @@ async function renderCatalog(q, more){
   };
   if(needLogin()){ cat.items=[]; cat.err='Entre na sincronização para ver as Linhas.'; draw(); return; }
   cat.busy = true; cat.err = ''; draw();
+  if(isAdmin()) sync.db.collection('suggestions').limit(50).get().then(q => { sugsN = q.size; if(view==='cat' && cat.redraw && !$('#sBack')) cat.redraw(); }).catch(() => {});
   try{
     const col = sync.db.collection('catalog'), key = cat.q.toLowerCase();
     const PG = 40; let qy = key ? col.where('lineKey','==',key).limit(PG) : col.orderBy('ts','desc').limit(PG);
