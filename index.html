@@ -49,7 +49,7 @@ button[disabled]{opacity:.45}
 #sheet .stick{position:sticky;top:-14px;z-index:5;background:var(--panel);padding:26px 0 10px;margin-top:-26px;margin-bottom:14px}
 #sheet .stick>header{margin-bottom:0}
 #sheet .stick>.stoprow{margin-top:12px}
-#sheet{font-size:clamp(14.5px,4vw,16.5px);scroll-snap-type:y proximity;scrollbar-width:thin;scrollbar-color:#4a5672 transparent}
+#sheet{font-size:clamp(14.5px,4vw,16.5px);scrollbar-width:thin;scrollbar-color:#4a5672 transparent}
 #sheet .card{scroll-snap-align:start}#sheet .stick+.card,#sheet .stick+.info+.card{scroll-snap-align:none}
 #sheet .stick::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--panel),rgba(0,0,0,0));pointer-events:none}
 #sheet::-webkit-scrollbar{width:14px}
@@ -996,7 +996,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 141</p>`;
+    <p class="ver">Versão 142</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2347,7 +2347,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '141';
+const APP_VER = '142';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2753,7 +2753,7 @@ new MutationObserver(() => {
 }).observe(sheet, {childList:true});
 new ResizeObserver(() => { syncStick(); if(sheetOff && !gDrag) setSy(maxSy(), true); }).observe(sheet);
 const natH = () => { const h = sheet.style.height, m = sheet.style.maxHeight; sheet.style.height = ''; sheet.style.maxHeight = ''; const n = sheet.offsetHeight; sheet.style.height = h; sheet.style.maxHeight = m; return n; };
-const topH = n => view==='nav' ? n : Math.max(n, Math.round(innerHeight*.88));
+const topH = n => view==='nav' ? n : Math.max(n, Math.round((sheet.offsetParent ? sheet.offsetParent.clientHeight : innerHeight)*.92));
 const visH = () => sheet.offsetHeight - (parseFloat(document.documentElement.style.getPropertyValue('--sy')) || 0);
 function sheetAt(v, n, anim){ const T = topH(n), K = keepH(); v = Math.max(K, Math.min(T, v));
   if(v > n){ sheet.style.height = v + 'px'; sheet.style.maxHeight = v + 'px'; setSy(0, anim); }
