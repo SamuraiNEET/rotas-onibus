@@ -186,7 +186,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .bsp img{transform:rotate(var(--r,0deg));filter:drop-shadow(0 2px 3px #000a)}.bsp canvas{display:none}.bsp.rdy img{display:none}.bsp.rdy canvas{display:block}
 .bsp::before{content:'';position:absolute;inset:-70%;border-radius:50%;background:radial-gradient(circle,#ffd98acc 0%,#ffcf7a55 32%,#ffc86600 66%);mix-blend-mode:screen;opacity:0;transition:opacity .8s;pointer-events:none}
 body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
-.bsp.y canvas,.bsp.y img{filter:drop-shadow(0 0 3px #1fa971) drop-shadow(0 0 7px #1fa971aa)}.bsp.n{opacity:.45;filter:grayscale(1)}
+.bsp.y canvas,.bsp.y img{filter:drop-shadow(0 0 3px #1fa971) drop-shadow(0 0 7px #1fa971aa)}.bsp{opacity:var(--bop,1)}.bsp.n{opacity:calc(.45*var(--bop,1));filter:grayscale(1)}
 .rotk{width:30px;height:30px;border-radius:50%;background:#ffb21e;border:3px solid #fff;box-shadow:0 2px 8px #000a;display:grid;place-items:center;color:#10161f;font:700 17px/1 system-ui;touch-action:none}
 .rotrow{display:flex;gap:6px;margin:4px 0}.rotrow button{flex:1;padding:8px 2px}
 .rotk{width:30px;height:30px;border-radius:50%;background:#ffb21e;border:3px solid #fff;box-shadow:0 2px 8px #000a;display:grid;place-items:center;color:#10161f;font:700 17px/1 system-ui;touch-action:none}
@@ -659,7 +659,7 @@ const zvOf = z => { const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCent
 function zoomScale(){
   const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(map.getZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(2));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
-  m.style.setProperty('--bsz', Math.max(44, Math.min(250, 6.4/mpp)).toFixed(0) + 'px');
+  m.style.setProperty('--bsz', Math.max(16, Math.min(250, 6.4/mpp)).toFixed(0) + 'px'); m.style.setProperty('--bop', Math.max(0, Math.min(1, (map.getZoom()-15.5)/1.8)).toFixed(2));
   m.style.setProperty('--bm', (Math.min(70, Math.max(16, 13/mpp))/zv).toFixed(1) + 'px');                         /* cone de ~13 m (mínimo visível) */
   lightLen();
 }
@@ -702,7 +702,7 @@ function hideKnob(){ if(knob){ map.removeLayer(knob); knob = null; } }
 /* alça de giro: só aparece ao tocar no ponto (ou logo depois de colocá-lo); arraste com o dedo para girar livremente */
 function showKnob(s, m){
   hideKnob();
-  const R = () => Math.max(44, Math.min(250, 6.4/(156543.03*Math.cos(s.lat*Math.PI/180)/Math.pow(2, map.getZoom()))))/2 + 18;
+  const R = () => Math.max(16, Math.min(250, 6.4/(156543.03*Math.cos(s.lat*Math.PI/180)/Math.pow(2, map.getZoom()))))/2 + 18;
   const pos = () => { const p = map.latLngToLayerPoint([s.lat,s.lng]), a = stopRot(s)*Math.PI/180, r = R(); return map.layerPointToLatLng(L.point(p.x + Math.sin(a)*r, p.y - Math.cos(a)*r)); };
   knob = L.marker(pos(), {draggable:true, zIndexOffset:2000, icon:L.divIcon({className:'', iconSize:[30,30], iconAnchor:[15,15], html:'<div class="rotk">⟳</div>'})}).addTo(map);
   knob.on('drag', () => { const p = map.latLngToLayerPoint([s.lat,s.lng]), q = map.latLngToLayerPoint(knob.getLatLng()); s.rot = Math.round((Math.atan2(q.x-p.x, -(q.y-p.y))*180/Math.PI + 360) % 360); paintStop(s); });
@@ -969,7 +969,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 133</p>`;
+    <p class="ver">Versão 134</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2265,7 +2265,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '133';
+const APP_VER = '134';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
