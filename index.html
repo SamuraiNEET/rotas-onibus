@@ -660,7 +660,8 @@ function arrowPositions(g, cum, mpp){
     if(c && c.c){
       let e = k; while(e+1 < cur.length && cur[e+1].c) e++;       /* fim da zona de curva */
       const s0 = cur[k].s, s1 = cur[e].s, len = s1 - s0;
-      const n = Math.max(1, Math.round(len/110)), seg = (len + 24)/n; for(let q=0;q<n;q++) put(Math.min(tot-14, s0 - 12 + seg*(q+1)), Math.min(seg, 110));
+      const big = len >= 60, n = Math.max(1, Math.round(len/110)), seg = (len + (big ? 8 : 24))/n; for(let q=0;q<n;q++) put(Math.min(tot-14, s0 - 12 + seg*(q+1)), Math.min(seg, 110));
+      if(big) put(Math.min(tot-14, s1 + 42), 34);          /* saída da rotatória / curva longa: seta na reta logo depois de sair */
       s = Math.max(s1, s) + step; bent = true; continue;
     }
     const gap = Math.max(bent ? 120 : 220, minGap);
@@ -1005,7 +1006,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 147</p>`;
+    <p class="ver">Versão 148</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2354,7 +2355,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '147';
+const APP_VER = '148';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
