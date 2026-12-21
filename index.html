@@ -72,8 +72,8 @@ button[disabled]{opacity:.45}
 .catbtn{background:#fff!important;border-bottom:4px solid var(--accent)!important}.catbtn svg{width:22px;height:22px;fill:#0b1b3a}
 .recdot{width:17px;height:17px;border-radius:50%;background:#ff3b4a;display:block}
 #sheet .rrow{justify-content:center;gap:clamp(8px,3vw,14px);flex-wrap:nowrap}#sheet .row.rrow>button{width:clamp(56px,17vw,70px);min-width:0;height:clamp(48px,13vw,56px);min-height:0;padding:0;display:grid;place-items:center;border-radius:13px;flex:none}.rrow svg{width:26px;height:26px}.rrow img{width:44px;display:block;pointer-events:none;-webkit-user-drag:none}#sheet .row.rrow>button.danger{width:auto;padding:0 12px;font-size:12px;font-weight:700;background:#a11d1a}
-#bub{position:fixed;z-index:3000;transform:translate(-50%,-100%);background:#fff;color:#0b1b3a;padding:9px 13px;border-radius:12px;font:700 14px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px #000a;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}
-#bub.show{opacity:1}#bub::after{content:'';position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg)}
+#bub{position:fixed;z-index:3000;transform:translateY(-100%);max-width:calc(100vw - 16px);white-space:normal!important;background:#fff;color:#0b1b3a;padding:9px 13px;border-radius:12px;font:700 14px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px #000a;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}
+#bub.show{opacity:1}#bub::after{content:'';position:absolute;left:var(--ax,50%);bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg)}
 #sheet .ci{width:clamp(38px,10.5vw,42px);height:clamp(38px,10.5vw,42px);min-height:0;min-width:0;padding:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:11px;font-size:18px}
 .lbadge{flex:none;display:flex;align-items:center;gap:6px;background:#fff;color:#0b1b3a;border-radius:10px;padding:9px 9px 6px;border-bottom:6px solid var(--c);font:800 21px/1.15 system-ui,sans-serif;box-shadow:0 2px 6px #0006;max-width:140px;min-width:0}
 .lbadge svg{width:24px;height:24px;fill:#0b1b3a;flex:none}.lbadge b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -116,7 +116,8 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #hud.off{border-color:var(--bad);background:#2a1216}
 #hud.off .arrow{color:var(--bad)}
 
-#fabs{position:absolute;right:10px;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:column;gap:10px}
+#fabs{position:absolute;left:10px;right:10px;pointer-events:none;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:row;justify-content:space-between;align-items:flex-end}
+#fabs .fcol{display:flex;flex-direction:column;gap:10px;pointer-events:auto}
 @media (hover:hover) and (pointer:fine){#fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) - var(--sy,0px) + 12px)}}
 #fabs button{width:44px;height:44px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
 #fabs button.on{background:var(--accent);color:#1a1200}
@@ -422,14 +423,15 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <div id="toast" role="status"></div>
 <button id="bLogin" hidden>Login</button>
 <div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><button type="button" id="amUp" class="upb" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.4L4 8.5"/><path d="M4 3.5v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.4L20 15.5"/><path d="M20 20.5v-5h-5"/></svg></button><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
-<div id="fabs">
+<div id="fabs"><div class="fcol">
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
+</div><div class="fcol">
   <button id="bCompass" hidden aria-label="Mudar a visão do mapa"><svg viewBox="0 0 24 24" id="cNeedle"><path d="M12 2.5l4.5 10h-9z" fill="#ff5d5d" stroke="none"/><path d="M12 21.5l-4.5-10h9z" fill="currentColor" stroke="none" opacity=".7"/></svg></button>
   <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
   <button id="bClima" aria-label="Clima (nuvens e chuva)"><svg viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 7.5 3.8 3.8 0 0 1 17.5 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/></svg></button>
   <button id="bFarol" aria-label="Farol do veículo"><svg viewBox="0 0 24 24"><path d="M3 12a6 6 0 0 1 6-6h1v12H9a6 6 0 0 1-6-6z"/><path d="M14 8h7M14 12h7M14 16h7"/></svg></button>
-</div>
+</div></div>
 <section id="sheet" aria-live="polite"></section>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
@@ -982,7 +984,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 135</p>`;
+    <p class="ver">Versão 136</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1970,7 +1972,7 @@ function renderRec(){
     <p class="info">Faça a linha normalmente. O app desenha por onde você passa. Toque em <b>Ponto de ônibus</b> quando passar por um.</p>
     <div class="row rrow"><button id="rStop" aria-label="Ponto de ônibus aqui" title="Ponto de ônibus aqui"><img src="icones/ponto-icone.png" alt="" draggable="false"></button><button id="rPause" aria-label="Pausar" title="Pausar">${rc.paused ? IC.play : IC.pause}</button><button class="primary" id="rEnd" aria-label="Terminar" title="Terminar">${IC.stop}</button><button class="ghost" id="rCancel" aria-label="Cancelar" title="Cancelar">${IC.x}</button></div>`;
   const stopBtn = $('#rStop'); let holdT = 0, held = false;
-  const bub = (txt, ms) => { let b = $('#bub'); if(!b){ b = document.createElement('div'); b.id = 'bub'; document.body.appendChild(b); } b.textContent = txt; const r = stopBtn.getBoundingClientRect(); b.style.left = (r.left + r.width/2) + 'px'; b.style.top = (r.top - 10) + 'px'; b.classList.add('show'); clearTimeout(b._t); if(ms) b._t = setTimeout(() => b.classList.remove('show'), ms); };
+  const bub = (txt, ms) => { const b = placeBub(stopBtn, txt); clearTimeout(b._t); if(ms) b._t = setTimeout(() => b.classList.remove('show'), ms); };
   stopBtn.oncontextmenu = e => e.preventDefault();
   stopBtn.addEventListener('pointerdown', () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { held = true; bub('Ponto de ônibus aqui'); }, 350); });
   ['pointerup','pointercancel','pointerleave'].forEach(ev => stopBtn.addEventListener(ev, () => { clearTimeout(holdT); const b = $('#bub'); if(b && held) setTimeout(() => b.classList.remove('show'), 700); }));
@@ -2248,6 +2250,14 @@ function st3Paint(){
 }
 setInterval(() => { if(!document.hidden) st3Paint(); }, 140);
 
+/* balão de legenda: a caixa fica sempre dentro da tela e a seta aponta para o botão */
+function placeBub(anchor, txt){
+  let t = document.getElementById('bub'); if(!t){ t = document.createElement('div'); t.id = 'bub'; document.body.appendChild(t); }
+  t.textContent = txt; t.style.left = '0px'; t.style.top = '-999px'; t.classList.add('show');
+  const r = anchor.getBoundingClientRect(), w = t.offsetWidth, cx = r.left + r.width/2, left = Math.max(8, Math.min(innerWidth - w - 8, cx - w/2));
+  t.style.left = left + 'px'; t.style.top = (r.top - 10) + 'px'; t.style.setProperty('--ax', Math.max(14, Math.min(w - 14, cx - left)) + 'px');
+  return t;
+}
 /* legenda em balão ao segurar o dedo em qualquer botão só com ícone */
 (() => {
   let timer = 0, shown = false, supp = false;
@@ -2257,8 +2267,7 @@ setInterval(() => { if(!document.hidden) st3Paint(); }, 140);
     const b = e.target.closest && e.target.closest('button'); if(!elig(b)) return;
     shown = false; clearTimeout(timer);
     timer = setTimeout(() => {
-      const r = b.getBoundingClientRect(); let t = document.getElementById('bub'); if(!t){ t = document.createElement('div'); t.id = 'bub'; document.body.appendChild(t); }
-      t.textContent = tr(b.getAttribute('aria-label')); t.style.left = Math.max(80, Math.min(innerWidth-80, r.left + r.width/2)) + 'px'; t.style.top = (r.top - 10) + 'px'; t.classList.add('show'); shown = true; supp = true;
+      placeBub(b, tr(b.getAttribute('aria-label'))); shown = true; supp = true;
     }, 450);
   }, true);
   ['pointerup','pointercancel','pointerleave'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(timer); if(shown){ setTimeout(hide, 900); shown = false; setTimeout(() => { supp = false; }, 400); } }, true));
@@ -2316,7 +2325,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '135';
+const APP_VER = '136';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
