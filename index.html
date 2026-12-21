@@ -469,6 +469,7 @@ const TURN = {
   'round-2':    {g:'Rotatória', icon:'⟳2', label:'Rotatória: 2ª saída', text:'Na rotatória, pegue a segunda saída'},
   'round-3':    {g:'Rotatória', icon:'⟳3', label:'Rotatória: 3ª saída', text:'Na rotatória, pegue a terceira saída'},
   'round-4':    {g:'Rotatória', icon:'⟳4', label:'Rotatória: 4ª saída', text:'Na rotatória, pegue a quarta saída'},
+  'round-out':  {g:'Rotatória', icon:'⟳↗', label:'Saindo da rotatória', text:'Saia da rotatória'},
   'fork-left':  {g:'Pistas', icon:'⑂', label:'Bifurcação esq.', text:'Na bifurcação, mantenha-se à esquerda'},
   'fork-right': {g:'Pistas', icon:'⑂', label:'Bifurcação dir.', text:'Na bifurcação, mantenha-se à direita'},
   'merge-left': {g:'Pistas', icon:'⇇', label:'Entrar na via esq.', text:'Entre na via à esquerda'},
@@ -1006,7 +1007,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 148</p>`;
+    <p class="ver">Versão 149</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2355,7 +2356,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '148';
+const APP_VER = '149';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
