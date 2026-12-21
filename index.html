@@ -82,6 +82,7 @@ button[disabled]{opacity:.45}
 .meta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta small{color:var(--muted)}
 .card .sub{display:flex;gap:2px;margin-top:8px;flex-wrap:wrap}
+.var .sub{gap:clamp(8px,2.5vw,12px);align-items:center}
 .empty{color:var(--muted);line-height:1.5;margin:8px 0 14px}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -116,7 +117,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #hud.off .arrow{color:var(--bad)}
 
 #fabs{position:absolute;right:10px;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:column;gap:10px}
-body[data-view=nav] #fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) + 12px)}
+@media (hover:hover) and (pointer:fine){#fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) - var(--sy,0px) + 12px)}}
 #fabs button{width:48px;height:48px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
 #fabs button.on{background:var(--accent);color:#1a1200}
 #fabs button[hidden]{display:none}
@@ -200,7 +201,7 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 #sheet.dragging{transition:none}
 #grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
-.cicons{gap:clamp(6px,2vw,10px);flex-wrap:nowrap}
+.cicons{gap:clamp(10px,3vw,14px);flex-wrap:nowrap}
 .cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(38px,10.5vw,42px);height:clamp(38px,10.5vw,42px);min-width:0;padding:0;border-radius:11px}
 .cicons .ci svg{width:clamp(17px,5vw,21px);height:clamp(17px,5vw,21px)}
 .cicons .ci.del{color:#fff;background:#d6342f;border:0}
@@ -218,7 +219,7 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 .lanes .lb .ar{position:relative;display:flex;width:100%;justify-content:center}
 .lanes .lb.l .ar{justify-content:flex-start;padding-left:9px}.lanes .lb.r .ar{justify-content:flex-end;padding-right:9px}
 .lanes .lb.on{border-color:#ffb020;background:#2a3348}
-.cicons{gap:clamp(6px,2vw,10px);flex-wrap:nowrap}
+.cicons{gap:clamp(10px,3vw,14px);flex-wrap:nowrap}
 .cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(38px,10.5vw,42px);height:clamp(38px,10.5vw,42px);min-width:0;padding:0;border-radius:11px}
 .cicons .ci svg{width:clamp(17px,5vw,21px);height:clamp(17px,5vw,21px)}
 .cicons .ci.del{color:#fff;background:#d6342f;border:0}
@@ -769,7 +770,7 @@ function toast(msg, ms=2600){
 }
 let navFab = null;
 new ResizeObserver(() => { const h = $('#sheet').offsetHeight, st = document.documentElement.style; st.setProperty('--sheetH', h+'px');
-  if(document.body.dataset.view==='nav'){ navFab = navFab==null ? h : Math.min(navFab, h); st.setProperty('--navFab', navFab+'px'); } else { navFab = null; st.removeProperty('--navFab'); } }).observe($('#sheet'));
+  navFab = navFab==null ? h : Math.min(navFab, h); st.setProperty('--navFab', navFab+'px'); }).observe($('#sheet'));
 
 /* ========== rota pelas ruas (OSRM público) ========== */
 function maneuverInfo(m){
@@ -919,6 +920,9 @@ const IC = {
   play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   stop:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="#ff4d4f" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  rev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h3l2.2-3.2 2.8 4.4 2.6-3.6 2.2 2.4h4.2"/><circle cx="21.5" cy="8" r="1.1" fill="currentColor"/><path d="M21.5 17h-3.5l-2.6-3.2-2.8 3.6-2.6-2.4H2.5" /><circle cx="2.5" cy="17" r="1.1" fill="currentColor"/></svg>',
   bell:'<svg viewBox="0 0 24 24"><path d="M12 2a1.6 1.6 0 0 0-1.6 1.6v.7A6.5 6.5 0 0 0 5.5 10.6V15l-2 2.5V19h17v-1.5L18.5 15v-4.4a6.5 6.5 0 0 0-4.9-6.3v-.7A1.6 1.6 0 0 0 12 2zm-2.2 18a2.2 2.2 0 0 0 4.4 0z"/></svg>'
 };
 const lineBadge = r => `<span class="lbadge" style="--c:${r.color}">${LICONS[r.icon] || LICONS.bus}<b>${esc(r.line || r.name || '')}</b></span>`;
@@ -933,12 +937,12 @@ function variantsHtml(g){
     <div class="var" data-id="${r.id}">
       <div class="vtop"><span class="badge">${i+1}</span><span class="vl">${esc(r.label || 'sem nome')}</span><small>${fmtDist(routeLen(r))}</small></div>
       <div class="sub">
-        <button class="ghost" data-act="see">Ver</button>
-        <button class="ghost" data-act="edit">Editar</button>
+        <button class="ghost ci" data-act="see" aria-label="Ver no mapa" title="Ver no mapa">${ICO_EYE}</button>
+        <button class="ghost ci" data-act="edit" aria-label="Editar" title="Editar">${IC.pencil}</button>
         ${r.detours && r.detours.length ? `<button class="ghost" data-act="det">Desvios (${r.detours.length})</button>` : ''}
-        <button class="ghost" data-act="dup">Duplicar</button>
-        <button class="ghost" data-act="rev">Criar rota inversa</button>
-        <button class="ghost" data-act="del">Excluir</button>
+        <button class="ghost ci" data-act="dup" aria-label="Duplicar" title="Duplicar">${IC.copy}</button>
+        <button class="ghost ci" data-act="rev" aria-label="Criar rota inversa" title="Criar rota inversa">${IC.rev}</button>
+        <button class="ci del" data-act="del" aria-label="Excluir" title="Excluir">${ICO_TRASH}</button>
       </div>
     </div>`).join('');
 }
@@ -963,11 +967,12 @@ function renderList(){
       ${open ? `<div class="vars">${variantsHtml(g)}<button class="ghost" data-lact="add">+ Adicionar trajeto</button><button class="ghost" data-lact="pub">${isAdmin() ? 'Publicar em Linhas' : 'Sugerir atualização'}</button></div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
-    <div class="stick"><header><h1>Minhas linhas</h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
+    <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 131</p>`;
+    <p class="ver">Versão 133</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
+  bindBell(); refreshBell();
 }
 sheet.addEventListener('click', e => {
   const cb = e.target.closest('button[data-cat]');
@@ -2202,6 +2207,24 @@ function st3Paint(){
 }
 setInterval(() => { if(!document.hidden) st3Paint(); }, 140);
 
+/* legenda em balão ao segurar o dedo em qualquer botão só com ícone */
+(() => {
+  let timer = 0, shown = false, supp = false;
+  const elig = b => b && b.id!=='rStop' && b.matches('#sheet button[aria-label], #fabs button[aria-label], #hud button[aria-label]') && (b.textContent||'').trim().length <= 3;
+  const hide = () => { const t = document.getElementById('bub'); if(t) t.classList.remove('show'); };
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('button'); if(!elig(b)) return;
+    shown = false; clearTimeout(timer);
+    timer = setTimeout(() => {
+      const r = b.getBoundingClientRect(); let t = document.getElementById('bub'); if(!t){ t = document.createElement('div'); t.id = 'bub'; document.body.appendChild(t); }
+      t.textContent = tr(b.getAttribute('aria-label')); t.style.left = Math.max(80, Math.min(innerWidth-80, r.left + r.width/2)) + 'px'; t.style.top = (r.top - 10) + 'px'; t.classList.add('show'); shown = true; supp = true;
+    }, 450);
+  }, true);
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(timer); if(shown){ setTimeout(hide, 900); shown = false; setTimeout(() => { supp = false; }, 400); } }, true));
+  document.addEventListener('click', e => { if(supp){ e.preventDefault(); e.stopPropagation(); supp = false; } }, true);
+  document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest('button'); if(elig(b)) e.preventDefault(); }, true);
+})();
+
 function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
 function openIcons(){
   $('#amT').textContent = 'Ícone'; setAv(false);
@@ -2242,7 +2265,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '131';
+const APP_VER = '133';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2366,7 +2389,13 @@ const ICO_EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 const ICO_PLUS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICO_TRASH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 /* ===== sugestões de atualização (só o administrador vê) ===== */
-let sugs = [], sugsN = 0;
+let sugs = [], sugsN = 0, bellT = 0;
+const bellHtml = () => isAdmin() && sugsN>0 ? `<button id="cSug" class="bell" aria-label="Sugestões (${sugsN})" title="Sugestões">${IC.bell}<b class="cnt">${sugsN}</b></button>` : '';
+function bindBell(){ const b = $('#cSug'); if(b) b.onclick = renderSuggestions; }
+function refreshBell(force){
+  if(!isAdmin() || !sync.db || (!force && Date.now()-bellT < 30000)) return; bellT = Date.now();
+  sync.db.collection('suggestions').limit(50).get().then(q => { sugsN = q.size; const sl = $('#bellSlot'); if(sl && view==='list'){ sl.innerHTML = bellHtml(); bindBell(); } }).catch(() => {});
+}
 async function renderSuggestions(){
   view='cat'; map.closePopup(); overview.clearLayers(); setArrows([]);
   const draw = (msg) => {
@@ -2406,7 +2435,7 @@ async function renderCatalog(q, more){
   if(q!==undefined && !more) cat.q = q;
   if(!more){ cat.last = null; cat.more = false; }
   const draw = () => {
-    sheet.innerHTML = `<div class="stick"><header><h1 class="ttl">${isAdmin() && sugsN>0 ? `<button id="cSug" class="bell" aria-label="Sugestões (${sugsN})" title="Sugestões">${IC.bell}<b class="cnt">${sugsN}</b></button>` : ''}${LICONS.bus}<span>Linhas</span></h1><div class="hdr-btns"><button id="cBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></div></header>
+    sheet.innerHTML = `<div class="stick"><header><h1 class="ttl">${bellHtml()}${LICONS.bus}<span>Linhas</span></h1><div class="hdr-btns"><button id="cBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></div></header>
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary" id="cGo">Buscar</button></div></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x), icon:catIcon(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div><button class="ghost" data-cat="open" aria-expanded="${cat.open===x.id}" aria-label="${cat.open===x.id?'Fechar':'Abrir'} os trajetos da linha ${esc(x.line)}">${cat.open===x.id?'▴':'▾'}</button></div>${cat.open===x.id ? catRoutesHtml(x) : ''}
@@ -2633,7 +2662,7 @@ const setSy = (px, anim) => { sheet.classList.toggle('dragging', !anim); documen
 new MutationObserver(() => {
   document.body.dataset.view = view;
   if(!sheet.firstElementChild || sheet.firstElementChild.id!=='grab'){ const g = document.createElement('div'); g.id = 'grab'; g.setAttribute('role','button'); g.setAttribute('aria-label','Arrastar para esconder ou mostrar a lista'); g.innerHTML = '<span></span>'; sheet.prepend(g); }
-  if(view!==lastV){ lastV = view; sheetOff = false; }
+  if(view!==lastV){ lastV = view; sheetOff = false; navFab = sheet.offsetHeight; document.documentElement.style.setProperty('--navFab', navFab + 'px'); }
   syncStick();
   setSy(sheetOff ? maxSy() : 0, true);
 }).observe(sheet, {childList:true});
