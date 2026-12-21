@@ -469,6 +469,9 @@ const TURN = {
   'round-2':    {g:'Rotatória', icon:'⟳2', label:'Rotatória: 2ª saída', text:'Na rotatória, pegue a segunda saída'},
   'round-3':    {g:'Rotatória', icon:'⟳3', label:'Rotatória: 3ª saída', text:'Na rotatória, pegue a terceira saída'},
   'round-4':    {g:'Rotatória', icon:'⟳4', label:'Rotatória: 4ª saída', text:'Na rotatória, pegue a quarta saída'},
+  'round-stay': {g:'Rotatória', icon:'⟳', label:'Mantenha-se na rotatória', text:'Mantenha-se na rotatória'},
+  'round-5':    {g:'Rotatória', icon:'⟳5', label:'Rotatória: 5ª saída', text:'Na rotatória, pegue a quinta saída'},
+  'round-6':    {g:'Rotatória', icon:'⟳6', label:'Rotatória: 6ª saída', text:'Na rotatória, pegue a sexta saída'},
   'round-out':  {g:'Rotatória', icon:'⟳↗', label:'Saindo da rotatória', text:'Saia da rotatória'},
   'fork-left':  {g:'Pistas', icon:'⑂', label:'Bifurcação esq.', text:'Na bifurcação, mantenha-se à esquerda'},
   'fork-right': {g:'Pistas', icon:'⑂', label:'Bifurcação dir.', text:'Na bifurcação, mantenha-se à direita'},
@@ -1007,7 +1010,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 149</p>`;
+    <p class="ver">Versão 150</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1986,7 +1989,12 @@ function detectTurns(pts){
       else if(a >= 140) kind = sg>0 ? 'uturn-right' : 'uturn-left';
       else if(a >= 70) kind = sg>0 ? 'sharp-right' : 'sharp-left';
       else if(a >= 30) kind = sg>0 ? 'open-right' : 'open-left';
-      if(kind) out.push({id:uid(), lat:+pt[0].toFixed(6), lng:+pt[1].toFixed(6), k:kind});
+      const mk = (p, k) => out.push({id:uid(), lat:+p[0].toFixed(6), lng:+p[1].toFixed(6), k});
+      if(kind==='round'){                                   /* rotatória: entrada, "mantenha-se" se der volta longa e saída */
+        mk(r[Math.min(k0, r.length-1)], 'round');
+        if(a >= 300) mk(pt, 'round-stay');
+        mk(r[Math.min(j, r.length-1)], 'round-out');
+      } else if(kind) mk(pt, kind);
       i = j + 8;
     } else i++;
   }
@@ -2356,7 +2364,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '149';
+const APP_VER = '150';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
