@@ -118,8 +118,11 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 
 #fabs{position:absolute;right:10px;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:column;gap:10px}
 @media (hover:hover) and (pointer:fine){#fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) - var(--sy,0px) + 12px)}}
-#fabs button{width:48px;height:48px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
+#fabs button{width:44px;height:44px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
 #fabs button.on{background:var(--accent);color:#1a1200}
+#fabs button{position:relative}#bClima:not(.off) svg{stroke:#7ec8ff}#bFarol:not(.off) svg{stroke:#ffe08a}
+#fabs button.off{background:#2b323d;color:#7a8696}#fabs button.off svg{stroke:#7a8696}
+#fabs button.off::after{content:'';position:absolute;left:11px;right:11px;top:50%;height:3px;border-radius:2px;background:#aab4c2;box-shadow:0 0 0 1.5px #2b323d;transform:rotate(-45deg)}
 #fabs button[hidden]{display:none}
 #fabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #toast{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:990;background:#000c;color:#fff;
@@ -424,6 +427,8 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
   <button id="bCompass" hidden aria-label="Mudar a visão do mapa"><svg viewBox="0 0 24 24" id="cNeedle"><path d="M12 2.5l4.5 10h-9z" fill="#ff5d5d" stroke="none"/><path d="M12 21.5l-4.5-10h9z" fill="currentColor" stroke="none" opacity=".7"/></svg></button>
   <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
+  <button id="bClima" aria-label="Clima (nuvens e chuva)"><svg viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 7.5 3.8 3.8 0 0 1 17.5 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/></svg></button>
+  <button id="bFarol" aria-label="Farol do veículo"><svg viewBox="0 0 24 24"><path d="M3 12a6 6 0 0 1 6-6h1v12H9a6 6 0 0 1-6-6z"/><path d="M14 8h7M14 12h7M14 16h7"/></svg></button>
 </div>
 <section id="sheet" aria-live="polite"></section>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -591,6 +596,14 @@ function applyTiles(){
 }
 applyTiles(); setInterval(applyTiles, 60000);
 $('#bTiles').onclick = () => { tmode = tmode==='auto' ? 'day' : tmode==='day' ? 'night' : 'auto'; applyTiles(); toast('Mapa: ' + (tmode==='auto' ? 'automático (' + (isNightCG() ? 'noite' : 'dia') + ')' : tmode==='day' ? 'sempre dia' : 'sempre noite')); };
+function fabState(){
+  const cl = pref.get('clima','1')==='1', k = vehKind(), fOk = !(k==='dot' || k==='arrow'), fo = fOk && pref.get('farol','1')==='1';
+  $('#bClima').classList.toggle('off', !cl); $('#bFarol').classList.toggle('off', !fo);
+  $('#bClima').title = 'Clima: ' + (cl ? 'ligado' : 'desligado'); $('#bFarol').title = fOk ? 'Farol: ' + (fo ? 'ligado' : 'desligado') : 'Farol indisponível para este ícone';
+}
+$('#bClima').onclick = () => { const on = pref.get('clima','1')!=='1'; pref.set('clima', on ? '1' : '0'); try{ wxCheck(true); }catch(e){} fabState(); toast(on ? 'Clima ligado.' : 'Clima desligado.'); };
+$('#bFarol').onclick = () => { const k = vehKind(); if(k==='dot' || k==='arrow'){ toast('Este ícone não tem farol. Escolha um veículo em Perfil, Ícone.'); return; } const on = pref.get('farol','1')!=='1'; pref.set('farol', on ? '1' : '0'); applyFarol(); fabState(); toast(on ? 'Farol ligado.' : 'Farol desligado.'); };
+setTimeout(fabState, 0); setInterval(fabState, 1500);
 let tileErrs=0;
 osm.on('tileload', () => { tileErrs=0; });
 osm.on('tileerror', () => { if(++tileErrs===8){ tileErrs=0; toast('O mapa não carregou. Confira a internet do celular.', 5000); } });
@@ -969,7 +982,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 134</p>`;
+    <p class="ver">Versão 135</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1451,6 +1464,38 @@ function freeTick(ts){
   if(view==='rec' && rc && (!fg.camT || ts - fg.camT > 30)){ fg.camT = ts; map.setView(fg.pos, map.getZoom(), {animate:false}); }
   if(now - f.t < 6000 || view==='rec') fg.raf = requestAnimationFrame(freeTick); else fg.t = 0;
 }
+/* navegação simulada (só administrador, só no computador): W frente, S freio e ré, A esquerda, D direita */
+const SIM = {on:false, keys:{}, v:0, hd:0, lat:0, lng:0, t:0, timer:0};
+const simOk = () => !!(nav && !nav.arrived && isAdmin() && matchMedia('(hover:hover) and (pointer:fine)').matches);
+function simStart(){
+  if(SIM.on) return; const g = nav.route.geometry;
+  const from = me ? [me.lat, me.lng] : g[0]; SIM.lat = from[0]; SIM.lng = from[1]; SIM.v = 0;
+  SIM.hd = me && me.heading!=null && !isNaN(me.heading) ? me.heading : (nav.hdg!=null ? nav.hdg : bearing(g[0], g[Math.min(3, g.length-1)]));
+  SIM.on = true; SIM.t = performance.now(); SIM.timer = setInterval(simTick, 80);
+  toast('Navegação simulada: W anda, S freia e dá ré, A e D viram. Esc sai.', 5000);
+}
+function simStop(){ if(!SIM.on) return; SIM.on = false; clearInterval(SIM.timer); SIM.keys = {}; document.body.classList.remove('brk'); }
+function simTick(){
+  if(!simOk()){ simStop(); return; }
+  const now = performance.now(), dt = Math.min(.2, (now - SIM.t)/1000); SIM.t = now; const K = SIM.keys; let v = SIM.v;
+  if(K.w) v = Math.min(14, v + 6*dt);
+  else if(K.s){ if(v > .3){ v = Math.max(0, v - 12*dt); document.body.classList.add('brk'); clearTimeout(fg.bt); fg.bt = setTimeout(() => document.body.classList.remove('brk'), 2500); } else v = Math.max(-4, v - 3*dt); }
+  else { v = v > 0 ? Math.max(0, v - 2*dt) : Math.min(0, v + 3*dt); }
+  SIM.v = v;
+  const turn = ((K.d?1:0) - (K.a?1:0)) * 60 * Math.max(.25, Math.min(1, Math.abs(v)/2)) * (v < -.1 ? -1 : 1) * dt;
+  SIM.hd = (SIM.hd + turn + 360) % 360;
+  const d = v*dt, r = SIM.hd*Math.PI/180;
+  if(d) { SIM.lat += d*Math.cos(r)/111320; SIM.lng += d*Math.sin(r)/(111320*Math.cos(SIM.lat*Math.PI/180)); }
+  if(d || turn || K.w || K.s) onPos({sim:true, coords:{latitude:SIM.lat, longitude:SIM.lng, accuracy:3, heading:SIM.hd, speed:Math.max(0, v)}});
+}
+document.addEventListener('keydown', e => {
+  if(e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if(t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t && t.isContentEditable)) return;
+  if(e.key==='Escape' && SIM.on){ simStop(); toast('Navegação simulada desligada.'); return; }
+  const k = ({KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d'})[e.code]; if(!k || !simOk()) return;
+  e.preventDefault(); if(!SIM.on) simStart(); SIM.keys[k] = true;
+});
+document.addEventListener('keyup', e => { const k = ({KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d'})[e.code]; if(k) SIM.keys[k] = false; });
+window.addEventListener('blur', () => { SIM.keys = {}; });
 function startGPS(){
   if(gpsId!==null) return;
   if(!navigator.geolocation){ toast('Este navegador não tem GPS.'); return; }
@@ -1459,6 +1504,7 @@ function startGPS(){
   }, {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
 }
 function onPos(pos){
+  if(SIM.on && !pos.sim) return;
   const c = pos.coords;
   me = {lat:c.latitude, lng:c.longitude, acc:c.accuracy, heading:c.heading, speed:c.speed};
   const ll = [me.lat, me.lng];
@@ -1985,7 +2031,7 @@ function syncHtml(){
   if(!sync.on) return '';
   if(!sync.ready) return '<div class="sync"><p class="info">Sincronização: conectando…</p></div>';
   if(!sync.db) return `<div class="sync"><p class="info">${esc(sync.err || 'Sincronização indisponível agora.')}</p></div>`;
-  if(sync.user) return `<div class="sync"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sMail">Trocar e-mail</button><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div><div id="sMailBox"></div></div>`;
+  if(sync.user) return `<div class="sync"><label class="lbl" for="sUser">Usuário</label><input type="text" id="sUser" maxlength="24" value="${esc(pref.get('nick',''))}" placeholder="Nome do usuário (aparece nas Linhas)" aria-label="Usuário"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sMail">Trocar e-mail</button><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div><div id="sMailBox"></div></div>`;
   return `<div class="sync"><p class="info"><b>Sincronizar PC e celular.</b> Use o mesmo e-mail e senha nos dois. Na primeira vez, toque em Criar conta.</p>
     <input type="email" id="sEmail" placeholder="E-mail" autocomplete="email" aria-label="E-mail">
     <input type="password" id="sPass" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" aria-label="Senha">
@@ -2003,11 +2049,6 @@ function laneBtns(){
 }
 function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
-    <label class="opt"><span>Dia e Noite Automático</span><input type="checkbox" role="switch" id="oAuto" ${tmode==='auto'?'checked':''}></label>
-    ${(k => k==='dot' || k==='arrow')(vehKind())
-      ? `<label class="opt off"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" disabled aria-disabled="true"></label>`
-      : `<label class="opt"><span>Farol</span><input type="checkbox" role="switch" id="oFarol" ${pref.get('farol','1')==='1'?'checked':''}></label>`}
-    <label class="opt"><span>Clima</span><input type="checkbox" role="switch" id="oClima" ${pref.get('clima','1')==='1'?'checked':''}></label>
     <div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button></div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
@@ -2235,10 +2276,6 @@ function bindSets(){
   const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; pref.set('lane', b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
-  $('#oClima').onchange = () => { pref.set('clima', $('#oClima').checked ? '1' : '0'); wxCheck(true); };
-  const a = $('#oAuto'), f = $('#oFarol');
-  a.onchange = () => { tmode = a.checked ? 'auto' : (document.body.classList.contains('night') ? 'night' : 'day'); applyTiles(); };
-  if(!f.disabled) f.onchange = () => { pref.set('farol', f.checked ? '1' : '0'); applyFarol(); };
 }
 function langBtn(){ const c = i18n.LANGS.find(l => l.id===i18n.lang); $('#amLang').textContent = c.s + ' ▾'; $('#amLang').setAttribute('lang', c.tag); }
 $('#amLang').onclick = e => {
@@ -2250,6 +2287,20 @@ $('#amLang').onclick = e => {
 $('#amLangMenu').onclick = e => { const b = e.target.closest('button[data-l]'); if(!b) return; e.stopPropagation(); i18n.set(b.dataset.l); $('#amLangMenu').hidden = true; $('#amLang').setAttribute('aria-expanded','false'); langBtn(); openAuth(); };
 $('#authModal').addEventListener('click', () => { $('#amLangMenu').hidden = true; });
 const AV_PERSON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
+/* perfil (foto e nome de usuário) sincronizado com a conta */
+function pushProfile(){
+  if(!sync.user || !sync.db) return;
+  sync.db.collection('users').doc(sync.user.uid).collection('profile').doc('me').set({avatar:pref.get('avatar',''), nick:pref.get('nick',''), ts:Date.now()}, {merge:true}).catch(() => {});
+}
+function pullProfile(snap){
+  const d = snap && snap.exists ? snap.data() : null;
+  if(!d){ if(pref.get('avatar','') || pref.get('nick','')) pushProfile(); return; }
+  let ch = false;
+  if(d.avatar && d.avatar !== pref.get('avatar','')){ pref.set('avatar', d.avatar); ch = true; }
+  else if(!d.avatar && pref.get('avatar','')) pushProfile();
+  if(d.nick && d.nick !== pref.get('nick','')){ pref.set('nick', d.nick); ch = true; }
+  if(ch){ updLogin(); if(!$('#authModal').hidden) openAuth(); }
+}
 function avHtml(){ const a = pref.get('avatar',''); return a ? `<img src="${a}" alt="">` : AV_PERSON; }
 function setAv(on){ const b = $('#amAv'); b.hidden = !on; if(on) b.innerHTML = avHtml(); }
 $('#amAv').onclick = () => $('#amFile').click();
@@ -2260,12 +2311,12 @@ $('#amFile').onchange = e => {
   im.onload = () => {
     const S = 160, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), m = Math.min(im.width, im.height);
     x.drawImage(im, (im.width-m)/2, (im.height-m)/2, m, m, 0, 0, S, S); URL.revokeObjectURL(u);
-    pref.set('avatar', c.toDataURL('image/jpeg', .85)); setAv(true); updLogin(); toast('Foto atualizada.');
+    pref.set('avatar', c.toDataURL('image/jpeg', .85)); setAv(true); updLogin(); pushProfile(); toast('Foto atualizada.');
   };
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '134';
+const APP_VER = '135';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2283,6 +2334,7 @@ document.addEventListener('keydown', e => { if(e.key==='Escape' && !$('#authModa
 function bindSync(){
   const a = (id, fn) => { const b=$(id); if(b) b.onclick = fn; };
   a('#sIn', () => doAuth('in')); a('#sNew', () => doAuth('new'));
+  const su = $('#sUser'); if(su) su.oninput = () => { pref.set('nick', su.value.trim().slice(0,24)); clearTimeout(su._t); su._t = setTimeout(pushProfile, 800); };
   const reset = async email => { try{ await firebase.auth().sendPasswordResetEmail(email); toast('Enviei um link para ' + email + '. Veja também a caixa de spam.', 6000); }catch(e){ toast(authMsg(e), 4000); } };
   a('#sForgot', () => { const email = $('#sEmail').value.trim(); if(!email){ toast('Digite seu e-mail no campo acima e toque de novo.', 4000); return; } reset(email); });
   a('#sReset', () => reset(sync.user.email));
@@ -2458,6 +2510,7 @@ async function renderCatalog(q, more){
     const snap = await qy.get();
     const add = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, lineKey:o.lineKey, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
     cat.items = more ? cat.items.concat(add) : add;
+    cat.items.sort((a,b) => String(a.line).localeCompare(String(b.line), 'pt', {numeric:true, sensitivity:'base'}));
     cat.last = snap.docs.length ? snap.docs[snap.docs.length-1] : cat.last; cat.more = snap.docs.length >= PG;
   }catch(e){ cat.items=[]; cat.err = e.code==='permission-denied' ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'; }
   cat.busy = false; if(view==='cat') draw();
@@ -2499,6 +2552,7 @@ function startListen(){
   const base = sync.db.collection('users').doc(sync.user.uid);
   const onErr = e => { sync.err = 'Erro ao sincronizar (' + (e.code || '') + ').'; if(view==='list') renderList(); };
   unsubs.push(base.collection('routes').onSnapshot(s => { applyRemote('r', s); syncPush(); }, onErr));
+  unsubs.push(base.collection('profile').doc('me').onSnapshot(pullProfile, () => {}));
   unsubs.push(base.collection('stops').onSnapshot(s => { applyRemote('s', s); syncPush(); }, onErr));
 
 }
