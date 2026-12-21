@@ -1005,7 +1005,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 146</p>`;
+    <p class="ver">Versão 147</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1494,38 +1494,34 @@ const SIM = {on:false, keys:{}, v:0, hd:0, lat:0, lng:0, t:0, timer:0};
 const simOk = () => !!(nav && !nav.arrived && isAdmin() && matchMedia('(hover:hover) and (pointer:fine)').matches);
 function simStart(){
   if(SIM.on) return; const g = nav.route.geometry;
-  SIM.lat = g[0][0]; SIM.lng = g[0][1]; SIM.v = 0;
+  SIM.lat = g[0][0]; SIM.lng = g[0][1]; SIM.v = 0; SIM.s = 0; SIM.pause = false;
   SIM.hd = bearing(g[0], g[Math.min(3, g.length-1)]);
   SIM.on = true; $('#bLocate').disabled = true; SIM.t = performance.now(); SIM.timer = setInterval(simTick, 80);
-  toast('Navegação simulada: segure o mouse no mapa e o veículo vai para lá. Esc sai.', 5000);
+  toast('Navegação simulada automática. Toque no mapa para pausar/continuar. Esc sai.', 5000);
 }
 function simStop(){ if(!SIM.on) return; SIM.on = false; $('#bLocate').disabled = false; clearInterval(SIM.timer); SIM.keys = {}; document.body.classList.remove('brk'); }
 function simTick(){
   if(!simOk()){ simStop(); return; }
-  const now = performance.now(), dt = Math.min(.2, (now - SIM.t)/1000); SIM.t = now; let v = SIM.v, turn = 0, tv = 0, brake = false;
-  const el = meMarker && meMarker.getElement();
-  if(SIM.ptr && el){
-    const r = el.getBoundingClientRect(), dx = SIM.ptr.x - (r.left + r.width/2), dy = SIM.ptr.y - (r.top + r.height/2), dist = Math.hypot(dx, dy);
-    if(dist > 14){
-      const up = nav.mode==='north' || nav.rotAcc==null ? 0 : nav.rotAcc, tgt = (up + Math.atan2(dx, -dy)*180/Math.PI + 360) % 360;
-      const diff = ((tgt - SIM.hd + 540) % 360) - 180; turn = Math.max(-140*dt, Math.min(140*dt, diff));
-      tv = Math.min(14, dist*0.07) * (Math.abs(diff) > 100 ? .25 : 1);
-    }
-  }
-  if(tv > v) v = Math.min(tv, v + 6*dt); else if(v > tv){ brake = v - tv > 2; v = Math.max(tv, v - 12*dt); }
+  const now = performance.now(), dt = Math.min(.2, (now - SIM.t)/1000); SIM.t = now;
+  const g = nav.route.geometry, cum = nav.cum, tot = cum.at(-1);
+  /* piloto automático: segue a própria linha, desacelera antes das curvas; toque no mapa pausa/continua */
+  const hdAt = x => bearing(pointAt(g, cum, Math.max(0, x-6)), pointAt(g, cum, Math.min(tot, x+6)));
+  const dA = (p, q) => Math.abs(((p-q+540)%360)-180);
+  let tv = SIM.pause ? 0 : 13, worst = 0;
+  for(let k=10;k<=70;k+=15) worst = Math.max(worst, dA(hdAt(SIM.s), hdAt(Math.min(tot, SIM.s+k))));
+  if(!SIM.pause && worst > 20) tv = Math.max(4.5, 13 - (worst-20)*.13);
+  if(SIM.s >= tot - 3) tv = 0;
+  let v = SIM.v, brake = false;
+  if(tv > v) v = Math.min(tv, v + 4*dt); else if(v > tv){ brake = v - tv > 2.5; v = Math.max(tv, v - 9*dt); }
   if(brake){ document.body.classList.add('brk'); clearTimeout(fg.bt); fg.bt = setTimeout(() => document.body.classList.remove('brk'), 900); }
-  SIM.v = v; SIM.hd = (SIM.hd + turn + 360) % 360;
-  const d = v*dt, rr = SIM.hd*Math.PI/180;
-  if(d) { SIM.lat += d*Math.cos(rr)/111320; SIM.lng += d*Math.sin(rr)/(111320*Math.cos(SIM.lat*Math.PI/180)); }
-  if(d || turn) onPos({sim:true, coords:{latitude:SIM.lat, longitude:SIM.lng, accuracy:3, heading:SIM.hd, speed:Math.max(0, v)}});
+  SIM.v = v; SIM.s = Math.min(tot, SIM.s + v*dt);
+  const p = pointAt(g, cum, SIM.s); SIM.lat = p[0]; SIM.lng = p[1]; SIM.hd = hdAt(Math.min(tot-1, SIM.s + 4));
+  onPos({sim:true, coords:{latitude:SIM.lat, longitude:SIM.lng, accuracy:3, heading:SIM.hd, speed:Math.max(0, v)}});
 }
 document.addEventListener('keydown', e => { if(e.key==='Escape' && SIM.on){ simStop(); toast('Navegação simulada desligada.'); } });
-const simPtr = e => { if(!SIM.on || !e.target.closest || !e.target.closest('#stage')) return false; e.stopPropagation(); return true; };
-['mousedown','touchstart'].forEach(n => document.addEventListener(n, simPtr, true));
-document.addEventListener('pointerdown', e => { if(simPtr(e)){ SIM.ptr = {x:e.clientX, y:e.clientY}; document.body.classList.add('simdrv'); } }, true);
-document.addEventListener('pointermove', e => { if(SIM.ptr){ SIM.ptr.x = e.clientX; SIM.ptr.y = e.clientY; } }, true);
-['pointerup','pointercancel'].forEach(n => document.addEventListener(n, () => { SIM.ptr = null; document.body.classList.remove('simdrv'); }, true));
-window.addEventListener('blur', () => { SIM.ptr = null; });
+{ let dn = null;
+  document.addEventListener('pointerdown', e => { dn = SIM.on && e.target.closest && e.target.closest('#stage') ? {x:e.clientX, y:e.clientY, t:performance.now()} : null; }, true);
+  document.addEventListener('pointerup', e => { if(dn && Math.hypot(e.clientX-dn.x, e.clientY-dn.y) < 6 && performance.now()-dn.t < 400){ SIM.pause = !SIM.pause; toast(SIM.pause ? 'Simulação pausada. Toque no mapa para continuar.' : 'Simulação continuando.', 1800); } dn = null; }, true); }
 function startGPS(){
   if(gpsId!==null) return;
   if(!navigator.geolocation){ toast('Este navegador não tem GPS.'); return; }
@@ -2358,7 +2354,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '146';
+const APP_VER = '147';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
