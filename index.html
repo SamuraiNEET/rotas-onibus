@@ -1014,7 +1014,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 154</p>`;
+    <p class="ver">Versão 155</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2377,7 +2377,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '154';
+const APP_VER = '155';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2694,10 +2694,12 @@ function setWx(l){
   if(wxLvl!==was){ applyTiles(); rainSet(wxLvl); if(wxLvl>was && nav && !wxSaid()) say('Via molhada. Redobre a atenção.'); }
 }
 let wxSaidAt = 0; const wxSaid = () => { const n = Date.now(); if(n - wxSaidAt < 600000) return true; wxSaidAt = n; return false; };
+let wxAt = null, wxTs = 0;
 async function wxFetch(){
+  const lat = me ? me.lat : -20.4697, lng = me ? me.lng : -54.6201; wxAt = {lat, lng}; wxTs = Date.now();
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
   try{
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-20.4697&longitude=-54.6201&current=precipitation,weather_code,cloud_cover&timezone=auto', {signal:ctl.signal});
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lng.toFixed(3) + '&current=precipitation,weather_code,cloud_cover&timezone=auto', {signal:ctl.signal});
     if(!r.ok) return; const j = await r.json(), c = j.current || {};
     wxReal = wxClassify(+c.precipitation || 0, +c.weather_code || 0);
     wxCloud = (+c.cloud_cover || 0) >= 70 || +c.weather_code >= 3 && +c.weather_code <= 48;
@@ -2706,7 +2708,10 @@ async function wxFetch(){
 async function wxCheck(noFetch){ if(wxForce===null && !noFetch && pref.get('clima','1')==='1') await wxFetch(); document.body.classList.toggle('cloudy', pref.get('clima','1')==='1' && wxCloud); setWx(wxForce!==null ? wxForce : wxReal); }
 { const q = new URLSearchParams(location.search).get('clima'); if(q) wxForce = {fraca:1, forte:2, off:0}[q] ?? null; }
 window.setWxTest = l => { wxForce = l; setWx(l); };
-setInterval(() => { if(!document.hidden) wxCheck(); }, 600000);
+setInterval(() => { if(!document.hidden) wxCheck(); }, 300000);
+/* o clima segue o GPS: ao andar mais de ~3 km (de bairro em bairro/cidade em cidade) busca de novo o tempo daquele lugar */
+function wxMoved(){ if(!me || document.hidden || wxForce!==null || pref.get('clima','1')!=='1') return; const far = !wxAt || hav([me.lat, me.lng], [wxAt.lat, wxAt.lng]) > 3000; if(far && Date.now() - wxTs > 60000) wxCheck(); }
+setInterval(wxMoved, 20000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) wxCheck(); });
 
 /* chuva caindo no mapa (de dia e de noite) */
