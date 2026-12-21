@@ -117,7 +117,8 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #hud.off .arrow{color:var(--bad)}
 
 #fabs{position:absolute;left:10px;right:10px;pointer-events:none;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:row;justify-content:space-between;align-items:flex-end}
-#fabs .fcol{display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+#fabs .fcol{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;pointer-events:auto;max-height:var(--fabMax,none);flex-wrap:wrap-reverse;align-content:flex-start}
+#fabs .fcol:first-child{flex-wrap:wrap}
 @media (hover:hover) and (pointer:fine){#fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) - var(--sy,0px) + 12px)}}
 #fabs button{width:44px;height:44px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
 #fabs button.on{background:var(--accent);color:#1a1200}
@@ -203,7 +204,7 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 #bLogin{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;min-height:0;padding:9px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:15px;box-shadow:0 2px 10px #0006}
 #sheet{transform:translateY(var(--sy,0px));transition:transform .25s ease}
 #sheet.dragging{transition:none}
-#grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:26px;margin:-14px -16px 2px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
+#grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:34px;margin:-14px -16px -6px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
 .cicons{gap:clamp(10px,3vw,14px);flex-wrap:nowrap}
 .cicons .ci{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:clamp(38px,10.5vw,42px);height:clamp(38px,10.5vw,42px);min-width:0;padding:0;border-radius:11px}
@@ -402,6 +403,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 @media (min-width:820px){
   #sheet{left:12px;right:auto;bottom:12px;width:400px;max-height:calc(100% - 24px);border-radius:18px;transform:none}
   #grab{display:none}
+  #fabs{left:424px;right:12px;bottom:12px}
   body[data-view=nav] #sheet,body[data-view=cat] #sheet{max-height:calc(100% - 24px)}
   #hud{right:auto;width:420px}
 }
@@ -606,6 +608,14 @@ function fabState(){
 $('#bClima').onclick = () => { const on = pref.get('clima','1')!=='1'; pref.set('clima', on ? '1' : '0'); try{ wxCheck(true); }catch(e){} fabState(); toast(on ? 'Clima ligado.' : 'Clima desligado.'); };
 $('#bFarol').onclick = () => { const k = vehKind(); if(k==='dot' || k==='arrow'){ toast('Este ícone não tem farol. Escolha um veículo em Perfil, Ícone.'); return; } const on = pref.get('farol','1')!=='1'; pref.set('farol', on ? '1' : '0'); applyFarol(); fabState(); toast(on ? 'Farol ligado.' : 'Farol desligado.'); };
 setTimeout(fabState, 0); setInterval(fabState, 1500);
+/* os botões do canto nunca passam do ícone do perfil: se não couberem na vertical, vão para uma segunda coluna */
+function fabFit(){
+  const f = $('#fabs'), l = $('#bLogin'); if(!f) return;
+  const bottom = f.getBoundingClientRect().bottom; let top = 10;
+  if(l && l.offsetParent!==null) top = l.getBoundingClientRect().bottom + 10;
+  document.documentElement.style.setProperty('--fabMax', Math.max(60, Math.round(bottom - top)) + 'px');
+}
+setInterval(fabFit, 400); addEventListener('resize', fabFit); setTimeout(fabFit, 50);
 let tileErrs=0;
 osm.on('tileload', () => { tileErrs=0; });
 osm.on('tileerror', () => { if(++tileErrs===8){ tileErrs=0; toast('O mapa não carregou. Confira a internet do celular.', 5000); } });
@@ -984,7 +994,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">+</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 137</p>`;
+    <p class="ver">Versão 138</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2325,7 +2335,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '137';
+const APP_VER = '138';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2730,9 +2740,9 @@ new MutationObserver(() => {
   setSy(sheetOff ? maxSy() : 0, true);
 }).observe(sheet, {childList:true});
 new ResizeObserver(() => { syncStick(); if(sheetOff && !gDrag) setSy(maxSy(), true); }).observe(sheet);
-sheet.addEventListener('pointerdown', e => { const g = e.target.closest('#grab'); if(!g) return; gDrag = {y:e.clientY, base:sheetOff ? maxSy() : 0, moved:false}; try{ g.setPointerCapture(e.pointerId); }catch(x){} });
+sheet.addEventListener('pointerdown', e => { let g = e.target.closest('#grab'), fromGrab = !!g; if(!g){ const hd = e.target.closest('header'); if(hd && !e.target.closest('button,input,select,textarea,label,a,[role=button]')) g = hd; } if(!g) return; gDrag = {y:e.clientY, base:sheetOff ? maxSy() : 0, moved:false, fromGrab}; try{ g.setPointerCapture(e.pointerId); }catch(x){} });
 sheet.addEventListener('pointermove', e => { if(!gDrag) return; const dy = e.clientY - gDrag.y; if(Math.abs(dy) > 5) gDrag.moved = true; setSy(Math.max(0, Math.min(maxSy(), gDrag.base + dy)), false); });
-const gEnd = () => { if(!gDrag) return; const d = gDrag; gDrag = null; const cur = parseFloat(document.documentElement.style.getPropertyValue('--sy')) || 0; sheetOff = d.moved ? cur > maxSy()/2 : !sheetOff; setSy(sheetOff ? maxSy() : 0, true); };
+const gEnd = () => { if(!gDrag) return; const d = gDrag; gDrag = null; const cur = parseFloat(document.documentElement.style.getPropertyValue('--sy')) || 0; if(!d.moved && !d.fromGrab){ setSy(sheetOff ? maxSy() : 0, true); return; } sheetOff = d.moved ? cur > maxSy()/2 : !sheetOff; setSy(sheetOff ? maxSy() : 0, true); };
 sheet.addEventListener('pointerup', gEnd); sheet.addEventListener('pointercancel', gEnd);
 /* ========== início ========== */
 renderList();
