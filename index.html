@@ -26,24 +26,23 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-famil
 #stage.rot.tilt #map{transform:rotateX(var(--tilt,64deg)) rotate(var(--rot,0deg))}
 #sky{position:absolute;inset:0;display:none;pointer-events:none;overflow:hidden;background:linear-gradient(#4f9bea 0%,#8cc4f5 34%,#d4eaff 44%)}
 #stage.tilt #sky{display:block}
-body.night #sky{background:linear-gradient(#03060f 0%,#0b1630 36%,#1b2c4d 46%)}
-body.cloudy:not(.night) #sky,body.rain:not(.night) #sky{background:linear-gradient(#7d8da0 0%,#a9b6c4 36%,#d3dbe3 46%)}
-body.rain2:not(.night) #sky{background:linear-gradient(#566373 0%,#7c8998 36%,#aab4bf 46%)}
+#sky::before{content:"";position:absolute;inset:0;background:linear-gradient(#03060f 0%,#0b1630 36%,#1b2c4d 46%);opacity:var(--dn,0)}
+body.cloudy #sky,body.rain #sky{background:linear-gradient(#7d8da0 0%,#a9b6c4 36%,#d3dbe3 46%)}
+body.rain2 #sky{background:linear-gradient(#566373 0%,#7c8998 36%,#aab4bf 46%)}
 #skyc{position:absolute;left:-100%;width:300%;top:0;height:46%;transform:translateX(var(--skx,0px));will-change:transform}
-.cl{position:absolute;display:block;border-radius:50%;background:rgba(255,255,255,.88);filter:blur(7px);height:26px;animation:cldrift 90s linear infinite alternate}
+.cl{position:absolute;display:block;border-radius:50%;background:#fff;opacity:calc(.88 - .66*var(--dn,0));filter:blur(7px);height:26px;animation:cldrift 90s linear infinite alternate}
 .cl::before,.cl::after{content:"";position:absolute;background:inherit;border-radius:50%}
 .cl::before{width:55%;height:150%;left:12%;top:-70%}.cl::after{width:42%;height:120%;left:48%;top:-45%}
 .c1{left:34%;top:44%;width:130px}.c2{left:42%;top:70%;width:100px;animation-duration:120s}.c3{left:49%;top:36%;width:150px;animation-duration:100s}.c4{left:56%;top:62%;width:110px;animation-duration:140s}.c5{left:63%;top:48%;width:130px}.c6{left:14%;top:56%;width:120px}.c7{left:80%;top:40%;width:120px;animation-duration:110s}
 @keyframes cldrift{from{margin-left:-30px}to{margin-left:40px}}
-body.night .cl{background:rgba(120,140,185,.22)}
-body.cloudy .cl,body.rain .cl{height:34px;opacity:1;background:rgba(255,255,255,.95)}body.cloudy.night .cl,body.rain.night .cl{background:rgba(120,140,185,.3)}
-body.rain2 .cl{background:rgba(70,80,95,.9)}
+body.cloudy .cl,body.rain .cl{height:34px;opacity:calc(.95 - .72*var(--dn,0))}
+body.rain2 .cl{background:#4a5563}
 #sun{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;left:var(--sunx,50%);top:var(--suny,24%);background:radial-gradient(circle,#fffbe6 0 22%,#ffe58a 40%,rgba(255,214,90,.55) 58%,rgba(255,214,90,0) 72%);display:none}
-body:not(.night):not(.cloudy):not(.rain) #sun.on{display:block}
-#moon{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;left:var(--sunx,50%);top:var(--suny,24%);background:radial-gradient(circle at 36% 34%,#fff 0,#e8eefc 55%,#b9c6e6 100%);box-shadow:0 0 18px 4px rgba(190,205,255,.35);display:none}
-body.night #moon.on{display:block}body.night.cloudy #moon.on,body.night.rain #moon.on{opacity:.35}
-#skyst{position:absolute;inset:0 0 54% 0;display:none;background-image:radial-gradient(1.5px 1.5px at 12% 22%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 27% 48%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 41% 14%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 58% 38%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 72% 18%,#dfe8ff 50%,transparent 51%),radial-gradient(1px 1px at 86% 44%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 94% 12%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 5% 52%,#fff 50%,transparent 51%)}
-body.night:not(.cloudy):not(.rain) #skyst{display:block}
+body:not(.cloudy):not(.rain) #sun.on{display:block;opacity:calc(1 - var(--dn,0))}
+#moon{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;left:var(--mx,50%);top:var(--my,24%);background:radial-gradient(circle at 36% 34%,#fff 0,#e8eefc 55%,#b9c6e6 100%);box-shadow:0 0 18px 4px rgba(190,205,255,.35);display:none}
+#moon.on{display:block;opacity:var(--dn,0)}body.cloudy #moon.on,body.rain #moon.on{opacity:calc(var(--dn,0)*.35)}
+#skyst{position:absolute;inset:0 0 54% 0;display:block;background-image:radial-gradient(1.5px 1.5px at 12% 22%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 27% 48%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 41% 14%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 58% 38%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 72% 18%,#dfe8ff 50%,transparent 51%),radial-gradient(1px 1px at 86% 44%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 94% 12%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 5% 52%,#fff 50%,transparent 51%)}
+#skyst{opacity:var(--dn,0)}body.cloudy #skyst,body.rain #skyst{display:none!important}
 #stage.tilt #map{clip-path:circle(var(--cr,165vw) at 50% 50%)}
 button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -76,7 +75,9 @@ button[disabled]{opacity:.45}
 #sheet .stick{position:sticky;top:-14px;z-index:5;background:var(--panel);padding:26px 0 10px;margin-top:-26px;margin-bottom:14px}
 #sheet .stick>header{margin-bottom:0}
 #sheet .stick>.stoprow{margin-top:12px}
-#sheet{font-size:clamp(14.5px,4vw,16.5px);scrollbar-width:thin;scrollbar-color:#4a5672 transparent}
+#sheet{font-size:clamp(14.5px,4vw,16.5px);scrollbar-color:#4a5672 transparent}
+/* barra de rolagem só aparece enquanto rola, e só onde há o que rolar */
+*{scrollbar-width:none}*.scr{scrollbar-width:thin}*::-webkit-scrollbar{width:0;height:0}*.scr::-webkit-scrollbar{width:5px;height:5px}*.scr::-webkit-scrollbar-thumb{background:#4a5672;border-radius:3px}
 #sheet .card{scroll-snap-align:start}#sheet .stick+.card,#sheet .stick+.info+.card{scroll-snap-align:none}
 #sheet .stick::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--panel),rgba(0,0,0,0));pointer-events:none}
 #sheet::-webkit-scrollbar{width:14px}
@@ -208,7 +209,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
 .leaflet-popup-content{margin:8px;display:flex;flex-direction:column;gap:6px}
 .leaflet-popup-content button{min-height:40px;font-size:14px;white-space:nowrap}
-.dark-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.5) contrast(1.35) saturate(.6)}
+.dk{filter:invert(1) hue-rotate(180deg) brightness(1.5) contrast(1.35) saturate(.6)}
 .leaflet-control-attribution{font-size:10px!important}
 
 .seg{display:flex;gap:6px;margin:12px 0 4px;background:var(--panel2);padding:4px;border-radius:14px}
@@ -276,7 +277,7 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 body.m3d:not(.zooming) .me .dim{display:none!important}   /* sem camada escura: só o farol ilumina */
 body.m3d.farol.night .me .dim{opacity:1}
 body.m3d.farol.rain:not(.night) .me .dim,body.m3d.farol.cloudy:not(.night) .me .dim{opacity:.16}
-body.dark-map.m3d.farol .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
+body.m3d.farol .dk{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
 .me .dim.a{background:rgba(1,3,9,.5);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
 .me .dim.b{background:rgba(1,3,9,.3);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
 /* 3D: farol realista (mancha de luz suave na rua) no lugar do feixe amarelo do 2D */
@@ -605,7 +606,8 @@ if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s 
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
 const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:20, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, attribution:'© OpenStreetMap'}).addTo(map);
+const osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -623,9 +625,23 @@ let tmode = ['auto','day','night'].includes(pref.get('tmode','auto')) ? pref.get
 let wxLvl = 0;   /* 0 sem chuva, 1 chuva fraca, 2 chuva forte */
 function applyFarol(){ document.body.classList.toggle('farol', pref.get('farol','1')==='1'); }
 applyFarol();
+/* transição suave dia/noite: começa 17:45 e termina 18:45; de manhã faz o caminho inverso, das 5:00 às 6:00 */
+let DN = 0;
+function dnNow(){
+  if(tmode==='night') return 1; if(tmode==='day') return 0;
+  const d = new Date(), m = d.getHours()*60 + d.getMinutes() + d.getSeconds()/60;
+  if(m < 300) return 1; if(m < 360) return 1 - (m-300)/60; if(m < 1065) return 0; if(m < 1125) return (m-1065)/60; return 1;
+}
+function tilesDN(dn){
+  const has = l => map.hasLayer(l);
+  if(dn <= .001){ if(!has(osm)) osm.addTo(map); if(has(osmD)) map.removeLayer(osmD); }
+  else if(dn >= .999){ if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(1); if(has(osm) && osmD._loading === false) map.removeLayer(osm); else if(has(osm)) osmD.once('load', () => { if(DN >= .999 && has(osm)) map.removeLayer(osm); }); }
+  else { if(!has(osm)) osm.addTo(map); if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(dn); }
+}
 function applyTiles(){
-  const night = tmode==='night' || (tmode==='auto' && isNightCG());
-  document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode);
+  DN = dnNow(); const night = DN >= .5;
+  document.documentElement.style.setProperty('--dn', DN.toFixed(3)); tilesDN(DN);
+  document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode); try{ if(nav) applyHeading(); }catch(e){}
   /* sombra dos veículos: só de dia e com o sol acima do horizonte; direção e tamanho seguem a hora */
   const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5 && !wxLvl, rt = document.documentElement.style;
   document.body.classList.toggle('sun', sun);
@@ -1058,7 +1074,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 170</p>`;
+    <p class="ver">Versão 172</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1981,13 +1997,12 @@ function setNavView(mode){
 /* céu do modo 3D: sol (ou lua) na direção real, nuvens e poucas estrelas */
 function skyUpdate(hd){
   const sk = $('#sky'); if(!sk || !$('#stage').classList.contains('tilt')) return;
-  const night = document.body.classList.contains('night'), p = me ? [me.lat, me.lng] : [-20.4697, -54.6201];
-  let [alt, az] = sunPos(new Date(), p[0], p[1]); if(night){ alt = Math.max(10, Math.min(60, -alt + 10)); az = (az + 180) % 360; }   /* lua: aproximada do lado oposto ao sol */
-  const rel = ((az - hd + 540) % 360) - 180, vis = Math.abs(rel) < 52 && (night || alt > 1);
-  const x = 50 + rel / 52 * 56, y = Math.max(15, 41 - Math.min(Math.abs(alt), 70) / 70 * 26);
-  const st = sk.style; st.setProperty('--sunx', x.toFixed(1) + '%'); st.setProperty('--suny', y.toFixed(1) + '%');
-  $('#sun').classList.toggle('on', vis && !night); $('#moon').classList.toggle('on', vis && night);
-  st.setProperty('--skx', (-(((hd % 360) + 360) % 360) / 360 * 100 * 0 - hd * 3).toFixed(0) + 'px');
+  const p = me ? [me.lat, me.lng] : [-20.4697, -54.6201], [alt, az] = sunPos(new Date(), p[0], p[1]);
+  const pos = (al, az2) => { const rel = ((az2 - hd + 540) % 360) - 180; return {vis: Math.abs(rel) < 52, x: 50 + rel / 52 * 56, y: Math.max(15, 41 - Math.min(Math.abs(al), 70) / 70 * 26)}; };
+  const S = pos(alt, az), M = pos(Math.max(10, Math.min(60, -alt + 10)), (az + 180) % 360), st = sk.style;   /* lua: aproximada do lado oposto ao sol */
+  st.setProperty('--sunx', S.x.toFixed(1) + '%'); st.setProperty('--suny', S.y.toFixed(1) + '%'); st.setProperty('--mx', M.x.toFixed(1) + '%'); st.setProperty('--my', M.y.toFixed(1) + '%');
+  $('#sun').classList.toggle('on', S.vis && alt > 1 && DN < .98); $('#moon').classList.toggle('on', M.vis && DN > .02);
+  st.setProperty('--skx', (-hd * 3).toFixed(0) + 'px');
 }
 function applyHeading(){
   if(!nav) return;
@@ -2307,8 +2322,9 @@ async function v3Load(k){
       if(sp.head){ const h = sp.head; for(const sx of (h.x > .01 ? [-1,1] : [0])){ const c = disc(new T.CircleGeometry(h.r, 24), 0xffffff, sx*h.x, h.y, h.z), hh = disc(new T.CircleGeometry(h.r*3.2, 24), 0xfff1c8, sx*h.x, h.y, h.z); if(h.sx){ c.scale.x = h.sx; hh.scale.x = h.sx; } V3.heads.push({core:c, halo:hh}); } }
       if(sp.side){ const sd = sp.side; for(const sx of [-1,1]) for(const e of sd.z){ const z = Array.isArray(e) ? e[0] : e, x = Array.isArray(e) ? e[1] : sd.x; V3.sides.push({core:disc(new T.CircleGeometry(.07, 16), 0xffb040, sx*x, sd.y, z), halo:disc(new T.CircleGeometry(.4, 16), 0xff9a20, sx*(x + .12), sd.y, z)}); } }
       /* pisca-pisca âmbar nos 4 cantos (direita = x negativo na visão traseira) */
-      V3.ind = []; { const hd = sp.head, fz = hd ? hd.z : (sp.cz||0) + sp.len/2 - .25, fy = (hd ? hd.y : sp.lift + .6) + (k==='truck' ? .85 : k==='bus' ? .5 : 0), rz = sp.tz != null ? sp.tz : (sp.cz||0) - sp.len/2 + .2, ry = sp.ty != null ? sp.ty : sp.lift + .55, X = sp.w*.46;
-        for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? 0 : -sd*X; const c = disc(new T.CircleGeometry(.3, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(.7, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s:sd, core:c, halo:hl}); } }
+      V3.ind = []; { const bb = new T.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if(o.isMesh && !(o.material && o.material.map === V3.dotTex)) bb.expandByObject(o); }); const bcx = (bb.max.x + bb.min.x)/2, bhw = (bb.max.x - bb.min.x)/2, bfz = bb.max.z, brz = bb.min.z;
+        const hd = sp.head, fz = bfz - .22, fy = (hd ? hd.y : sp.lift + .6) + (k==='truck' ? .85 : k==='bus' ? .5 : 0), rz = brz + .22, ry = sp.ty != null ? sp.ty : sp.lift + .55, X = bhw*.9;
+        for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? bcx : bcx - sd*X; const c = disc(new T.CircleGeometry(.2, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(.5, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s:sd, core:c, halo:hl}); } }
       { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
       V3.glow = null;
       V3.model = g; V3.wheels = piv; V3.kind = k; V3.spec = sp; V3.sc.add(g); V3.failed = false;
@@ -2337,15 +2353,16 @@ function v3Loop(ts){
   const elDeg = elDegNow(), key = k + '|' + elDeg; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1;
     const st = el.style; st.setProperty('--fh', (sp.len/2*pxm0*Math.sin(elDeg*Math.PI/180)).toFixed(1) + 'px'); st.setProperty('--vw', (sp.w*pxm0).toFixed(1) + 'px'); st.setProperty('--ww', (sp.w*pxm0*.7).toFixed(1) + 'px'); st.setProperty('--lx', ((sp.lamp != null ? sp.lamp : sp.w*.3)*pxm0).toFixed(1) + 'px'); st.setProperty('--sb', '0px'); st.setProperty('--lh', (sp.range*1.3).toFixed(1) + 'px'); }
   const night = document.body.classList.contains('night'), wet = document.body.classList.contains('rain'), brk = document.body.classList.contains('brk');
-  { const kk = Math.min(1, dt*3), lp = (o, p, t) => { o[p] += (t - o[p]) * kk; }; lp(V3.hemi, 'intensity', night ? .28 : .8); lp(V3.key, 'intensity', night ? .45 : (wet ? 1.0 : 1.7)); lp(V3.sc, 'environmentIntensity', night ? .12 : .45); }
+  { const kk = Math.min(1, dt*3), lp = (o, p, t) => { o[p] += (t - o[p]) * kk; }; const mx = (d, n) => d + (n - d)*DN; lp(V3.hemi, 'intensity', mx(.8, .28)); lp(V3.key, 'intensity', mx(wet ? 1.0 : 1.7, .45)); lp(V3.sc, 'environmentIntensity', mx(.45, .12)); }
+  const nw = Math.max(DN, wet ? 1 : 0), dk = Math.max(DN, (wet || document.body.classList.contains('cloudy')) ? 1 : 0);
   { const pc = vehColor(); if(V3.pc !== pc + '|' + k){ V3.pc = pc + '|' + k; V3.paint.forEach(m => { if(pc) m.color.set(pc); else if(m.userData.c0) m.color.copy(m.userData.c0); }); } }
   const fade = (mt, t, r) => { mt.opacity += (t - mt.opacity) * Math.min(1, dt * (r || 7)); if(Math.abs(t - mt.opacity) < .003) mt.opacity = t; };   /* luzes acendem e apagam devagar */
-  V3.red.forEach(m => m.emissiveIntensity += ((brk ? 3 : (night ? 1.1 : .5)) - m.emissiveIntensity) * Math.min(1, dt*8));
-  V3.dots.forEach(d => { fade(d.core.material, brk ? .85 : (night || wet ? .45 : .3), 8); fade(d.halo.material, d.soft ? (brk ? .45 : (night || wet ? .1 : 0)) : (brk ? .55 : (night || wet ? .14 : 0)), 8); });
-  { const on = SIG !== 0 && (performance.now() % 1400) < 700, vis = night || wet ? .85 : .65; (V3.ind || []).forEach(i => { const a = on && (k==='moto' || i.s === SIG); fade(i.core.material, a ? .9 : 0, 14); fade(i.halo.material, a ? vis : 0, 14); }); }
-  { const fa = document.body.classList.contains('farol'), dark = night || wet || document.body.classList.contains('cloudy');
-    V3.heads.forEach(h => { fade(h.core.material, fa ? (dark ? .9 : .5) : 0, 4); fade(h.halo.material, fa ? (dark ? .35 : .08) : 0, 4); });
-    V3.sides.forEach(h => { fade(h.core.material, dark ? .8 : .3, 4); fade(h.halo.material, dark ? .28 : 0, 4); }); }
+  V3.red.forEach(m => m.emissiveIntensity += ((brk ? 3 : .5 + .6*DN) - m.emissiveIntensity) * Math.min(1, dt*8));
+  V3.dots.forEach(d => { fade(d.core.material, brk ? .85 : .3 + .15*nw, 8); fade(d.halo.material, d.soft ? (brk ? .45 : .1*nw) : (brk ? .55 : .14*nw), 8); });
+  { const on = SIG !== 0 && (performance.now() % 1400) < 700, vis = .65 + .2*nw; (V3.ind || []).forEach(i => { const a = on && (k==='moto' || i.s === SIG); fade(i.core.material, a ? .9 : 0, 14); fade(i.halo.material, a ? vis : 0, 14); }); }
+  { const fa = document.body.classList.contains('farol');
+    V3.heads.forEach(h => { fade(h.core.material, fa ? .5 + .4*dk : 0, 4); fade(h.halo.material, fa ? .08 + .27*dk : 0, 4); });
+    V3.sides.forEach(h => { fade(h.core.material, .3 + .5*dk, 4); fade(h.halo.material, .28*dk, 4); }); }
   const el_ = elDeg*Math.PI/180, D = V3.size/(2*pxm*Math.tan(12*Math.PI/180)); V3.cam.position.set(0, Math.sin(el_)*D, -Math.cos(el_)*D); V3.cam.lookAt(0, .5, 0);
   /* luzes (LEDs) viradas para a câmera: de baixo ângulo os discos deitados viravam borrões para fora do veículo */
   { const rx = el_ - Math.PI, up = m => { if(m.rotation.x !== rx) m.rotation.x = rx; };
@@ -2494,7 +2511,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '170';
+const APP_VER = '172';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2943,7 +2960,8 @@ new MutationObserver(() => {
 }).observe(sheet, {childList:true});
 new ResizeObserver(() => { syncStick(); if(sheetOff && !gDrag) setSy(maxSy(), true); }).observe(sheet);
 const natH = () => { const h = sheet.style.height, m = sheet.style.maxHeight; sheet.style.height = ''; sheet.style.maxHeight = ''; const n = sheet.offsetHeight; sheet.style.height = h; sheet.style.maxHeight = m; return n; };
-const topH = n => { if(view==='nav') return n; const P = sheet.offsetParent, ph = P ? P.clientHeight : innerHeight; let T = Math.round(ph*.92);
+const shortList = () => { const h = sheet.style.height, m = sheet.style.maxHeight; sheet.style.height = ''; sheet.style.maxHeight = ''; const r = sheet.scrollHeight <= sheet.offsetHeight + 2; sheet.style.height = h; sheet.style.maxHeight = m; return r; };   /* lista curta: cabe inteira, então não abre mais */
+const topH = n => { if(view==='nav' || shortList()) return n; const P = sheet.offsetParent, ph = P ? P.clientHeight : innerHeight; let T = Math.round(ph*.92);
   /* as bolinhas que sobem junto com a lista param logo abaixo do ícone do perfil */
   const lg = $('#bLogin'), pt = P ? P.getBoundingClientRect().top : 0; const col = 44;  /* uma fileira de bolinhas: as demais passam para o lado (fabFit) */
   const lb = lg && lg.offsetParent ? lg.getBoundingClientRect().bottom - pt : 66; T = Math.min(T, ph - (lb + 10 + col + 12));
@@ -2960,6 +2978,7 @@ const gEnd = () => { if(!gDrag) return; const d = gDrag; gDrag = null; const st0
   let v = Math.max(K, Math.min(topH(n), visH())); if(v <= K + 24) v = K; else if(Math.abs(v - n) < 14) v = null;
   sheetV = v; sheetOff = v === K; applySheet(true); };
 sheet.addEventListener('pointerup', gEnd); sheet.addEventListener('pointercancel', gEnd);
+document.addEventListener('scroll', e => { const t = e.target; if(!t || !t.classList || t.scrollHeight <= t.clientHeight + 2 && t.scrollWidth <= t.clientWidth + 2) return; t.classList.add('scr'); clearTimeout(t._scT); t._scT = setTimeout(() => t.classList.remove('scr'), 900); }, true);
 /* ========== início ========== */
 renderList();
 syncInit();
