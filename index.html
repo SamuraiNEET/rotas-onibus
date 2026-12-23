@@ -130,6 +130,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #fabs button{position:relative}#bClima:not(.off) svg{stroke:#7ec8ff}#bFarol:not(.off) svg{stroke:#ffe08a}
 #fabs button.off{background:#2b323d;color:#7a8696}#fabs button.off svg{stroke:#7a8696}
 #fabs button.off::after{content:'';position:absolute;left:11px;right:11px;top:50%;height:3px;border-radius:2px;background:#aab4c2;box-shadow:0 0 0 1.5px #2b323d;transform:rotate(-45deg)}
+#fabs button.pill{width:auto;border-radius:22px;padding:0 14px 0 10px;grid-auto-flow:column;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}#fabs button.pill svg{width:20px;height:20px}
 #fabs button[hidden]{display:none}
 #fabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #toast{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:990;background:#000c;color:#fff;
@@ -433,6 +434,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <div id="fabs"><div class="fcol">
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
+  <button id="bRecenter" class="pill" hidden aria-label="Recentralizar no veículo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Recentralizar</span></button>
 </div><div class="fcol">
   <button id="bCompass" hidden aria-label="Mudar a visão do mapa"><svg viewBox="0 0 24 24" id="cNeedle"><path d="M12 2.5l4.5 10h-9z" fill="#ff5d5d" stroke="none"/><path d="M12 21.5l-4.5-10h9z" fill="currentColor" stroke="none" opacity=".7"/></svg></button>
   <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
@@ -1024,7 +1026,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 163</p>`;
+    <p class="ver">Versão 164</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1659,7 +1661,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); navLayer.clearLayers(); nav=null;
+  map.off('dragstart', onUserDrag); navLayer.clearLayers(); nav=null; $('#bRecenter').hidden = true; map.setMinZoom(0);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -1672,6 +1674,16 @@ const ICON = {
   loc:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
   swap:'<svg viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14"/><path d="M17 20l4-4-4-4M21 16H7"/></svg>'
 };
+/* volta a seguir o veículo, na visão e no zoom que o usuário tinha; o zoom da navegação fica entre 15 e 20 */
+function recenter(){
+  if(!nav) return; const was = !nav.follow, z = Math.max(15, Math.min(20, nav.userZoom || nav.prevZoom || 17));
+  nav.lockZ = true; clearTimeout(nav.lockT); nav.lockT = setTimeout(() => { if(nav) nav.lockZ = false; }, 900);
+  if(was){ setNavView(nav.prevMode || nav.mode || 'head'); $('#bLocate').classList.add('on'); }
+  nav.follow = true; nav.userZoom = z; $('#bLocate').classList.add('on');
+  if(me) map.setView([me.lat, me.lng], z, {animate:false}); else map.setZoom(z, {animate:false});
+  map.setMinZoom(15);
+}
+map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = map.getZoom(); });
 function navBtns(){
   if(!nav) return;
   const v = $('#nVoice'), f = $('#nFit'); if(!v || !f) return;
@@ -1698,14 +1710,13 @@ function renderNav(){
   $('#nFit').onclick = () => {
     if(nav.follow){
       nav.prevMode = nav.mode; nav.prevZoom = map.getZoom(); setNavView('north'); nav.follow=false; $('#bLocate').classList.remove('on');
-      map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]});
-    } else {
-      setNavView(nav.prevMode || 'head'); nav.follow = true; $('#bLocate').classList.add('on');
-      if(me) map.setView([me.lat,me.lng], nav.prevZoom || Math.max(map.getZoom(),17), {animate:false});
-    }
+      map.setMinZoom(11); map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]});
+    } else recenter();
     navBtns();
   };
+  $('#bRecenter').onclick = () => { recenter(); navBtns(); };
   $('#nStop').onclick = () => stopNav(false);
+  $('#bRecenter').hidden = false;
   const sw = $('#nSwap'); if(sw) sw.onclick = () => startNav(comboOther(nav), true, nav.combo);
 }
 function setHud(arrow, dist, what, street){
@@ -1818,7 +1829,7 @@ function navUpdate(){
   const r=nav.route, g=r.geometry, p=[me.lat,me.lng];
   let pr = projectNav(g, p);
   nav.idx=pr.i; nav.along=pr.along;
-  if(!nav.started){ nav.started=true; const v = pref.get('navview','head'); setNavView(v==='north' ? 'north' : (animMode()==='3d' ? '3d' : 'head')); map.setView(p, 17, {animate:false}); }
+  if(!nav.started){ nav.started=true; const v = pref.get('navview','head'); setNavView(v==='north' ? 'north' : (animMode()==='3d' ? '3d' : 'head')); map.setView(p, 17, {animate:false}); map.setMinZoom(15); nav.userZoom = 17; }
   {
     let tgt = null;
     if((me.speed||0)>2 && me.heading!=null && !isNaN(me.heading)) tgt = me.heading;
@@ -2427,7 +2438,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '163';
+const APP_VER = '164';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
