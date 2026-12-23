@@ -570,9 +570,9 @@ if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s 
 
 /* ========== mapa ========== */
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
-const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:21}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
+const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:20}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:21, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, attribution:'© OpenStreetMap'}).addTo(map);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -699,7 +699,7 @@ function drawArrows(){
 map.on('zoomend', drawArrows);
 /* ícones e pontos encolhem quando o mapa está afastado (cidade inteira) e voltam ao normal perto */
 /* veículo em escala real com a via (11 px/m = escala 1), com tamanho mínimo para não sumir quando o mapa está longe */
-const zvOf = z => { const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); return Math.max(.42, Math.min(3, pxm/11 * (1 + Math.max(0, z-19.5)*.45))); };
+const zvOf = z => { const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); return Math.max(.42, Math.min(3, pxm/11 * (1 + Math.max(0, z-19)*.75))); };
 function zoomScale(){
   const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(map.getZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(2));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
@@ -1024,7 +1024,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 162</p>`;
+    <p class="ver">Versão 163</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1522,7 +1522,7 @@ let pinching = false, SIG = 0;  /* seta (pisca) do veículo: -1 esquerda, +1 dir
 /* 3D: na parte de cima (céu/sombra) o toque cai no palco e não no mapa; o pinça-para-zoom é tratado aqui */
 { const st = document.getElementById('stage'); let pz = null; const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
   st.addEventListener('touchstart', e => { if(e.touches.length===2 && e.target===st && typeof nav!=='undefined' && nav) pz = {d:dist(e.touches), z:map.getZoom()}; else if(e.touches.length!==2) pz = null; }, {passive:true});
-  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(12, Math.min(21, Math.round(pz.z + Math.log2(dist(e.touches)/pz.d)))); if(z !== map.getZoom()) map.setZoom(z, {animate:false}); }, {passive:true});
+  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(12, Math.min(20, Math.round(pz.z + Math.log2(dist(e.touches)/pz.d)))); if(z !== map.getZoom()) map.setZoom(z, {animate:false}); }, {passive:true});
   ['touchend','touchcancel'].forEach(n => st.addEventListener(n, () => { pz = null; }, {passive:true})); }
 let wantSim = false;
 const simBtn = () => isAdmin() && matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="ghost simgo" data-lact="sim" aria-label="Simular esta linha" title="Simular">S</button>' : '';
@@ -1910,7 +1910,7 @@ function resetStage(){
 /* inclinação do 3D: 64°. Perto do zoom máximo o mapa e o círculo ficam maiores, então o horizonte fica mais longe */
 const tiltNow = () => 64;
 const elDegNow = () => $('#stage').classList.contains('tilt') ? Math.round(96 - tiltNow()) : 80;
-function applyTilt(on){ const m = $('#map'), t = tiltNow(), f = Math.max(0, Math.min(1, (map.getZoom() - 19) / 2)); m.style.setProperty('--pw', (250 + 250*f).toFixed(0) + '%'); m.style.setProperty('--pl', (-(250 + 250*f - 100)/2).toFixed(1) + '%'); m.style.setProperty('--ph', (380 + 220*f).toFixed(0) + '%'); m.style.setProperty('--pt', (58 - (380 + 220*f)/2).toFixed(1) + '%'); m.style.setProperty('--cr', (165 + 235*f).toFixed(0) + 'vw'); m.style.setProperty('--tilt', t.toFixed(1) + 'deg'); m.style.setProperty('--isy', (on===undefined ? $('#stage').classList.contains('tilt') : on) ? (1/Math.cos(t*Math.PI/180)).toFixed(3) : '1'); }
+function applyTilt(on){ const m = $('#map'), t = tiltNow(), f = Math.max(0, Math.min(1, map.getZoom() - 19)); m.style.setProperty('--pw', (250 + 250*f).toFixed(0) + '%'); m.style.setProperty('--pl', (-(250 + 250*f - 100)/2).toFixed(1) + '%'); m.style.setProperty('--ph', (380 + 220*f).toFixed(0) + '%'); m.style.setProperty('--pt', (58 - (380 + 220*f)/2).toFixed(1) + '%'); m.style.setProperty('--cr', (165 + 235*f).toFixed(0) + 'vw'); m.style.setProperty('--tilt', t.toFixed(1) + 'deg'); m.style.setProperty('--isy', (on===undefined ? $('#stage').classList.contains('tilt') : on) ? (1/Math.cos(t*Math.PI/180)).toFixed(3) : '1'); }
 map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && $('#stage').classList.contains('tilt')){ const w0 = $('#map').style.getPropertyValue('--pw'); applyTilt(); if($('#map').style.getPropertyValue('--pw') !== w0) map.invalidateSize({animate:false}); } });
 function setNavView(mode){
   if(!nav) return;
@@ -2159,8 +2159,8 @@ applyAnim();
 /* ===== veículos 3D no mapa (carro e cavalo): three.js só é baixado quando o 3D está ligado ===== */
 const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50, tail:true, tz:-2.42, ty:.9, tx:.72, strip:true, stripSz:[.4,.07], lamp:.62, dark:/^(LightA|GlassRed)$/, head:{x:.66, y:.88, z:2.08, r:.28, sx:1.7}},
-  truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, tx:.95, tz:-3.99, range:70, strip:true, stripSz:[.1,.4], ty:.64, lamp:.85, dark:/^(LARANJA|redglass|VERMELHO)$/, head:{x:.85, y:1.0, z:2.5, r:.26}, side:{x:1.1, y:.85, z:[[1.9,1.18],[-.5,1.05],[-1.5,1.05]]}},
-  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.33, ty:1.05, tx:1.0, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', tail:true, tz:-.9, ty:1.0, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
+  truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, tx:1.0, tz:-3.43, range:70, strip:true, stripSz:[.1,.4], ty:.64, lamp:.85, dark:/^(LARANJA|redglass|VERMELHO)$/, head:{x:.85, y:1.0, z:2.5, r:.26}, side:{x:1.1, y:.85, z:[[1.9,1.18],[-.5,1.05],[-1.5,1.05]]}},
+  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.26, ty:.95, tx:1.12, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
 async function v3Wheels(T, GL, sp, g){
@@ -2427,7 +2427,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '162';
+const APP_VER = '163';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
