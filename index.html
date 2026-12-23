@@ -280,6 +280,7 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 body.m3d:not(.zooming) .me .dim{display:none!important}   /* sem camada escura: só o farol ilumina */
 body.m3d.farol.night .me .dim{opacity:1}
 body.m3d.farol.rain:not(.night) .me .dim,body.m3d.farol.cloudy:not(.night) .me .dim{opacity:.16}
+body.m3d.farol .dkv{filter:brightness(1.35)}
 body.m3d.farol .dk{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
 .me .dim.a{background:rgba(1,3,9,.5);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
 .me .dim.b{background:rgba(1,3,9,.3);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
@@ -480,6 +481,9 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="lib/pmtiles.js"></script>
+<script src="lib/protomaps-leaflet.js"></script>
+<script src="mapa-brasil.js"></script>
 <script src="firebase-config.js"></script>
 <script src="i18n.js"></script>
 <script>
@@ -609,8 +613,8 @@ if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s 
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
 const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:20, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
-const osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
+let osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
+let osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -641,6 +645,15 @@ function tilesDN(dn){
   else if(dn >= .999){ if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(1); if(has(osm) && osmD._loading === false) map.removeLayer(osm); else if(has(osm)) osmD.once('load', () => { if(DN >= .999 && has(osm)) map.removeLayer(osm); }); }
   else { if(!has(osm)) osm.addTo(map); if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(dn); }
 }
+/* mapa próprio do Brasil (mapa-brasil.js). Se ele não estiver no ar, continua no mapa do OpenStreetMap */
+const MAPA_URL = '../mapa-brasil/';
+MapaBrasil.abrir(MAPA_URL).then(ok => {
+  if(!ok) return;
+  const velhos = [osm, osmD], op = {maxZoom:20, keepBuffer:2, updateWhenZooming:false};
+  osmD = MapaBrasil.camada(true, {...op, className:'dkv', opacity:0, zIndex:2});
+  osm = MapaBrasil.camada(false, {...op, zIndex:1, attribution:'© OpenStreetMap, Overture Maps'});
+  velhos.forEach(l => { l.off('tileerror'); map.removeLayer(l); }); tilesDN(DN);
+}).catch(() => {});
 function applyTiles(){
   DN = dnNow(); const night = DN >= .5;
   document.documentElement.style.setProperty('--dn', DN.toFixed(3)); tilesDN(DN);
