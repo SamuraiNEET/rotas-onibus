@@ -668,8 +668,8 @@ function arrowPositions(g, cum, mpp){
     if(c && c.c){
       let e = k; while(e+1 < cur.length && cur[e+1].c) e++;       /* fim da zona de curva */
       const s0 = cur[k].s, s1 = cur[e].s, len = s1 - s0;
-      const big = len >= 60, n = Math.max(1, Math.round(len/110)), seg = (len + (big ? 8 : 24))/n; for(let q=0;q<n;q++) put(Math.min(tot-14, s0 - 12 + seg*(q+1)), Math.min(seg, 110));
-      if(big) put(Math.min(tot-14, s1 + 42), 34);          /* saída da rotatória / curva longa: seta na reta logo depois de sair */
+      if(len >= 60){ put(Math.min(tot-14, s0 + 22), 26); put(Math.min(tot-14, s1 + 22), 34); }       /* rotatória / curva longa: só uma seta na entrada e uma na saída */
+      else put(Math.min(tot-14, (s0 + s1)/2 + 16), Math.min(len + 24, 60));                         /* curva curta: uma seta que acompanha a curva */
       s = Math.max(s1, s) + step; bent = true; continue;
     }
     const gap = Math.max(bent ? 120 : 220, minGap);
@@ -990,9 +990,19 @@ function variantsHtml(g){
       </div>
     </div>`).join('');
 }
+/* linhas na visão geral: cada trajeto desenhado do meio da rua até o meio-fio, à direita do sentido; ida e volta ficam lado a lado dentro da via, nunca uma em cima da outra */
+const OV_W = 3, ovThick = [];
+const ovW = () => { const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom()); return Math.max(4, Math.min(34, OV_W/mpp)); };
+function drawThick(r, op, tip){
+  const og = offsetRight(r.geometry, OV_W/2), w = Math.round(ovW());
+  const cs = L.polyline(og, {color:'#000', weight:w+3, opacity:.55, lineCap:'butt', lineJoin:'round', interactive:false}).addTo(overview);
+  const pl = L.polyline(og, {color:r.color, weight:w, opacity:op, lineCap:'butt', lineJoin:'round'}).addTo(overview); if(tip) pl.bindTooltip(esc(tip), {sticky:true});
+  ovThick.push({cs, pl});
+}
+map.on('zoomend', () => { if(!ovThick.length) return; const w = Math.round(ovW()); ovThick.forEach(t => { t.cs.setStyle({weight:w+3}); t.pl.setStyle({weight:w}); }); });
 function drawLine(key){
-  overview.clearLayers(); setArrows(routes.filter(r => lineKey(r)===key).map(r => ({g:r.geometry})));
-  routes.filter(r => lineKey(r)===key).forEach(r => { caseLine(r.geometry).addTo(overview); L.polyline(r.geometry, {color:r.color, weight:r.type==='volta'?5:6, opacity:.9, dashArray:r.type==='volta'?'12 8':null}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview); });
+  overview.clearLayers(); ovThick.length = 0; setArrows(routes.filter(r => lineKey(r)===key).map(r => ({g:offsetRight(r.geometry, OV_W/2)})));
+  routes.filter(r => lineKey(r)===key).forEach(r => drawThick(r, .92, r.name));
 }
 function renderList(){
   view='list'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); resetStage(); $('#bCompass').hidden=true;
@@ -1014,7 +1024,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 161</p>`;
+    <p class="ver">Versão 162</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1172,8 +1182,8 @@ function renderCombo(key){
   };
   const draw = () => {
     const sel = [c.r1, c.mode===2 ? c.r2 : ''].map(byId).filter(Boolean);
-    stopFocus = sel; drawStopsLayer(); overview.clearLayers(); setArrows(sel.map(r => ({g:r.geometry})));
-    sel.forEach((r,i) => { caseLine(r.geometry).addTo(overview); L.polyline(r.geometry, {color:r.color, weight:i? 5 : 6, opacity:1, dashArray:i ? '12 8' : null}).addTo(overview); });
+    stopFocus = sel; drawStopsLayer(); overview.clearLayers(); ovThick.length = 0; setArrows(sel.map(r => ({g:offsetRight(r.geometry, OV_W/2)})));
+    sel.forEach(r => drawThick(r, 1));
     if(sel.length) map.fitBounds(L.latLngBounds(sel.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]});
   };
   refresh(); draw();
@@ -2232,7 +2242,7 @@ async function v3Load(k){
       if(sp.side){ const sd = sp.side; for(const sx of [-1,1]) for(const e of sd.z){ const z = Array.isArray(e) ? e[0] : e, x = Array.isArray(e) ? e[1] : sd.x; V3.sides.push({core:disc(new T.CircleGeometry(.07, 16), 0xffb040, sx*x, sd.y, z), halo:disc(new T.CircleGeometry(.4, 16), 0xff9a20, sx*(x + .12), sd.y, z)}); } }
       /* pisca-pisca âmbar nos 4 cantos (direita = x negativo na visão traseira) */
       V3.ind = []; { const hd = sp.head, fz = hd ? hd.z : (sp.cz||0) + sp.len/2 - .25, fy = (hd ? hd.y : sp.lift + .6) + (k==='truck' ? .85 : k==='bus' ? .5 : 0), rz = sp.tz != null ? sp.tz : (sp.cz||0) - sp.len/2 + .2, ry = sp.ty != null ? sp.ty : sp.lift + .55, X = sp.w*.46;
-        for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? 0 : -sd*X; const c = disc(new T.CircleGeometry(.3, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(1.1, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s:sd, core:c, halo:hl}); } }
+        for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? 0 : -sd*X; const c = disc(new T.CircleGeometry(.3, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(.7, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s:sd, core:c, halo:hl}); } }
       { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
       V3.glow = null;
       V3.model = g; V3.wheels = piv; V3.kind = k; V3.spec = sp; V3.sc.add(g); V3.failed = false;
@@ -2270,6 +2280,9 @@ function v3Loop(ts){
     V3.heads.forEach(h => { h.core.material.opacity = fa ? (dark ? 1 : .55) : 0; h.halo.material.opacity = fa ? (dark ? .45 : .1) : 0; });
     V3.sides.forEach(h => { h.core.material.opacity = dark ? .9 : .35; h.halo.material.opacity = dark ? .35 : 0; }); }
   const el_ = elDeg*Math.PI/180, D = V3.size/(2*pxm*Math.tan(12*Math.PI/180)); V3.cam.position.set(0, Math.sin(el_)*D, -Math.cos(el_)*D); V3.cam.lookAt(0, .5, 0);
+  /* luzes (LEDs) viradas para a câmera: de baixo ângulo os discos deitados viravam borrões para fora do veículo */
+  { const rx = el_ - Math.PI, up = m => { if(m.rotation.x !== rx) m.rotation.x = rx; };
+    (V3.dots || []).forEach(d => { up(d.core); if(!d.soft) up(d.halo); }); (V3.heads || []).forEach(h => { up(h.core); up(h.halo); }); (V3.sides || []).forEach(h => { up(h.core); up(h.halo); }); (V3.ind || []).forEach(h => { up(h.core); up(h.halo); }); }
   /* luzes do veículo: a frente e a traseira vêm da projeção real do modelo na câmera (não de uma fórmula), então acompanham qualquer zoom/ângulo */
   { const ck = key + '|' + zs.toFixed(2) + '|' + V3.size; if(el._v3c !== ck){ el._v3c = ck; V3.cam.updateMatrixWorld(true);
     const pj = z => new T.Vector3(0, .75, z).project(V3.cam).y * V3.size/2, o0 = new T.Vector3(0, 0, 0).project(V3.cam).y * V3.size/2;
@@ -2414,7 +2427,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '161';
+const APP_VER = '162';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
