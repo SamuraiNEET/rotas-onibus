@@ -20,12 +20,12 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;color-scheme:dark}
-#stage{position:absolute;inset:0;overflow:hidden;background:#0b121b;perspective:760px;perspective-origin:50% 62%}
+#stage{touch-action:none;position:absolute;inset:0;overflow:hidden;background:#0b121b;perspective:760px;perspective-origin:50% 62%}
 #map{position:absolute;inset:0;background:#0b121b}
 #stage.rot #map{inset:auto;width:250%;height:380%;left:-75%;top:-132%;transform-origin:50% 50%;transform:rotate(var(--rot,0deg));transition:transform 1.1s cubic-bezier(.25,.1,.25,1)}
 #stage.rot.tilt #map{transform:rotateX(var(--tilt,52deg)) rotate(var(--rot,0deg))}
 /* 3D: círculo de sombra em volta do veículo; o que passa do limite escurece, escondendo o pedaço do mapa que ainda está carregando */
-#stage.tilt::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 74% 56% at 50% 62%,#0b121b00 0,#0b121b00 50%,#0b121bb8 74%,#0b121b 96%),linear-gradient(#0b121b 0,#0b121b00 16%);pointer-events:none;z-index:500}
+#stage.tilt::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 72% 46% at 50% 62%,#0b121b00 0,#0b121b00 32%,#0b121bd9 64%,#0b121b 86%),linear-gradient(#0b121b 0,#0b121b00 14%);pointer-events:none;z-index:500}
 button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);color:#1a1200;font-weight:700}
@@ -1015,7 +1015,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 156</p>`;
+    <p class="ver">Versão 157</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1503,10 +1503,18 @@ function freeTick(ts){
   const last = fg.t || now, k = 1 - Math.exp(-Math.min(0.25,(now-last)/1000)/0.22); fg.t = now;
   fg.pos = fg.pos && hav(fg.pos, raw) < 150 ? [fg.pos[0]+(raw[0]-fg.pos[0])*k, fg.pos[1]+(raw[1]-fg.pos[1])*k] : raw;
   meMarker.setLatLng(fg.pos); meCircle.setLatLng(fg.pos);
-  if(view==='rec' && rc && (!fg.camT || ts - fg.camT > 30)){ fg.camT = ts; map.setView(fg.pos, map.getZoom(), {animate:false}); }
+  if(view==='rec' && rc && !pinching && (!fg.camT || ts - fg.camT > 30)){ fg.camT = ts; map.setView(fg.pos, map.getZoom(), {animate:false}); }
   if(now - f.t < 6000 || view==='rec') fg.raf = requestAnimationFrame(freeTick); else fg.t = 0;
 }
 /* navegação simulada (só administrador, só no computador): W frente, S freio e ré, A esquerda, D direita */
+let pinching = false;
+{ const on = e => { if(e.touches && e.touches.length>=2) pinching = true; }, off = e => { if(!e.touches || e.touches.length<2) setTimeout(() => { pinching = false; }, 450); };
+  document.addEventListener('touchstart', on, {passive:true, capture:true}); document.addEventListener('touchmove', on, {passive:true, capture:true}); document.addEventListener('touchend', off, {passive:true, capture:true}); document.addEventListener('touchcancel', off, {passive:true, capture:true}); }
+/* 3D: na parte de cima (céu/sombra) o toque cai no palco e não no mapa; o pinça-para-zoom é tratado aqui */
+{ const st = document.getElementById('stage'); let pz = null; const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
+  st.addEventListener('touchstart', e => { if(e.touches.length===2 && e.target===st && typeof nav!=='undefined' && nav) pz = {d:dist(e.touches), z:map.getZoom()}; else if(e.touches.length!==2) pz = null; }, {passive:true});
+  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(12, Math.min(21, Math.round(pz.z + Math.log2(dist(e.touches)/pz.d)))); if(z !== map.getZoom()) map.setZoom(z, {animate:false}); }, {passive:true});
+  ['touchend','touchcancel'].forEach(n => st.addEventListener(n, () => { pz = null; }, {passive:true})); }
 let wantSim = false;
 const simBtn = () => isAdmin() && matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="ghost simgo" data-lact="sim" aria-label="Simular esta linha" title="Simular">S</button>' : '';
 const SIM = {on:false, keys:{}, v:0, hd:0, lat:0, lng:0, t:0, timer:0};
@@ -1744,7 +1752,7 @@ function glideTick(ts){
     pos = prv ? [prv[0]+(raw[0]-prv[0])*k, prv[1]+(raw[1]-prv[1])*k] : raw; nav.dispRaw = pos; nav.dispRawT = now;
   }
   meMarker.setLatLng(pos); meCircle.setLatLng(pos);
-  if(nav.follow && view==='nav' && (!nav.camT || ts - nav.camT > 30)){ nav.camT = ts; map.setView(pos, map.getZoom(), {animate:false}); }
+  if(nav.follow && view==='nav' && !pinching && (!nav.camT || ts - nav.camT > 30)){ nav.camT = ts; map.setView(pos, map.getZoom(), {animate:false}); }
   glideRaf = requestAnimationFrame(glideTick);
 }
 function projectNav(g, p){
@@ -1833,7 +1841,7 @@ function navUpdate(){
   navLineStyle();
 
   applyHeading();
-  if(nav.follow && !glideRaf) map.panTo(p, {animate:true, duration:.6});
+  if(nav.follow && !glideRaf && !pinching) map.panTo(p, {animate:true, duration:.6});
 
   if(!offRoute){ nav.lastOn = p; if(nav.det){ if(!knownDet && pr.d<=60) nav.det.pts.push(p); finalizeDet(); } }
   if(nav.off>=2){
@@ -2391,7 +2399,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '156';
+const APP_VER = '157';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
