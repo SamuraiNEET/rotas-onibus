@@ -24,6 +24,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-famil
 #map{position:absolute;inset:0;background:#0b121b}
 #stage.rot #map{inset:auto;width:250%;height:380%;left:-75%;top:-132%;transform-origin:50% 50%;transform:rotate(var(--rot,0deg));transition:transform 1.1s cubic-bezier(.25,.1,.25,1)}
 #stage.rot.tilt #map{transform:rotateX(var(--tilt,64deg)) rotate(var(--rot,0deg))}
+#stage.tilt #map{clip-path:circle(min(165vw,140vh) at 50% 50%)}
 button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);color:#1a1200;font-weight:700}
@@ -1013,7 +1014,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 158</p>`;
+    <p class="ver">Versão 159</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2397,7 +2398,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '158';
+const APP_VER = '159';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
