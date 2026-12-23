@@ -40,6 +40,8 @@ body[data-view=nav] #sheet .info{margin:6px 0 0;font-size:13px}
 body[data-view=nav] #sheet .row{margin-top:8px}
 body[data-view=cat] #sheet{max-height:46%}
 button.danger{background:#3a1d22;color:#ffb3b3}
+#sheet .row>button.stopsign{flex:none;width:56px;min-width:0;padding:0;background:none;display:grid;place-items:center}.stopsign svg{width:52px;height:52px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+#sheet .row>button.stopsign:active{transform:scale(.94)}
 button.ghost{background:transparent;color:var(--muted);padding:8px 10px;min-height:36px}
 button[disabled]{opacity:.45}
 
@@ -130,6 +132,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #fabs button{position:relative}#bClima:not(.off) svg{stroke:#7ec8ff}#bFarol:not(.off) svg{stroke:#ffe08a}
 #fabs button.off{background:#2b323d;color:#7a8696}#fabs button.off svg{stroke:#7a8696}
 #fabs button.off::after{content:'';position:absolute;left:11px;right:11px;top:50%;height:3px;border-radius:2px;background:#aab4c2;box-shadow:0 0 0 1.5px #2b323d;transform:rotate(-45deg)}
+#fabs .fcol{position:relative}#optsPanel{position:absolute;right:54px;bottom:0;display:flex;flex-direction:row;gap:8px;padding:6px;border-radius:28px;background:#0f1722ee;box-shadow:0 6px 20px rgba(0,0,0,.6)}#optsPanel[hidden]{display:none}#fabs #optsPanel button.pill,#fabs #bVoice.pill{width:44px;height:44px;padding:0;border-radius:50%;display:grid}#fabs #optsPanel button.pill span,#fabs #bVoice span{display:none}#fabs #optsPanel button.pill svg{width:24px;height:24px}#fabs #optsPanel button.off::after{left:11px;right:11px;width:auto}
 #fabs button.pill{width:auto;border-radius:22px;padding:0 14px 0 10px;grid-auto-flow:column;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}#fabs button.pill svg{width:20px;height:20px}
 #fabs button[hidden]{display:none}
 #fabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -432,14 +435,18 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <button id="bLogin" hidden>Login</button>
 <div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><button type="button" id="amUp" class="upb" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.4L4 8.5"/><path d="M4 3.5v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.4L20 15.5"/><path d="M20 20.5v-5h-5"/></svg></button><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
 <div id="fabs"><div class="fcol">
-  <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
-  <button id="bStops" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg></button>
+  <button id="bVoice" class="pill" hidden aria-label="Voz"></button>
   <button id="bRecenter" class="pill" hidden aria-label="Recentralizar no veículo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Recentralizar</span></button>
 </div><div class="fcol">
   <button id="bCompass" hidden aria-label="Mudar a visão do mapa"><svg viewBox="0 0 24 24" id="cNeedle"><path d="M12 2.5l4.5 10h-9z" fill="#ff5d5d" stroke="none"/><path d="M12 21.5l-4.5-10h9z" fill="currentColor" stroke="none" opacity=".7"/></svg></button>
-  <button id="bTiles" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
-  <button id="bClima" aria-label="Clima (nuvens e chuva)"><svg viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 7.5 3.8 3.8 0 0 1 17.5 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/></svg></button>
-  <button id="bFarol" aria-label="Farol do veículo"><svg viewBox="0 0 24 24"><path d="M3 12a6 6 0 0 1 6-6h1v12H9a6 6 0 0 1-6-6z"/><path d="M14 8h7M14 12h7M14 16h7"/></svg></button>
+  <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
+  <div id="optsPanel" hidden>
+  <button id="bStops" class="pill" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg><span>Pontos de ônibus</span></button>
+  <button id="bClima" class="pill" aria-label="Clima (nuvens e chuva)"><svg viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 7.5 3.8 3.8 0 0 1 17.5 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/></svg><span>Clima</span></button>
+  <button id="bFarol" class="pill" aria-label="Farol do veículo"><svg viewBox="0 0 24 24"><path d="M3 12a6 6 0 0 1 6-6h1v12H9a6 6 0 0 1-6-6z"/><path d="M14 8h7M14 12h7M14 16h7"/></svg><span>Farol</span></button>
+  <button id="bTiles" class="pill" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg><span>Dia / noite</span></button>
+  </div>
+  <button id="bOpts" aria-label="Opções" title="Opções"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>
 </div></div>
 <section id="sheet" aria-live="polite"></section>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -607,7 +614,7 @@ function applyTiles(){
   if(tb){ tb.innerHTML = night
     ? '<svg viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z" fill="#dbe6ff" stroke="none"/><path d="M18.6 3.2l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z" fill="#fff" stroke="none"/></svg>'
     : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#ffc233" stroke="#ffc233"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7" stroke="#ffc233"/></svg>';
-    tb.setAttribute('aria-label', night ? 'Mapa à noite. Toque para trocar dia e noite' : 'Mapa de dia. Toque para trocar dia e noite'); }
+        tb.setAttribute('aria-label', night ? 'Mapa à noite. Toque para trocar dia e noite' : 'Mapa de dia. Toque para trocar dia e noite'); }
 }
 applyTiles(); setInterval(applyTiles, 60000);
 $('#bTiles').onclick = () => { tmode = tmode==='auto' ? 'day' : tmode==='day' ? 'night' : 'auto'; applyTiles(); toast('Mapa: ' + (tmode==='auto' ? 'automático (' + (isNightCG() ? 'noite' : 'dia') + ')' : tmode==='day' ? 'sempre dia' : 'sempre noite')); };
@@ -1026,7 +1033,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 164</p>`;
+    <p class="ver">Versão 165</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1585,11 +1592,19 @@ function onPos(pos){
   if(nav) navUpdate();
   if(rc) recFix();
 }
+$('#bOpts').onclick = e => { e.stopPropagation(); const p = $('#optsPanel'); p.hidden = !p.hidden; $('#bOpts').classList.toggle('on', !p.hidden); };
+document.addEventListener('pointerdown', e => { const p = $('#optsPanel'); if(!p.hidden && !e.target.closest('#optsPanel,#bOpts')){ p.hidden = true; $('#bOpts').classList.remove('on'); } });
 $('#bLocate').onclick = () => {
   if(SIM.on) return;
   startGPS();
   if(nav){ nav.follow=true; $('#bLocate').classList.add('on'); navBtns(); if(me) map.setView([me.lat,me.lng], Math.max(map.getZoom(),16)); }
-  else if(me) map.setView([me.lat,me.lng], 16);
+  else if(me){
+    /* fora da navegação: abaixa a lista para mostrar onde estou, com o ponto no meio da parte livre do mapa */
+    const ph = sheet.offsetParent ? sheet.offsetParent.clientHeight : innerHeight, want = Math.max(keepH(), Math.round(ph*.34));
+    if(visH() > want + 20){ sheetV = want; sheetOff = false; applySheet(true); }
+    const vis = Math.min(visH(), want), ll = L.latLng(me.lat, me.lng);
+    map.setView(map.unproject(map.project(ll, 16).add([0, vis/2]), 16), 16);
+  }
   else toast('Procurando sua posição…');
 };
 
@@ -1661,7 +1676,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); navLayer.clearLayers(); nav=null; $('#bRecenter').hidden = true; map.setMinZoom(0);
+  map.off('dragstart', onUserDrag); navLayer.clearLayers(); nav=null; $('#bRecenter').hidden = true; $('#bVoice').hidden = true; map.setMinZoom(0);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -1676,7 +1691,7 @@ const ICON = {
 };
 /* volta a seguir o veículo, na visão e no zoom que o usuário tinha; o zoom da navegação fica entre 15 e 20 */
 function recenter(){
-  if(!nav) return; const was = !nav.follow, z = Math.max(15, Math.min(20, nav.userZoom || nav.prevZoom || 17));
+  if(!nav) return; const was = !nav.follow, z = 18;
   nav.lockZ = true; clearTimeout(nav.lockT); nav.lockT = setTimeout(() => { if(nav) nav.lockZ = false; }, 900);
   if(was){ setNavView(nav.prevMode || nav.mode || 'head'); $('#bLocate').classList.add('on'); }
   nav.follow = true; nav.userZoom = z; $('#bLocate').classList.add('on');
@@ -1686,11 +1701,11 @@ function recenter(){
 map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = map.getZoom(); });
 function navBtns(){
   if(!nav) return;
-  const v = $('#nVoice'), f = $('#nFit'); if(!v || !f) return;
-  v.innerHTML = voiceOn ? ICON.on : ICON.off; v.setAttribute('aria-label', voiceOn ? 'Voz ligada. Toque para silenciar' : 'Voz desligada. Toque para ligar'); v.title = voiceOn ? 'Voz ligada' : 'Voz desligada';
+  const v = $('#bVoice'), f = $('#nFit'); if(!f) return;
+  v.hidden = false; v.innerHTML = (voiceOn ? ICON.on : ICON.off) + ''; v.setAttribute('aria-label', voiceOn ? 'Voz ligada. Toque para silenciar' : 'Voz desligada. Toque para ligar');
   const back = !nav.follow;
   f.innerHTML = back ? ICON.loc : ICON.fit; f.classList.toggle('on', back);
-  f.setAttribute('aria-label', back ? 'Voltar para a minha posição' : 'Ver a linha toda'); f.title = back ? 'Voltar para a minha posição' : 'Ver a linha toda';
+  f.setAttribute('aria-label', back ? 'Voltar para a minha posição' : 'Ver rota inteira'); f.title = back ? 'Voltar para a minha posição' : 'Ver rota inteira';
 }
 function renderNav(){
   const r = nav.route;
@@ -1700,17 +1715,16 @@ function renderNav(){
     <p class="info" id="nLog"></p>
     <p class="info" id="nInfo">Aguardando sinal de GPS…</p>
     <div class="row">
-      <button id="nVoice" class="ibtn"></button>
       <button id="nFit" class="ibtn"></button>
       ${comboOther(nav) ? `<button id="nSwap" class="ibtn" aria-label="Trocar de rota (ir para ${esc(comboOther(nav).label || 'a outra rota')})" title="Trocar de rota">${ICON.swap}</button>` : ''}
-      <button id="nStop" class="danger">Parar</button>
+      <button id="nStop" class="stopsign" aria-label="Parar a navegação" title="Parar a navegação"><svg viewBox="0 0 48 48"><polygon points="14,2 34,2 46,14 46,34 34,46 14,46 2,34 2,14" fill="#d62828" stroke="#fff" stroke-width="3"/><text x="24" y="29" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">PARE</text></svg></button>
     </div>`;
   navBtns();
-  $('#nVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); navBtns(); if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
+  $('#bVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); navBtns(); if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
   $('#nFit').onclick = () => {
     if(nav.follow){
       nav.prevMode = nav.mode; nav.prevZoom = map.getZoom(); setNavView('north'); nav.follow=false; $('#bLocate').classList.remove('on');
-      map.setMinZoom(11); map.fitBounds(L.latLngBounds(nav.route.geometry), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, sheet.offsetHeight+20]});
+      map.setMinZoom(8); const hudB = $('#hud') && !$('#hud').hidden ? $('#hud').getBoundingClientRect().bottom + 14 : 120; map.fitBounds(L.latLngBounds(nav.route.geometry), {paddingTopLeft:[34, hudB], paddingBottomRight:[34, sheet.offsetHeight+24], maxZoom:19, animate:false});
     } else recenter();
     navBtns();
   };
@@ -2438,7 +2452,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '164';
+const APP_VER = '165';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
