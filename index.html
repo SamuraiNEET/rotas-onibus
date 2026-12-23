@@ -234,7 +234,10 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 .ver{color:var(--muted);font-size:12px;margin:10px 0 0}
 .sync{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 #bLogin{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;min-height:0;padding:9px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:15px;box-shadow:0 2px 10px #0006}
-#sheet{transform:translateY(var(--sy,0px));transition:transform .25s ease}
+#sheet{transform:translateY(var(--sy,0px));transition:transform .25s ease,height .25s ease,max-height .25s ease}
+#sheet.dragging{transition:none}#sheet.tight{padding-bottom:calc(8px + env(safe-area-inset-bottom))}#sheet.tight .ver{display:none}
+#sheet,#sheet.scr{scrollbar-width:none}#sheet::-webkit-scrollbar,#sheet.scr::-webkit-scrollbar{width:0;height:0}
+#sbar{position:fixed;z-index:910;width:4px;border-radius:2px;background:rgba(190,205,235,.55);pointer-events:none;opacity:0;transition:opacity .3s}#sbar.on{opacity:1}
 #sheet.dragging{transition:none}
 #grab{position:sticky;top:-14px;z-index:6;display:flex;justify-content:center;align-items:center;height:34px;margin:-14px -16px -6px;background:var(--panel);border-radius:18px 18px 0 0;touch-action:none;cursor:grab}
 #grab span{width:48px;height:5px;border-radius:3px;background:#ffffff59}
@@ -1074,7 +1077,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 173</p>`;
+    <p class="ver">Versão 174</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2512,7 +2515,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '173';
+const APP_VER = '174';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2947,6 +2950,15 @@ addEventListener('resize', () => { if(rainLvl) rainSet(rainLvl); });
 wxCheck();
 
 /* gaveta: arrastar a barrinha para baixo esconde a lista (sobra só a barra para puxar de volta) */
+/* barra de rolagem da lista, desenhada por dentro da lista (a nativa ficava colada na borda) */
+const sbar = document.createElement('div'); sbar.id = 'sbar'; document.body.appendChild(sbar); let sbT = 0;
+function sbUpd(show){
+  const r = sheet.getBoundingClientRect(), K = keepH(), ch = sheet.clientHeight, sh = sheet.scrollHeight;
+  if(sh <= ch + 2 || r.height < K + 50){ sbar.classList.remove('on'); return; }
+  const top = r.top + K + 4, tr = r.bottom - 12 - top, th = Math.max(30, tr * (ch - K) / (sh - K)), f = Math.min(1, Math.max(0, sheet.scrollTop / (sh - ch)));
+  sbar.style.height = th + 'px'; sbar.style.left = (r.right - 11) + 'px'; sbar.style.top = (top + (tr - th) * f) + 'px';
+  if(show){ sbar.classList.add('on'); clearTimeout(sbT); sbT = setTimeout(() => sbar.classList.remove('on'), 900); }
+}
 let sheetOff = false, gDrag = null, lastV = '', sheetV = null;
 const keepH = () => { const k = sheet.querySelector('.stick'); return k ? k.offsetHeight : 58; };
 const syncStick = () => { const k = sheet.querySelector('.stick'); sheet.style.scrollPaddingTop = k ? (k.offsetHeight - 12) + 'px' : ''; };
@@ -2969,8 +2981,10 @@ const topH = n => { if(view==='nav' || shortList()) return n; const P = sheet.of
   return Math.max(n, T); };
 const visH = () => sheet.offsetHeight - (parseFloat(document.documentElement.style.getPropertyValue('--sy')) || 0);
 function sheetAt(v, n, anim){ const T = topH(n), K = keepH(); v = Math.max(K, Math.min(T, v));
-  if(v > n){ sheet.style.height = v + 'px'; sheet.style.maxHeight = v + 'px'; setSy(0, anim); }
-  else { sheet.style.height = ''; sheet.style.maxHeight = ''; setSy(n - v, anim); } }
+  /* a altura da lista acompanha só a parte visível: assim ela rola inteira, até a última linha, mesmo quase fechada */
+  if(Math.abs(v - n) > 1){ sheet.style.height = v + 'px'; sheet.style.maxHeight = v + 'px'; }
+  else { sheet.style.height = ''; sheet.style.maxHeight = ''; }
+  sheet.classList.toggle('tight', v - K < 230); setSy(0, anim); sbUpd(false); }
 sheet.addEventListener('pointerdown', e => { let g = e.target.closest('#grab'), fromGrab = !!g; if(!g){ const hd = e.target.closest('header'); if(hd && !e.target.closest('button,input,select,textarea,label,a,[role=button]')) g = hd; } if(!g) return; const n = natH(); gDrag = {y:e.clientY, moved:false, fromGrab, n, v0:visH(), st0:sheet.scrollTop}; try{ g.setPointerCapture(e.pointerId); }catch(x){} });
 sheet.addEventListener('pointermove', e => { if(!gDrag) return; const dy = e.clientY - gDrag.y; if(Math.abs(dy) > 5) gDrag.moved = true; if(gDrag.moved) sheetAt(gDrag.v0 - dy, gDrag.n, false); });
 const applySheet = anim => { if(sheetV == null){ sheet.style.height = ''; sheet.style.maxHeight = ''; setSy(0, anim); } else sheetAt(sheetV, natH(), anim); };
@@ -2979,7 +2993,7 @@ const gEnd = () => { if(!gDrag) return; const d = gDrag; gDrag = null; const st0
   let v = Math.max(K, Math.min(topH(n), visH())); if(v <= K + 24) v = K; else if(Math.abs(v - n) < 14) v = null;
   sheetV = v; sheetOff = v === K; applySheet(true); };
 sheet.addEventListener('pointerup', gEnd); sheet.addEventListener('pointercancel', gEnd);
-document.addEventListener('scroll', e => { const t = e.target; if(!t || !t.classList || t.scrollHeight <= t.clientHeight + 2 && t.scrollWidth <= t.clientWidth + 2) return; t.classList.add('scr'); clearTimeout(t._scT); t._scT = setTimeout(() => t.classList.remove('scr'), 900); }, true);
+document.addEventListener('scroll', e => { const t = e.target; if(t === sheet){ sbUpd(true); return; } if(!t || !t.classList || t.scrollHeight <= t.clientHeight + 2 && t.scrollWidth <= t.clientWidth + 2) return; t.classList.add('scr'); clearTimeout(t._scT); t._scT = setTimeout(() => t.classList.remove('scr'), 900); }, true);
 /* ========== início ========== */
 renderList();
 syncInit();
