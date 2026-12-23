@@ -1074,7 +1074,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 172</p>`;
+    <p class="ver">Versão 173</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1728,6 +1728,7 @@ function stopNav(silent){
   if(!silent) renderList();
 }
 const LOC_SVG = document.getElementById('bLocate').innerHTML;
+const FIT_LOC = '<svg viewBox="0 0 24 24"><path d="M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5"/><circle cx="12" cy="12" r="3.2"/><path d="M12 6.6v2M12 15.4v2M6.6 12h2M15.4 12h2"/></svg>';
 const ICON = {
   on:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
   off:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
@@ -1750,7 +1751,7 @@ function navBtns(){
   const v = $('#bVoice'), f = $('#bLocate'); if(!v) return;
   v.hidden = false; v.innerHTML = (voiceOn ? ICON.on : ICON.off) + ''; v.setAttribute('aria-label', voiceOn ? 'Voz ligada. Toque para silenciar' : 'Voz desligada. Toque para ligar');
   const back = !nav.follow;
-  f.innerHTML = back ? LOC_SVG : ICON.fit; f.classList.toggle('on', !back);
+  f.innerHTML = back ? LOC_SVG : FIT_LOC; f.classList.toggle('on', !back);
   f.setAttribute('aria-label', back ? 'Minha posição' : 'Ver rota inteira'); f.title = back ? 'Minha posição' : 'Ver rota inteira';
 }
 function renderNav(){
@@ -2511,7 +2512,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '172';
+const APP_VER = '173';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
