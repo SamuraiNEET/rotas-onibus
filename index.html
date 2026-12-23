@@ -24,7 +24,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-famil
 #map{position:absolute;inset:0;background:#0b121b}
 #stage.rot #map{inset:auto;width:250%;height:380%;left:-75%;top:-132%;transform-origin:50% 50%;transform:rotate(var(--rot,0deg));transition:transform 1.1s cubic-bezier(.25,.1,.25,1)}
 #stage.rot.tilt #map{transform:rotateX(var(--tilt,52deg)) rotate(var(--rot,0deg))}
-#stage.tilt::after{content:'';position:absolute;left:0;right:0;top:0;height:22%;background:linear-gradient(#0b121b,#0b121b00);pointer-events:none;z-index:500}
+/* 3D: círculo de sombra em volta do veículo; o que passa do limite escurece, escondendo o pedaço do mapa que ainda está carregando */
+#stage.tilt::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 74% 56% at 50% 62%,#0b121b00 0,#0b121b00 50%,#0b121bb8 74%,#0b121b 96%),linear-gradient(#0b121b 0,#0b121b00 16%);pointer-events:none;z-index:500}
 button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);color:#1a1200;font-weight:700}
@@ -1014,7 +1015,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 155</p>`;
+    <p class="ver">Versão 156</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1582,10 +1583,28 @@ function say(t){
 async function lockScreen(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange', () => { if(nav && document.visibilityState==='visible') lockScreen(); });
 
+
+/* linha da navegação: fixa na rota desenhada, grossa (≈ metade da rua: do centro até o meio-fio) e deslocada para a direita do sentido de marcha */
+const NAV_W = 3.4;
+function offsetRight(g, d){
+  const n = g.length, K = 111320, dirs = []; let prev = null;
+  for(let i=0;i<n-1;i++){ const a = g[i], b = g[i+1], k = Math.cos(a[0]*Math.PI/180), dn = (b[0]-a[0])*K, de = (b[1]-a[1])*K*k, m = Math.hypot(dn, de); const v = m < .05 ? prev : [dn/m, de/m]; dirs.push(v); if(v) prev = v; }
+  const first = dirs.find(Boolean) || [1, 0]; for(let i=0;i<dirs.length;i++) if(!dirs[i]) dirs[i] = first;
+  return g.map((p, i) => {
+    const a = dirs[Math.max(0, i-1)] || first, b = dirs[Math.min(n-2, i)] || a;
+    let nn = -(a[1] + b[1]), ne = a[0] + b[0]; const m = Math.hypot(nn, ne) || 1; nn /= m; ne /= m;      /* direita = (-leste, norte) */
+    const cos = Math.max(.5, nn*(-a[1]) + ne*a[0]), e = d/cos, k = Math.cos(p[0]*Math.PI/180);
+    return [p[0] + nn*e/K, p[1] + ne*e/(K*k)];
+  });
+}
+const navLineW = () => { const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom()); return Math.max(5, Math.min(90, NAV_W/mpp)); };
+function navLineStyle(){ if(!nav || !nav.rest) return; const w = Math.round(navLineW()); nav.rest.setStyle({weight:w}); nav.done.setStyle({weight:w}); }
+map.on('zoomend', navLineStyle);
+
 function startNav(r, quiet, combo){
   stopNav(true); startGPS(); lockScreen();
   const g = r.geometry;
-  nav = {combo:combo||null, mode:'north', rotAcc:null, hdg:null, started:false, lastOn:null, det:null, route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
+  nav = {lo:[0,0], combo:combo||null, mode:'north', rotAcc:null, hdg:null, started:false, lastOn:null, det:null, route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
   nav.total = nav.cum.at(-1);
   nav.targets = (r.checks||[]).map(c => { const pr = project(g, nav.cum, [c.lat,c.lng], 0, g.length-1); return pr.d<=60 ? {name:c.name, at:pr.along, lat:c.lat, lng:c.lng} : null; }).filter(Boolean).sort((a,b) => a.at-b.at);
   nav.targets.push({name:r.nameB || 'B', at:nav.total, final:true}); nav.nameA = r.nameA || 'A'; nav.log = [];
@@ -1595,9 +1614,10 @@ function startNav(r, quiet, combo){
     const pr = project(g, nav.cum, [t.lat,t.lng], 0, g.length-1), T = TURN[t.k] || TURN.straight;
     return pr.d<=60 ? {at:pr.along, text:T.text, icon:T.icon, name:''} : null;
   }).filter(Boolean)).sort((a,b) => a.at-b.at);
-  view='nav'; overview.clearLayers(); editLayer.clearLayers(); setArrows([{g}]); drawStopsLayer();
+  nav.og = offsetRight(g, NAV_W/2);
+  view='nav'; overview.clearLayers(); editLayer.clearLayers(); setArrows([{g:nav.og}]); drawStopsLayer();
   nav.base = null;
-  nav.rest = L.polyline(g, {color:r.color, weight:6, opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
+  nav.rest = L.polyline(nav.og, {color:r.color, weight:Math.round(navLineW()), opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
   drawDetours(r, navLayer);
   nav.done = L.polyline([], {color:'#8190a3', weight:6, opacity:.8, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
   const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
@@ -1804,19 +1824,13 @@ function navUpdate(){
   $('#nGps').textContent = '±' + Math.round(me.acc) + ' m';
 
   // parte já percorrida em cinza
-  /* puxa a linha para a pista em que o GPS está: desloca a rota inteira pelo desvio lateral (só quando perto da via) */
-  const cp = pointAt(g, nav.cum, nav.along), lo = nav.lo || (nav.lo=[0,0]);
-  const dy = (p[0]-cp[0])*111320, dx = (p[1]-cp[1])*111320*Math.cos(p[0]*Math.PI/180), dm = Math.hypot(dx,dy);
-  const tg = (!offRoute && dm <= 30 && pr.d <= 30) ? [p[0]-cp[0], p[1]-cp[1]] : [0,0];
-  lo[0] += (tg[0]-lo[0])*.35; lo[1] += (tg[1]-lo[1])*.35;
-  const sh = q => [q[0]+lo[0], q[1]+lo[1]], pS = [p[0], p[1]];
-  const upto = g.slice(0, nav.idx+1).map(sh); upto.push(pS);
-  nav.done.setLatLngs(upto); nav.rest.setLatLngs([pS].concat(g.slice(nav.idx+1).map(sh)));
-  /* fora da via: tracejado até o ponto mais próximo da rota */
+  /* linha fixa na rota (deslocada para a direita da via); tracejado até ela quando o veículo está longe */
+  const og = nav.og, t = nav.cum[nav.idx+1] > nav.cum[nav.idx] ? Math.max(0, Math.min(1, (nav.along - nav.cum[nav.idx])/(nav.cum[nav.idx+1]-nav.cum[nav.idx]))) : 0, a0 = og[nav.idx], a1 = og[Math.min(og.length-1, nav.idx+1)];
+  const cpO = [a0[0] + (a1[0]-a0[0])*t, a0[1] + (a1[1]-a0[1])*t];
+  nav.done.setLatLngs(og.slice(0, nav.idx+1).concat([cpO])); nav.rest.setLatLngs([cpO].concat(og.slice(nav.idx+1)));
   if(!nav.link) nav.link = L.polyline([], {color:'#fff', weight:4, opacity:.95, dashArray:'3 9', lineCap:'round', interactive:false}).addTo(navLayer);
-  nav.link.setLatLngs(tg[0]===0 && tg[1]===0 && pr.d > 10 ? [pS, sh(cp)] : []);
-  const lm = (lo[0]-(nav.loA?nav.loA[0]:0))*111320, ln = (lo[1]-(nav.loA?nav.loA[1]:0))*111320;
-  if(!nav.loA || Math.hypot(lm,ln) > 3){ nav.loA = [lo[0],lo[1]]; setArrows([{g: g.map(sh)}]); }
+  nav.link.setLatLngs(pr.d > 10 ? [[p[0], p[1]], cpO] : []);
+  navLineStyle();
 
   applyHeading();
   if(nav.follow && !glideRaf) map.panTo(p, {animate:true, duration:.6});
@@ -2377,7 +2391,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '155';
+const APP_VER = '156';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
