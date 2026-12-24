@@ -616,10 +616,12 @@ if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s 
 
 /* ========== mapa ========== */
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
-const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:20, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
+/* limites da câmera do mapa: zoom máximo e inclinação máxima do 3D (graus) */
+const ZOOM_MAX = 21, TILT_MAX = 64;
+const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:ZOOM_MAX, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
-const osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
+const osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:ZOOM_MAX, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:ZOOM_MAX, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -1587,11 +1589,11 @@ let pinching = false, SIG = 0;  /* seta (pisca) do veículo: -1 esquerda, +1 dir
 /* 3D: na parte de cima (céu/sombra) o toque cai no palco e não no mapa; o pinça-para-zoom é tratado aqui */
 { const st = document.getElementById('stage'); let pz = null; const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
   st.addEventListener('touchstart', e => { if(e.touches.length===2 && e.target===st && typeof nav!=='undefined' && nav) pz = {d:dist(e.touches), z:map.getZoom()}; else if(e.touches.length!==2) pz = null; }, {passive:true});
-  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(map.getMinZoom() || 12, Math.min(20, pz.z + Math.log2(dist(e.touches)/pz.d))); if(Math.abs(z - map.getZoom()) > .01) map.setZoom(z, {animate:false}); }, {passive:true});
+  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(map.getMinZoom() || 12, Math.min(ZOOM_MAX, pz.z + Math.log2(dist(e.touches)/pz.d))); if(Math.abs(z - map.getZoom()) > .01) map.setZoom(z, {animate:false}); }, {passive:true});
   ['touchend','touchcancel'].forEach(n => st.addEventListener(n, () => { pz = null; }, {passive:true})); }
-/* zoom suave: perto de 18, 19 ou 20 ele vai se ajustando sozinho para o valor certo */
+/* zoom suave: perto de 18, 19, 20 ou 21 ele vai se ajustando sozinho para o valor certo */
 let zSnapT = 0;
-map.on('zoomend', () => { clearTimeout(zSnapT); zSnapT = setTimeout(() => { if(!nav || view!=='nav' || pinching) return; const z = map.getZoom(), t = [18,19,20].reduce((a,b) => Math.abs(b-z) < Math.abs(a-z) ? b : a); if(Math.abs(t-z) > .02 && Math.abs(t-z) < .4 && nav.follow) map.setZoom(t, {animate:true, duration:.35}); }, 260); });
+map.on('zoomend', () => { clearTimeout(zSnapT); zSnapT = setTimeout(() => { if(!nav || view!=='nav' || pinching) return; const z = map.getZoom(), t = [18,19,20,ZOOM_MAX].reduce((a,b) => Math.abs(b-z) < Math.abs(a-z) ? b : a); if(Math.abs(t-z) > .02 && Math.abs(t-z) < .4 && nav.follow) map.setZoom(t, {animate:true, duration:.35}); }, 260); });
 let wantSim = false;
 const simBtn = () => isAdmin() && matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="ghost simgo" data-lact="sim" aria-label="Simular esta linha" title="Simular">S</button>' : '';
 const SIM = {on:false, keys:{}, v:0, hd:0, lat:0, lng:0, t:0, timer:0};
@@ -1751,16 +1753,16 @@ const ICON = {
   loc:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
   swap:'<svg viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14"/><path d="M17 20l4-4-4-4M21 16H7"/></svg>'
 };
-/* volta a seguir o veículo, na visão e no zoom que o usuário tinha; o zoom da navegação fica entre 15 e 20 */
+/* volta a seguir o veículo, na visão e no zoom que o usuário tinha; o zoom da navegação fica entre 15 e 21 (ZOOM_MAX) */
 function recenter(){
-  if(!nav) return; const was = !nav.follow, z = Math.max(19, Math.min(20, nav.userZoom || 19));
+  if(!nav) return; const was = !nav.follow, z = Math.max(19, Math.min(ZOOM_MAX, nav.userZoom || 19));
   nav.lockZ = true; clearTimeout(nav.lockT); nav.lockT = setTimeout(() => { if(nav) nav.lockZ = false; }, 900);
   if(was){ setNavView(nav.prevMode && nav.prevMode!=='north' ? nav.prevMode : pref.get('navview','3d')==='n3d' ? 'n3d' : '3d'); $('#bLocate').classList.add('on'); }
   nav.follow = true; nav.userZoom = z; $('#bLocate').classList.add('on');
   if(me) map.setView([me.lat, me.lng], z, {animate:false}); else map.setZoom(z, {animate:false});
   map.setMinZoom(15);
 }
-map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(19, Math.min(20, map.getZoom())); });
+map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(19, Math.min(ZOOM_MAX, map.getZoom())); });
 function navBtns(){
   if(!nav) return;
   const v = $('#bVoice'), f = $('#bLocate'); if(!v) return;
@@ -1993,7 +1995,7 @@ function resetStage(){
   map.dragging.enable(); map.options.touchZoom = true; map.invalidateSize({animate:false});
 }
 /* inclinação do 3D: 64°. Perto do zoom máximo o mapa e o círculo ficam maiores, então o horizonte fica mais longe */
-const tiltNow = () => 64;
+const tiltNow = () => TILT_MAX;
 const elDegNow = () => $('#stage').classList.contains('tilt') ? Math.round(96 - tiltNow()) : 80;
 function applyTilt(on){ const m = $('#map'), t = tiltNow(), f = Math.max(0, Math.min(1, map.getZoom() - 19)); m.style.setProperty('--pw', (250 + 250*f).toFixed(0) + '%'); m.style.setProperty('--pl', (-(250 + 250*f - 100)/2).toFixed(1) + '%'); m.style.setProperty('--ph', (380 + 220*f).toFixed(0) + '%'); m.style.setProperty('--pt', (58 - (380 + 220*f)/2).toFixed(1) + '%'); m.style.setProperty('--cr', (165 + 235*f).toFixed(0) + 'vw'); m.style.setProperty('--tilt', t.toFixed(1) + 'deg'); m.style.setProperty('--isy', (on===undefined ? $('#stage').classList.contains('tilt') : on) ? (1/Math.cos(t*Math.PI/180)).toFixed(3) : '1'); }
 map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && $('#stage').classList.contains('tilt')){ const w0 = $('#map').style.getPropertyValue('--pw'); applyTilt(); if($('#map').style.getPropertyValue('--pw') !== w0) map.invalidateSize({animate:false}); } });
