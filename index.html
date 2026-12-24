@@ -26,6 +26,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-famil
 #stage.rot.tilt #map{transform:rotateX(var(--tilt,64deg)) rotate(var(--rot,0deg))}
 #sky{position:absolute;inset:0;display:none;pointer-events:none;overflow:hidden;background:linear-gradient(#4f9bea 0%,#8cc4f5 34%,#d4eaff 44%)}
 #stage.tilt #sky{display:block}
+#sky{display:none!important}
 #sky::before{content:"";position:absolute;inset:0;background:linear-gradient(#03060f 0%,#0b1630 36%,#1b2c4d 46%);opacity:var(--dn,0)}
 body.cloudy #sky,body.rain #sky{background:linear-gradient(#7d8da0 0%,#a9b6c4 36%,#d3dbe3 46%)}
 body.rain2 #sky{background:linear-gradient(#566373 0%,#7c8998 36%,#aab4bf 46%)}
@@ -1188,7 +1189,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 180</p>`;
+    <p class="ver">Versão 181</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2139,6 +2140,7 @@ function setNavView(mode){
 }
 /* céu do modo 3D: sol (ou lua) na direção real, nuvens e poucas estrelas */
 function skyUpdate(hd){
+  return;   /* céu removido: o mapa novo ocupa a tela inteira */
   const sk = $('#sky'); if(!sk || !$('#stage').classList.contains('tilt')) return;
   const p = me ? [me.lat, me.lng] : [-20.4697, -54.6201], [alt, az] = sunPos(new Date(), p[0], p[1]);
   const pos = (al, az2) => { const rel = ((az2 - hd + 540) % 360) - 180; return {vis: Math.abs(rel) < 52, x: 50 + rel / 52 * 56, y: Math.max(15, 41 - Math.min(Math.abs(al), 70) / 70 * 26)}; };
@@ -2656,7 +2658,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '180';
+const APP_VER = '181';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
