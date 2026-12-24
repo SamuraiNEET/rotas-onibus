@@ -43,6 +43,10 @@ body:not(.cloudy):not(.rain) #sun.on{display:block;opacity:calc(1 - var(--dn,0))
 #moon.on{display:block;opacity:var(--dn,0)}body.cloudy #moon.on,body.rain #moon.on{opacity:calc(var(--dn,0)*.35)}
 #skyst{position:absolute;inset:0 0 54% 0;display:block;background-image:radial-gradient(1.5px 1.5px at 12% 22%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 27% 48%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 41% 14%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 58% 38%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 72% 18%,#dfe8ff 50%,transparent 51%),radial-gradient(1px 1px at 86% 44%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 94% 12%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 5% 52%,#fff 50%,transparent 51%)}
 #skyst{opacity:var(--dn,0)}body.cloudy #skyst,body.rain #skyst{display:none!important}
+#nav3d{position:absolute;inset:0;width:100%;height:100%;display:none}#navVeh{position:absolute;z-index:3;width:0;height:0;display:none}
+#navVeh .me{position:absolute;left:0;top:0;translate:-50% -50%;transition:none}
+#stage.motor #nav3d,#stage.motor #navVeh{display:block}#stage.motor #map{visibility:hidden}
+.ang{display:grid;grid-template-columns:auto 1fr 44px;gap:4px 12px;align-items:center;padding:4px 0 10px;font-size:15px}.ang input{width:100%;height:40px;accent-color:#ffb020}.ang output{text-align:right;font-variant-numeric:tabular-nums}.ang button{grid-column:1/-1}
 #stage.tilt #map{clip-path:circle(var(--cr,165vw) at 50% 50%)}
 button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);cursor:pointer;min-height:44px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -289,6 +293,7 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 body.m3d:not(.zooming) .me .dim{display:none!important}   /* sem camada escura: só o farol ilumina */
 body.m3d.farol.night .me .dim{opacity:1}
 body.m3d.farol.rain:not(.night) .me .dim,body.m3d.farol.cloudy:not(.night) .me .dim{opacity:.16}
+body.m3d.farol .dkv{filter:brightness(1.35)}
 body.m3d.farol .dk{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
 .me .dim.a{background:rgba(1,3,9,.5);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2 - var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2 + var(--lh,40px)*.9) calc(50% - var(--fh,14px) - var(--lh,40px)*2.6),calc(50% + var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2*1.2) calc(50% - var(--fh,14px)))}
 .me .dim.b{background:rgba(1,3,9,.3);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2 - var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2 + var(--lh,40px)*.466) calc(50% - var(--fh,14px) - var(--lh,40px)),calc(50% + var(--ww,20px)/2) calc(50% - var(--fh,14px)),calc(50% - var(--ww,20px)/2) calc(50% - var(--fh,14px)))}
@@ -458,7 +463,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
-<div id="stage"><div id="sky" aria-hidden="true"><div id="skyc"><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i><i class="cl c4"></i><i class="cl c5"></i><i class="cl c6"></i><i class="cl c7"></i></div><div id="skyst"></div><div id="sun"></div><div id="moon"></div></div><div id="map"></div></div>
+<div id="stage"><div id="sky" aria-hidden="true"><div id="skyc"><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i><i class="cl c4"></i><i class="cl c5"></i><i class="cl c6"></i><i class="cl c7"></i></div><div id="skyst"></div><div id="sun"></div><div id="moon"></div></div><canvas id="nav3d" aria-hidden="true"></canvas><div id="navVeh" aria-hidden="true"></div><div id="map"></div></div>
 <div id="detBar" hidden></div>
 <div id="hud" hidden>
   <div class="arrow" id="hArrow">↑</div>
@@ -489,6 +494,10 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="lib/pmtiles.js"></script>
+<script src="lib/protomaps-leaflet.js"></script>
+<script src="mapa-brasil.js"></script>
+<script src="mapa-navegar.js"></script>
 <script src="firebase-config.js"></script>
 <script src="i18n.js"></script>
 <script>
@@ -616,10 +625,10 @@ if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s 
 
 /* ========== mapa ========== */
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
-const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:20, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
+const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:22, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
-const osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:20, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
+let osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:22, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
+let osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:22, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -650,10 +659,57 @@ function tilesDN(dn){
   else if(dn >= .999){ if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(1); if(has(osm) && osmD._loading === false) map.removeLayer(osm); else if(has(osm)) osmD.once('load', () => { if(DN >= .999 && has(osm)) map.removeLayer(osm); }); }
   else { if(!has(osm)) osm.addTo(map); if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(dn); }
 }
+/* mapa próprio do Brasil (mapa-brasil.js). Se ele não estiver no ar, continua no mapa do OpenStreetMap */
+const MAPA_URL = '../mapa-brasil/'; let placas = null;
+function mapaInclina(on){ if(!placas) return; [osm, osmD].forEach(l => l.inclinar(on)); placas.ligar(on); }
+MapaBrasil.abrir(MAPA_URL).then(ok => {
+  if(!ok) return;
+  /* estes terminais já têm o marcador próprio do app */
+  const ocultar = ['Bandeirantes','Aero Rancho','Moreninha','Guaicurus','Morenão','Hércules Maymone','Júlio de Castilho','General Osório','Nova Bahia'].map(n => 'Terminal ' + n);
+  const velhos = [osm, osmD], op = {ocultar, semPontos:stopsLib.length > 1000, maxZoom:22, keepBuffer:2, updateWhenZooming:false};
+  osmD = MapaBrasil.camada(true, {...op, className:'dkv', opacity:0, zIndex:2});
+  osm = MapaBrasil.camada(false, {...op, zIndex:1, attribution:'© OpenStreetMap, Overture Maps'});
+  velhos.forEach(l => { l.off('tileerror'); map.removeLayer(l); }); tilesDN(DN);
+  /* navegação inclinada: chão sem textos e placas em pé, viradas para quem dirige */
+  placas = MapaBrasil.placas(map, op); mapaInclina($('#stage').classList.contains('tilt'));
+  motorCria(op);
+}).catch(() => {});
+/* ---------- navegação desenhada por mapa-navegar.js (só com o mapa próprio no ar; sem ele, vale a inclinação antiga por CSS) ---------- */
+let motor = null, motorVer = -1;
+const motorOn = () => !!(motor && motor.ligado);
+function motorCria(op){
+  motor = MapaNavegar($('#nav3d'), {centro:.6, semPontos:op.semPontos, aviso:motorQuadro});
+  if(nav){ motorRota(); if(nav.started) setNavView(nav.mode); }
+}
+function motorRota(){
+  if(!motor || !nav) return; const r = nav.route; motorVer = -1; nav.passos0 = nav.steps;
+  motor.rota(r.geometry, {pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:nav.targets.filter(t => !t.final).map(t => ({lat:t.lat, lng:t.lng, nome:t.name})), desvios:(r.detours||[]).map(d => detFull(r, d))});
+}
+function motorPontos(){ if(motor && nav) motor.extras({pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : []}); }
+function motorLiga(on){
+  if(!motor) return false; on = !!(on && nav);
+  if(on){ if(!motor.ligado){ motor.noite(DN >= .5); motor.zoomPara(Math.max(18.5, Math.min(22, nav.userZoom || 19.5))); } motor.norte(nav.mode==='n3d'); }
+  $('#stage').classList.toggle('motor', on); motor.ligar(on); if(!on){ $('#navVeh').replaceChildren(); applyMeIcon(); } return on;
+}
+/* a cada quadro: veículo escolhido no Perfil no lugar certo da tela, e curvas novas no aviso de cima */
+function motorQuadro(e){
+  const box = $('#navVeh'), k = vehKind(), dom = k!=='dot' && k!=='arrow', el = meMarker && meMarker._icon && meMarker._icon.firstElementChild;
+  const cr = vehColor() || (k==='arrow' ? ORIG.arrow[0] : ''); motor.opcoes({veiculo:!dom, cor:cr ? [cr, k==='arrow' && vehColor() ? vehColor2() : cr] : null, faixa:+pref.get('lane','3') || 0}); if(el){ if(dom) box.replaceChildren(el); else el.id = ''; } if(!dom && box.firstChild) box.replaceChildren();
+  if(dom){ const st = box.style, g = e.tela.giro.toFixed(1); st.left = e.tela.x + 'px'; st.top = e.tela.y + 'px'; st.setProperty('--hd', 0); st.setProperty('--isy', 1); st.setProperty('--mh', g); $('#map').style.setProperty('--mh', g); }
+  if(nav) nav.userZoom = Math.max(19, Math.min(22, motor.zoomAlvo));
+  if(e.versao !== motorVer){ motorVer = e.versao; motorPassos(e); }
+}
+/* linha desenhada à mão não traz as curvas: usa as que o mapa encontrou, sem repetir as que já existem */
+function motorPassos(e){
+  if(!nav) return; const ks = {curva:g => Math.abs(g) > 50 ? (g > 0 ? 'right' : 'left') : (g > 0 ? 'open-right' : 'open-left'), retorno:g => g > 0 ? 'uturn-right' : 'uturn-left', rotatoria:(g, v) => 'round-' + Math.min(6, v.saida || 1), bifurca:g => g > 0 ? 'fork-right' : 'fork-left'};
+  const ja = nav.passos0, novos = e.eventos.map(v => { const T = TURN[ks[v.tipo](v.g, v)], at = v.de/e.total*nav.total; return {at, text:T.text, icon:T.icon, name:'', auto:true, fim:v.ate/e.total*nav.total}; }).filter(v => !ja.some(x => x.at > v.at-70 && x.at < v.fim+70));
+  const velhos = nav.steps, fl = nav.flags; nav.steps = ja.concat(novos).sort((a, b) => a.at-b.at); nav.flags = {}; nav.stepMkI = -1;
+  nav.steps.forEach((x, i) => { const j = velhos.findIndex(y => Math.abs(y.at-x.at) < 25); if(j >= 0 && fl[j]) nav.flags[i] = fl[j]; });
+}
 function applyTiles(){
   DN = dnNow(); const night = DN >= .5;
   document.documentElement.style.setProperty('--dn', DN.toFixed(3)); tilesDN(DN);
-  document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode); try{ if(nav) applyHeading(); }catch(e){}
+  document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode); try{ if(nav) applyHeading(); }catch(e){} if(motor) motor.noite(night);
   /* sombra dos veículos: só de dia e com o sol acima do horizonte; direção e tamanho seguem a hora */
   const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5 && !wxLvl, rt = document.documentElement.style;
   document.body.classList.toggle('sun', sun);
@@ -780,7 +836,7 @@ map.on('zoom', zoomScale); map.on('zoomend', zoomScale); zoomScale();
 let zoomT = 0; map.on('zoomstart', () => { clearTimeout(zoomT); document.body.classList.add('zooming'); }); map.on('zoomend', () => { clearTimeout(zoomT); zoomT = setTimeout(() => document.body.classList.remove('zooming'), 250); });
 let showStops = pref.get('showStops3','1')==='1';
 $('#bStops').classList.toggle('on', showStops);
-$('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops3', showStops?'1':'0'); $('#bStops').classList.toggle('on', showStops); drawStopsLayer();
+$('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops3', showStops?'1':'0'); motorPontos(); $('#bStops').classList.toggle('on', showStops); drawStopsLayer();
   if(typeof nav!=='undefined' && nav && nav.stopGrp){ if(showStops) nav.stopGrp.addTo(navLayer); else navLayer.removeLayer(nav.stopGrp); } toast(showStops ? 'Pontos da linha selecionada visíveis.' : 'Pontos ocultos.'); };
 /* os pontos só aparecem para a(s) linha(s) em foco: linha aberta, trajeto em "Ver", combinação escolhida ou linha em edição */
 let stopFocus = [];
@@ -1086,7 +1142,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 177</p>`;
+    <p class="ver">Versão 178</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1588,11 +1644,11 @@ let pinching = false, SIG = 0;  /* seta (pisca) do veículo: -1 esquerda, +1 dir
 /* 3D: na parte de cima (céu/sombra) o toque cai no palco e não no mapa; o pinça-para-zoom é tratado aqui */
 { const st = document.getElementById('stage'); let pz = null; const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
   st.addEventListener('touchstart', e => { if(e.touches.length===2 && e.target===st && typeof nav!=='undefined' && nav) pz = {d:dist(e.touches), z:map.getZoom()}; else if(e.touches.length!==2) pz = null; }, {passive:true});
-  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(map.getMinZoom() || 12, Math.min(20, pz.z + Math.log2(dist(e.touches)/pz.d))); if(Math.abs(z - map.getZoom()) > .01) map.setZoom(z, {animate:false}); }, {passive:true});
+  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(map.getMinZoom() || 12, Math.min(22, pz.z + Math.log2(dist(e.touches)/pz.d))); if(Math.abs(z - map.getZoom()) > .01) map.setZoom(z, {animate:false}); }, {passive:true});
   ['touchend','touchcancel'].forEach(n => st.addEventListener(n, () => { pz = null; }, {passive:true})); }
 /* zoom suave: perto de 18, 19 ou 20 ele vai se ajustando sozinho para o valor certo */
 let zSnapT = 0;
-map.on('zoomend', () => { clearTimeout(zSnapT); zSnapT = setTimeout(() => { if(!nav || view!=='nav' || pinching) return; const z = map.getZoom(), t = [18,19,20].reduce((a,b) => Math.abs(b-z) < Math.abs(a-z) ? b : a); if(Math.abs(t-z) > .02 && Math.abs(t-z) < .4 && nav.follow) map.setZoom(t, {animate:true, duration:.35}); }, 260); });
+map.on('zoomend', () => { clearTimeout(zSnapT); zSnapT = setTimeout(() => { if(!nav || view!=='nav' || pinching) return; const z = map.getZoom(), t = [18,19,20,21,22].reduce((a,b) => Math.abs(b-z) < Math.abs(a-z) ? b : a); if(Math.abs(t-z) > .02 && Math.abs(t-z) < .4 && nav.follow) map.setZoom(t, {animate:true, duration:.35}); }, 260); });
 let wantSim = false;
 const simBtn = () => isAdmin() && matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="ghost simgo" data-lact="sim" aria-label="Simular esta linha" title="Simular">S</button>' : '';
 const SIM = {on:false, keys:{}, v:0, hd:0, lat:0, lng:0, t:0, timer:0};
@@ -1727,7 +1783,7 @@ function startNav(r, quiet, combo){
   setHud('↑', fmtDist(nav.total), 'Siga a linha no mapa', r.name);
   map.fitBounds(L.latLngBounds(g), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, 260], animate:false});
   $('#bCompass').hidden = false;
-  renderNav();
+  motorRota(); renderNav();
   if(!quiet) say('Navegação iniciada. ' + r.name);
   const ws = wantSim; wantSim = false;
   if(ws && simOk() && !quiet){ simStart(); onPos({sim:true, coords:{latitude:SIM.lat, longitude:SIM.lng, accuracy:3, heading:SIM.hd, speed:0}}); }
@@ -1737,7 +1793,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdShow(); map.setMinZoom(0);
+  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdShow(); map.setMinZoom(0);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -1757,11 +1813,12 @@ function recenter(){
   if(!nav) return; const was = !nav.follow, z = Math.max(19, Math.min(20, nav.userZoom || 19));
   nav.lockZ = true; clearTimeout(nav.lockT); nav.lockT = setTimeout(() => { if(nav) nav.lockZ = false; }, 900);
   if(was){ setNavView(nav.prevMode && nav.prevMode!=='north' ? nav.prevMode : pref.get('navview','3d')==='n3d' ? 'n3d' : '3d'); $('#bLocate').classList.add('on'); }
+  if(motorOn()) motor.zoomPara(z);
   nav.follow = true; nav.userZoom = z; $('#bLocate').classList.add('on');
   if(me) map.setView([me.lat, me.lng], z, {animate:false}); else map.setZoom(z, {animate:false});
   map.setMinZoom(15);
 }
-map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(19, Math.min(20, map.getZoom())); });
+map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(19, Math.min(22, map.getZoom())); });
 function navBtns(){
   if(!nav) return;
   const v = $('#bVoice'), f = $('#bLocate'); if(!v) return;
@@ -1814,11 +1871,13 @@ function glideFix(pr){
   sp = sp || 0; if(sp < 0.8) sp = 0;
   nav.v = nav.v==null ? sp : nav.v*0.4 + sp*0.6;
   nav.fix = {t:now, along:pr.along, on:pr.d<=25, lat:me.lat, lng:me.lng, hd:me.heading};
+  if(motor) motor.sinal({andou:pr.along, total:nav.total, na:pr.d<=25, lat:me.lat, lng:me.lng, vel:nav.v, rumo:me.heading==null ? NaN : me.heading});
   if(!glideRaf) glideRaf = requestAnimationFrame(glideTick);
 }
 function glideTick(ts){
   glideRaf = 0;
   if(!nav || !nav.fix || !meMarker) return;
+  if(motorOn()){ glideRaf = requestAnimationFrame(glideTick); return; }   /* o motor já anda sozinho entre um GPS e outro */
   const f = nav.fix, now = Date.now(), dt = Math.min(2.2, (now - f.t)/1000), g = nav.route.geometry;
   let pos;
   if(f.on){
@@ -1936,7 +1995,7 @@ function navUpdate(){
   navLineStyle();
 
   applyHeading();
-  if(nav.follow && !glideRaf && !pinching) map.panTo(p, {animate:true, duration:.6});
+  if(nav.follow && !glideRaf && !pinching && !motorOn()) map.panTo(p, {animate:true, duration:.6});
 
   if(!offRoute){ nav.lastOn = p; if(nav.det){ if(!knownDet && pr.d<=60) nav.det.pts.push(p); finalizeDet(); } }
   if(nav.off>=2){
@@ -1989,23 +2048,23 @@ function comboOther(n){
   return id ? (routes.find(x => x.id===id) || null) : null;
 }
 function resetStage(){
-  $('#stage').classList.remove('rot','tilt');
+  $('#stage').classList.remove('rot','tilt'); mapaInclina(false);
   const m = $('#map'); ['--rot','--hd','--mh','--isy'].forEach(v => m.style.removeProperty(v));
   map.dragging.enable(); map.options.touchZoom = true; map.invalidateSize({animate:false});
 }
 /* inclinação do 3D: 64°. Perto do zoom máximo o mapa e o círculo ficam maiores, então o horizonte fica mais longe */
 const tiltNow = () => 64;
-const elDegNow = () => $('#stage').classList.contains('tilt') ? Math.round(96 - tiltNow()) : 80;
+const elDegNow = () => motorOn() ? Math.round(96 - motor.estado().ang) : $('#stage').classList.contains('tilt') ? Math.round(96 - tiltNow()) : 80;
 function applyTilt(on){ const m = $('#map'), t = tiltNow(), f = Math.max(0, Math.min(1, map.getZoom() - 19)); m.style.setProperty('--pw', (250 + 250*f).toFixed(0) + '%'); m.style.setProperty('--pl', (-(250 + 250*f - 100)/2).toFixed(1) + '%'); m.style.setProperty('--ph', (380 + 220*f).toFixed(0) + '%'); m.style.setProperty('--pt', (58 - (380 + 220*f)/2).toFixed(1) + '%'); m.style.setProperty('--cr', (165 + 235*f).toFixed(0) + 'vw'); m.style.setProperty('--tilt', t.toFixed(1) + 'deg'); m.style.setProperty('--isy', (on===undefined ? $('#stage').classList.contains('tilt') : on) ? (1/Math.cos(t*Math.PI/180)).toFixed(3) : '1'); }
 map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && $('#stage').classList.contains('tilt')){ const w0 = $('#map').style.getPropertyValue('--pw'); applyTilt(); if($('#map').style.getPropertyValue('--pw') !== w0) map.invalidateSize({animate:false}); } });
 function setNavView(mode){
   if(!nav) return;
   if(mode!=='north' && mode!=='n3d') mode = '3d';          /* 3d = Rumo à frente, n3d = Norte (as duas em 3D); north = rota inteira (2D) */
   nav.mode = mode; if(mode!=='north') pref.set('navview', mode);
-  const t3 = mode!=='north';
+  let t3 = mode!=='north'; if(motorLiga(t3)) t3 = false;   /* t3: inclinação antiga por CSS */
   $('#stage').classList.toggle('rot', t3); $('#stage').classList.toggle('tilt', t3);
-  applyTilt(t3);
-  map.options.touchZoom = mode==='north' ? true : 'center';
+  applyTilt(t3); mapaInclina(t3);
+  map.options.touchZoom = mode==='north' ? true : 'center'; if(motorOn()) ['--rot','--hd'].forEach(v => $('#map').style.removeProperty(v));
   if(mode==='north') map.dragging.enable(); else { map.dragging.disable(); nav.follow = true; $('#bLocate').classList.add('on'); }
   map.invalidateSize({animate:false});
   if(me) map.setView([me.lat,me.lng], map.getZoom(), {animate:false});
@@ -2024,8 +2083,7 @@ function skyUpdate(hd){
 function applyHeading(){
   if(!nav) return;
   const m = $('#map'), hd = nav.mode!=='3d' || nav.rotAcc==null ? 0 : nav.rotAcc;
-  m.style.setProperty('--rot', (-hd) + 'deg'); m.style.setProperty('--hd', hd);
-  m.style.setProperty('--mh', (nav.hdg==null ? 0 : nav.hdg) - hd); faceUpdate(nav.hdg==null ? null : nav.hdg - hd);
+  if(!motorOn()){ m.style.setProperty('--rot', (-hd) + 'deg'); m.style.setProperty('--hd', hd); m.style.setProperty('--mh', (nav.hdg==null ? 0 : nav.hdg) - hd); } faceUpdate(nav.hdg==null ? null : nav.hdg - hd);
   skyUpdate(hd);
   const nn = nav.mode==='n3d'; $('#cNeedle').style.transform = `rotate(${-hd}deg)`; $('#cN').style.display = nn ? '' : 'none'; $('#cG').setAttribute('transform', nn ? 'translate(1.9,-1.2) scale(.84)' : '');
 }
@@ -2240,7 +2298,8 @@ function laneBtns(){
 function setsHtml(){
   return `<div class="sets"><h3>Mapa</h3>
     <div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
-    <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button></div>
+    <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button>
+    <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div></div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
 /* ===== animação 2D / 3D ===== */
@@ -2509,6 +2568,8 @@ function openIcons(){
 function bindSets(){
   const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
+  { const R = $('#aReta'), C = $('#aCurva'), ver = a => { R.value = a.reta; C.value = a.curva; $('#oReta').textContent = a.reta + '°'; $('#oCurva').textContent = a.curva + '°'; };
+    R.oninput = () => ver(MapaNavegar.angulos({reta:R.value, curva:C.value})); C.oninput = () => ver(MapaNavegar.angulos({reta:Math.min(R.value, C.value), curva:C.value})); $('#aRec').onclick = () => ver(MapaNavegar.angulos({})); ver(MapaNavegar.angulos()); }
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; pref.set('lane', b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
 }
 function langBtn(){ const c = i18n.LANGS.find(l => l.id===i18n.lang); $('#amLang').textContent = c.s + ' ▾'; $('#amLang').setAttribute('lang', c.tag); }

@@ -11,7 +11,7 @@
     'Buscar':'Buscar', 'Buscando…':'Buscando…', 'Ver':'Ver', 'Ver no mapa':'Ver en el mapa', 'Ver a linha toda':'Ver toda la línea',
     'Adicionar linha':'Agregar línea', '+ Adicionar trajeto':'+ Agregar trayecto', 'Publicar em Linhas':'Publicar en Líneas',
     'Carregar mais linhas':'Cargar más líneas', 'Substituir pela minha cópia':'Reemplazar por mi copia', 'Confirmar?':'¿Confirmar?',
-    'Dia e Noite Automático':'Día y Noche Automático', 'Farol':'Faros', 'Posição':'Posición', 'Ícone':'Icono', 'Ícone do mapa':'Icono del mapa',
+    'Dia e Noite Automático':'Día y Noche Automático', 'Farol':'Faros', 'Posição':'Posición', 'Ângulo na navegação':'Ángulo en la navegación', 'Reta':'Recta', 'Curva':'Curva', 'Voltar ao recomendado':'Volver a lo recomendado', 'Ícone':'Icono', 'Ícone do mapa':'Icono del mapa',
     'Paleta de cor':'Paleta de color', 'Cores (corpo e detalhe)':'Colores (cuerpo y detalle)', 'Cor do corpo':'Color del cuerpo', 'Cor do detalhe':'Color del detalle',
     'Esquerda':'Izquierda', 'Centro':'Centro', 'Direita':'Derecha', 'Automático':'Automático', 'Nenhuma':'Ninguna',
     'Salvar backup':'Guardar copia de seguridad', 'Importar backup':'Importar copia de seguridad', 'Trocar e-mail':'Cambiar correo', 'Trocar senha':'Cambiar contraseña',

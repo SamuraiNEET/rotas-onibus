@@ -1,5 +1,5 @@
-const APP='rotas-app-v182';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'i18n.js', 'icon-192.png', 'icon-512.png'];
+const APP='rotas-app-v184';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'i18n.js', 'mapa-brasil.js', 'mapa-navegar.js', 'lib/pmtiles.js', 'lib/protomaps-leaflet.js', 'icon-192.png', 'icon-512.png'];
 const LIBS = ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'];
 
 self.addEventListener('install', e => {
@@ -11,13 +11,14 @@ self.addEventListener('install', e => {
   })());
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== APP).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== APP && !k.startsWith('mapa-brasil-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
+  if (u.pathname.startsWith('/mapa-brasil/')) return;   /* o mapa é lido em pedaços e guardado por mapa-brasil.js */
   if (u.origin === location.origin || LIBS.includes(req.url) || req.url.startsWith('https://unpkg.com/three@0.160.0/')) {
     e.respondWith((async () => {
       const c = await caches.open(APP), hit = await c.match(req, {ignoreSearch: true});
