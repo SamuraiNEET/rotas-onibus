@@ -620,10 +620,10 @@ if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s 
 
 /* ========== mapa ========== */
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
-const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:21, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
+const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:22, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
-let osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:21, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
-let osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:21, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
+let osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:22, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
+let osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:22, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, zIndex:1, attribution:'© OpenStreetMap'}).addTo(map);
 /* dia/noite automático (Campo Grande-MS): escurece quando o sol está baixo; o botão alterna Automático → Dia → Noite */
 function sunPos(date, lat, lng){
   const R = Math.PI/180, d = date.getTime()/86400000 - 10957.5;
@@ -661,7 +661,7 @@ MapaBrasil.abrir(MAPA_URL).then(ok => {
   if(!ok) return;
   /* estes terminais já têm o marcador próprio do app */
   const ocultar = ['Bandeirantes','Aero Rancho','Moreninha','Guaicurus','Morenão','Hércules Maymone','Júlio de Castilho','General Osório','Nova Bahia'].map(n => 'Terminal ' + n);
-  const velhos = [osm, osmD], op = {ocultar, semPontos:stopsLib.length > 1000, maxZoom:21, keepBuffer:2, updateWhenZooming:false};
+  const velhos = [osm, osmD], op = {ocultar, semPontos:stopsLib.length > 1000, maxZoom:22, keepBuffer:2, updateWhenZooming:false};
   osmD = MapaBrasil.camada(true, {...op, className:'dkv', opacity:0, zIndex:2});
   osm = MapaBrasil.camada(false, {...op, zIndex:1, attribution:'© OpenStreetMap, Overture Maps'});
   velhos.forEach(l => { l.off('tileerror'); map.removeLayer(l); }); tilesDN(DN);
@@ -1605,11 +1605,11 @@ let pinching = false, SIG = 0;  /* seta (pisca) do veículo: -1 esquerda, +1 dir
 /* 3D: na parte de cima (céu/sombra) o toque cai no palco e não no mapa; o pinça-para-zoom é tratado aqui */
 { const st = document.getElementById('stage'); let pz = null; const dist = t => Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
   st.addEventListener('touchstart', e => { if(e.touches.length===2 && e.target===st && typeof nav!=='undefined' && nav) pz = {d:dist(e.touches), z:map.getZoom()}; else if(e.touches.length!==2) pz = null; }, {passive:true});
-  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(map.getMinZoom() || 12, Math.min(21, pz.z + Math.log2(dist(e.touches)/pz.d))); if(Math.abs(z - map.getZoom()) > .01) map.setZoom(z, {animate:false}); }, {passive:true});
+  st.addEventListener('touchmove', e => { if(!pz || e.touches.length!==2) return; const z = Math.max(map.getMinZoom() || 12, Math.min(22, pz.z + Math.log2(dist(e.touches)/pz.d))); if(Math.abs(z - map.getZoom()) > .01) map.setZoom(z, {animate:false}); }, {passive:true});
   ['touchend','touchcancel'].forEach(n => st.addEventListener(n, () => { pz = null; }, {passive:true})); }
 /* zoom suave: perto de 18, 19 ou 20 ele vai se ajustando sozinho para o valor certo */
 let zSnapT = 0;
-map.on('zoomend', () => { clearTimeout(zSnapT); zSnapT = setTimeout(() => { if(!nav || view!=='nav' || pinching) return; const z = map.getZoom(), t = [18,19,20,21].reduce((a,b) => Math.abs(b-z) < Math.abs(a-z) ? b : a); if(Math.abs(t-z) > .02 && Math.abs(t-z) < .4 && nav.follow) map.setZoom(t, {animate:true, duration:.35}); }, 260); });
+map.on('zoomend', () => { clearTimeout(zSnapT); zSnapT = setTimeout(() => { if(!nav || view!=='nav' || pinching) return; const z = map.getZoom(), t = [18,19,20,21,22].reduce((a,b) => Math.abs(b-z) < Math.abs(a-z) ? b : a); if(Math.abs(t-z) > .02 && Math.abs(t-z) < .4 && nav.follow) map.setZoom(t, {animate:true, duration:.35}); }, 260); });
 let wantSim = false;
 const simBtn = () => isAdmin() && matchMedia('(hover:hover) and (pointer:fine)').matches ? '<button class="ghost simgo" data-lact="sim" aria-label="Simular esta linha" title="Simular">S</button>' : '';
 const SIM = {on:false, keys:{}, v:0, hd:0, lat:0, lng:0, t:0, timer:0};
@@ -1778,7 +1778,7 @@ function recenter(){
   if(me) map.setView([me.lat, me.lng], z, {animate:false}); else map.setZoom(z, {animate:false});
   map.setMinZoom(15);
 }
-map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(19, Math.min(21, map.getZoom())); });
+map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(19, Math.min(22, map.getZoom())); });
 function navBtns(){
   if(!nav) return;
   const v = $('#bVoice'), f = $('#bLocate'); if(!v) return;

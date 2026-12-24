@@ -81,9 +81,12 @@ class Blocos {
 /* ---------- desenho ---------- */
 const P = () => protomapsL;
 const larg = st => { const f = P().exp(1.6, st); return z => f(z); };
+/* largura das vias em metros, usada do zoom 18 para cima e na navegação. gerador/pontos.py usa a mesma tabela para pôr os pontos na calçada */
+const LARGURA = {auto:11, trunk:10.5, prim:10, sec:9.5, terc:9, local:8, serv:4.5};
 const L_ = {   /* largura das vias por zoom */
-  auto:[[4,.6],[8,1.4],[12,3],[15,8],[18,24],[20,60],[21,114]], trunk:[[5,.5],[8,1.2],[12,2.6],[15,7.5],[18,22],[20,56],[21,106]], prim:[[7,.5],[10,1.2],[12,2.2],[15,7],[18,21],[20,54],[21,103]],
-  sec:[[9,.5],[12,1.8],[15,6],[18,19],[20,50],[21,95]], terc:[[11,.5],[13,1.8],[15,5],[18,17],[20,46],[21,87]], local:[[13,.7],[14,1.6],[15,3.4],[18,14],[20,40],[21,76]], serv:[[14,.6],[15,1.6],[18,8],[20,22],[21,42]]};
+  auto:[[4,.6],[8,1.4],[12,3],[15,8]], trunk:[[5,.5],[8,1.2],[12,2.6],[15,7.5]], prim:[[7,.5],[10,1.2],[12,2.2],[15,7]],
+  sec:[[9,.5],[12,1.8],[15,6]], terc:[[11,.5],[13,1.8],[15,5]], local:[[13,.7],[14,1.6],[15,3.4]], serv:[[14,.6],[15,1.6]]};
+for(const k in L_) for(let z = 18; z <= 22; z++) L_[k].push([z, LARGURA[k]*256*2**z/(40075016.7*.94)]);   /* .94: cosseno da latitude média */
 const TIPO = {motorway:'auto', trunk:'trunk', primary:'prim', secondary:'sec', tertiary:'terc', unclassified:'local', residential:'local', living_street:'local', unknown:'local', busway:'local', service:'serv', pedestrian:'serv'};
 const TRILHA = new Set(['track']), PE = new Set(['footway','cycleway','path','steps','bridleway']);
 const W = {}; const w = (t, z) => (W[t] || (W[t] = larg(L_[t])))(z);
@@ -232,7 +235,7 @@ async function abrir(url){
 }
 function camada(noite, o){
   const t = noite ? NOITE : DIA;
-  const l = P().leafletLayer(Object.assign({sources:{'':{url:fontes.base, maxDataZoom:14}, locais:{url:fontes.locais, maxDataZoom:15}}, paintRules:pintura(t, noite), labelRules:rotulos(t, noite, o && o.ocultar, o && o.semPontos), backgroundColor:t.fundo, devicePixelRatio:Math.min(2, window.devicePixelRatio || 1), maxZoom:21, noWrap:true, attribution:''}, o));
+  const l = P().leafletLayer(Object.assign({sources:{'':{url:fontes.base, maxDataZoom:14}, locais:{url:fontes.locais, maxDataZoom:15}}, paintRules:pintura(t, noite), labelRules:rotulos(t, noite, o && o.ocultar, o && o.semPontos), backgroundColor:t.fundo, devicePixelRatio:Math.min(2, window.devicePixelRatio || 1), maxZoom:22, noWrap:true, attribution:''}, o));
   /* mapa inclinado: o chão fica só com ruas e setas, em resolução menor porque a área desenhada é muito maior */
   const regras = l.labelRules, dpr = l.devicePixelRatio; let inc = false;
   l.inclinar = on => { on = !!on; if(on === inc) return; inc = on; l.labelRules = on ? [] : regras; l.devicePixelRatio = on ? Math.min(1.5, dpr) : dpr; l.tileSize = 256*l.devicePixelRatio; l.options.keepBuffer = on ? 0 : 2; l.clearLayout(); if(l._map){ l._removeAllTiles(); l._tileZoom = undefined; l._resetView(); } };   /* redraw() do Leaflet não arredonda o zoom quebrado da pinça */
@@ -249,6 +252,7 @@ body.night .mbp span,body.noite .mbp span{background:#22324af0;color:#e8eefc}`;
 const icCache = {};
 function icUrl(k){ if(icCache[k]) return icCache[k]; const c = document.createElement('canvas'); c.width = c.height = 60; const x = c.getContext('2d'); x.translate(30, 30); x.scale(3, 3); icone(x, k, 9, false); return icCache[k] = 'url(' + c.toDataURL() + ')'; }
 const LL = (px, py, n) => [Math.atan(Math.sinh(Math.PI*(1 - 2*py/n)))*180/Math.PI, px/n*360 - 180];
+const texto26 = t => { t = String(t); return t.length > 26 ? t.slice(0, 25) + '…' : t; };
 function placas(map, o){
   if(!document.getElementById('mbpCss')){ const s = document.createElement('style'); s.id = 'mbpCss'; s.textContent = CSS; document.head.appendChild(s); }
   const pane = map.getPane('placas') || map.createPane('placas'); pane.style.zIndex = 590; pane.style.pointerEvents = 'none';
@@ -308,5 +312,5 @@ function placas(map, o){
   return {ligar(v){ v = !!v; if(v === on) return; on = v; ult = null; if(on){ grupo.addTo(map); pede(); } else { seq++; grupo.clearLayers(); vivos = new Map(); map.removeLayer(grupo); } }};
 }
 const vs = {}; function visoes(f){ return vs[f] || (vs[f] = P().sourcesToViews({url:fontes[f], maxDataZoom:f === 'base' ? 14 : 15}).get('')); }
-window.MapaBrasil = {abrir, camada, placas};
+window.MapaBrasil = {abrir, camada, placas, interno:{visoes, TIPO, DIA, NOITE, FONTE, LARGURA, icone, texto26}};
 })();
