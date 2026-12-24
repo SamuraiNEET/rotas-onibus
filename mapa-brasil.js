@@ -26,10 +26,10 @@ const ICON = {
 
 const COR = {comida:'#e8710a', mercado:'#1e88e5', combustivel:'#d93025', farmacia:'#0b8f5a', saude:'#d93025', banco:'#3f51b5', hotel:'#8e44ad', escola:'#8d6e3f', oficina:'#546e7a', igreja:'#7a6a9b', lazer:'#2e9e4f', governo:'#5f6b7a', policia:'#1f4fa3', transporte:'#1a73e8', loja:'#1e88e5', servico:'#78828f', outro:'#78828f', ponto:'#1565c0', terminal:'#1565c0', pedagio:'#5f6b7a'};
 const DIA = {fundo:'#f3f1ec', urbano:'#ebe9e4', verde:'#cdebc8', comercio:'#f3ead9', escola:'#efe6d3', saude:'#f7e0e0', cemiterio:'#d9e4d2', militar:'#e6e2d6', praca:'#eceae6', agua:'#a5d3f2', rio:'#8cc4ec', limite:'#9a8fb0', trilho:'#a7a7a7',
-  via:'#ffffff', borda:'#c4c0b8', terc:'#ffffff', prim:'#fde293', primB:'#dfb04a', trunk:'#fbc26a', trunkB:'#d28f2c', auto:'#f59e5b', autoB:'#c96f25', trilha:'#b59f7c', pe:'#c9a99a', privada:'#e9e6e0', seta:'#56606e',
+  via:'#ffffff', borda:'#c4c0b8', terc:'#ffffff', prim:'#fde293', primB:'#dfb04a', trunk:'#fbc26a', trunkB:'#d28f2c', auto:'#f59e5b', autoB:'#c96f25', trilha:'#b59f7c', pe:'#c9a99a', privada:'#e9e6e0', patio:'#dcdde0', patioB:'#a9adb5', plat:'#fff6dc', platB:'#c79a3a', predio:'#d9d2c6', grama:'#cdebc8', seta:'#56606e',
   texto:'#3c4048', halo:'#ffffff', cidade:'#23262b', bairro:'#6b6f78', nagua:'#3a7ca8', refBg:'#ffffff', refTx:'#2b2f36'};
 const NOITE = {fundo:'#172230', urbano:'#1b2737', verde:'#1a3a30', comercio:'#222b38', escola:'#262c38', saude:'#33283a', cemiterio:'#1d332f', militar:'#222b34', praca:'#202c3c', agua:'#0b1a2c', rio:'#1d4468', limite:'#73689a', trilho:'#4c5868',
-  via:'#3a4a60', borda:'#101924', terc:'#46587180', prim:'#6d6240', primB:'#101924', trunk:'#8a6a35', trunkB:'#101924', auto:'#a5682f', autoB:'#101924', trilha:'#5b523f', pe:'#4f4a52', privada:'#2a3647', seta:'#c6d3e6',
+  via:'#3a4a60', borda:'#101924', terc:'#46587180', prim:'#6d6240', primB:'#101924', trunk:'#8a6a35', trunkB:'#101924', auto:'#a5682f', autoB:'#101924', trilha:'#5b523f', pe:'#4f4a52', privada:'#2a3647', patio:'#2f3b4d', patioB:'#566479', plat:'#8f7a45', platB:'#d9b765', predio:'#3c4656', grama:'#1a3a30', seta:'#c6d3e6',
   texto:'#dbe4f0', halo:'#121b27', cidade:'#ffffff', bairro:'#93a3b8', nagua:'#6fb0de', refBg:'#26364b', refTx:'#e8eefc'};
 NOITE.terc = '#465871';
 const FONTE = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
@@ -171,6 +171,9 @@ function pintura(t, noite){
   a.push({dataLayer:'rios', symbolizer:new Via({c:t.rio, w:larg([[9,.6],[14,1.6],[18,6]])})});
   a.push({dataLayer:'agua', symbolizer:new X.PolygonSymbolizer({fill:t.agua})});
   a.push({dataLayer:'ruas', minzoom:10, filter:k('ferry'), symbolizer:new Via({c:t.nagua, cap:'butt', w:() => 1.4, dash:() => [5,4]})});
+  /* interior dos terminais: pátio por onde o ônibus anda, plataformas, prédios e canteiros */
+  const term = (kk, c, b) => a.push({dataLayer:'terminais', minzoom:15, filter:k(kk), symbolizer:new X.PolygonSymbolizer({fill:c, stroke:b, width:z => !b ? 0 : z >= 17 ? 1.6 : .8, perFeature:true})});
+  term('patio', t.patio, t.patioB); term('grama', t.grama);
   const vias = cond => {   /* bordas primeiro, depois o miolo, do menor para o maior */
     a.push({dataLayer:'ruas', minzoom:14, filter:(z, f) => TRILHA.has(f.props.k) && cond(f), symbolizer:new Via({c:t.trilha, cap:'butt', w:larg([[14,.8],[18,4]]), dash:z => z > 15 ? [8,4] : [5,3]})});
     a.push({dataLayer:'ruas', minzoom:16, filter:(z, f) => PE.has(f.props.k) && cond(f), symbolizer:new Via({c:t.pe, cap:'butt', w:larg([[15,.8],[18,2.5]]), dash:() => [4,3]})});
@@ -182,19 +185,20 @@ function pintura(t, noite){
   vias(f => !f.props.b); 
   a.push({dataLayer:'trilhos', minzoom:12, symbolizer:new Via({c:t.trilho, cap:'butt', w:larg([[11,.6],[15,1.6],[18,3]])})});
   a.push({dataLayer:'trilhos', minzoom:15, symbolizer:new Via({c:t.trilho, cap:'butt', w:larg([[15,5],[18,9]]), dash:() => [1.5,8]})});
+  term('plataforma', t.plat, t.platB); term('predio', t.predio, t.patioB);
   vias(f => !!f.props.b);
   a.push({dataLayer:'limites', symbolizer:new Via({c:t.limite, cap:'butt', w:larg([[3,.8],[10,1.6],[16,2.5]]), dash:() => [7,4]})});
   a.push({dataLayer:'ruas', minzoom:16, filter:(z, f) => !!f.props.o && !!TIPO[f.props.k] && (z >= 17 || TIPO[f.props.k] !== 'serv'), symbolizer:new Setas(t.seta)});
   return a;
 }
-function rotulos(t, noite){
+function rotulos(t, noite, ocultar){
   const X = P(), a = [], tx = (o, s) => Object.assign({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3}, o, s && {font:s});
   const nome = (kk, min, max, font, fill, filt) => a.push({dataLayer:'nomes', minzoom:min, maxzoom:max, filter:(z, f) => f.props.k === kk && (!filt || filt(z, f)), symbolizer:new X.CenteredTextSymbolizer(tx({fill}, font))});
   nome('estado', 3, 7, '600 12px ' + FONTE, t.bairro);
   nome('cidade', 4, 14, (z, f) => ((f.props.p || 0) > 300000 ? '700 ' + (z > 9 ? 17 : 13) : '600 ' + (z > 10 ? 14 : 12)) + 'px ' + FONTE, t.cidade);
   nome('vila', 11, 16, '600 12px ' + FONTE, t.texto);
   a.push({dataLayer:'ruas', minzoom:8, filter:(z, f) => !!f.props.r && (z >= 11 || ['motorway','trunk'].includes(f.props.k)), symbolizer:new Rodovia(t)});
-  a.push({dataLayer:'onibus', minzoom:14, filter:(z, f) => f.props.k === 'terminal', symbolizer:new Local(t, noite, {r:10, nome:() => true})});
+  a.push({dataLayer:'onibus', minzoom:14, filter:(z, f) => f.props.k === 'terminal' && !(ocultar || []).includes(f.props.n), symbolizer:new Local(t, noite, {r:10, nome:() => true})});
   const rua = (ks, min, px) => a.push({dataLayer:'ruas', minzoom:min, filter:(z, f) => ks.includes(TIPO[f.props.k]) && !!f.props.n, symbolizer:new X.LineLabelSymbolizer({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3, position:X.LineLabelPlacement ? X.LineLabelPlacement.Center : 2, font:z => '500 ' + (z >= 18 ? px + 2 : z >= 17 ? px + 1 : px) + 'px ' + FONTE, repeatDistance:320})});
   rua(['auto','trunk','prim'], 13, 12); rua(['sec','terc'], 14, 12); 
   nome('bairro', 13, 16, '600 12px ' + FONTE, t.bairro);
@@ -228,7 +232,7 @@ async function abrir(url){
 }
 function camada(noite, o){
   const t = noite ? NOITE : DIA;
-  const l = P().leafletLayer(Object.assign({sources:{'':{url:fontes.base, maxDataZoom:14}, locais:{url:fontes.locais, maxDataZoom:15}}, paintRules:pintura(t, noite), labelRules:rotulos(t, noite), backgroundColor:t.fundo, devicePixelRatio:Math.min(2, window.devicePixelRatio || 1), maxZoom:20, noWrap:true, attribution:''}, o));
+  const l = P().leafletLayer(Object.assign({sources:{'':{url:fontes.base, maxDataZoom:14}, locais:{url:fontes.locais, maxDataZoom:15}}, paintRules:pintura(t, noite), labelRules:rotulos(t, noite, o && o.ocultar), backgroundColor:t.fundo, devicePixelRatio:Math.min(2, window.devicePixelRatio || 1), maxZoom:20, noWrap:true, attribution:''}, o));
   return l;
 }
 window.MapaBrasil = {abrir, camada};

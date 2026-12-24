@@ -649,7 +649,9 @@ function tilesDN(dn){
 const MAPA_URL = '../mapa-brasil/';
 MapaBrasil.abrir(MAPA_URL).then(ok => {
   if(!ok) return;
-  const velhos = [osm, osmD], op = {maxZoom:20, keepBuffer:2, updateWhenZooming:false};
+  /* estes terminais já têm o marcador próprio do app */
+  const ocultar = ['Bandeirantes','Aero Rancho','Moreninha','Guaicurus','Morenão','Hércules Maymone','Júlio de Castilho','General Osório','Nova Bahia'].map(n => 'Terminal ' + n);
+  const velhos = [osm, osmD], op = {ocultar, maxZoom:20, keepBuffer:2, updateWhenZooming:false};
   osmD = MapaBrasil.camada(true, {...op, className:'dkv', opacity:0, zIndex:2});
   osm = MapaBrasil.camada(false, {...op, zIndex:1, attribution:'© OpenStreetMap, Overture Maps'});
   velhos.forEach(l => { l.off('tileerror'); map.removeLayer(l); }); tilesDN(DN);
