@@ -399,7 +399,7 @@ body.rain.night.brk .beams.v2 .tail::after{background:radial-gradient(ellipse at
 .lgm button:hover,.lgm button:focus{background:#ffffff14}
 .amh{display:flex;align-items:center;gap:10px;margin:0 36px 10px 0}
 .upb{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--panel2,#1f2a3d);border:1px solid var(--line);color:var(--fg,#e8eefc);flex:none}.upb svg{width:20px;height:20px}.upb.spin svg{animation:upspin .8s linear infinite}@keyframes upspin{to{transform:rotate(360deg)}}
-.amver{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}
+.amver{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}.amver a{color:inherit}
 .amh h2{margin:0!important}
 .avb{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--accent);background:var(--panel2)}
 .avb img,#bLogin.av img{width:100%;height:100%;object-fit:cover;display:block}
@@ -2446,7 +2446,8 @@ applyAnim();
 const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50, tail:true, tz:-2.42, ty:.9, tx:.72, strip:true, stripSz:[.4,.07], lamp:.62, dark:/^(LightA|GlassRed)$/, head:{x:.66, y:.88, z:2.08, r:.28, sx:1.7}},
   truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, tx:1.0, tz:-3.43, range:70, strip:true, stripSz:[.1,.4], ty:.64, lamp:.85, dark:/^(LARANJA|redglass|VERMELHO)$/, head:{x:.85, y:1.0, z:2.5, r:.26}, side:{x:1.1, y:.85, z:[[1.9,1.18],[-.5,1.05],[-1.5,1.05]]}},
-  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.26, ty:.95, tx:1.12, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', texPaint:true, tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
+  bus:{file:'models/onibus-byd.glb', orig:['#f2f2f2','#1d3fd6'], w:2.7, len:10.5, R:.473, lift:0, wc:[[1.117,.475,2.767],[-1.117,.475,2.767],[.95,.468,-2.317],[-.95,.468,-2.317]], wm:/^(Pneu|Metal)$/, cz:0, tail:true, tx:1.157, range:70, strip:true, stripSz:[.13,.34], lamp:1.015, head:{x:1.015, y:.777, z:5.2, r:.18, sx:1.4}},
+  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', texPaint:true, tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
 };
 /* modelos novos: tomam o lugar dos de cima para quem entrou na conta (o arquivo vem de modelos-privados.js, não do site) */
 const V3NOVO = {
@@ -2774,7 +2775,7 @@ async function updateApp(){
   location.reload();
 }
 $('#amUp').onclick = updateApp;
-function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
