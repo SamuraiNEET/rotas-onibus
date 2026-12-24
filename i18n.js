@@ -14,7 +14,7 @@
     'Dia e Noite Automático':'Día y Noche Automático', 'Farol':'Faros', 'Posição':'Posición', 'Ângulo na navegação':'Ángulo en la navegación', 'Reta':'Recta', 'Curva':'Curva', 'Voltar ao recomendado':'Volver a lo recomendado', 'Ícone':'Icono', 'Ícone do mapa':'Icono del mapa',
     'Paleta de cor':'Paleta de color', 'Cores (corpo e detalhe)':'Colores (cuerpo y detalle)', 'Cor do corpo':'Color del cuerpo', 'Cor do detalhe':'Color del detalle',
     'Esquerda':'Izquierda', 'Centro':'Centro', 'Direita':'Derecha', 'Automático':'Automático', 'Nenhuma':'Ninguna',
-    'Salvar backup':'Guardar copia de seguridad', 'Importar backup':'Importar copia de seguridad', 'Trocar e-mail':'Cambiar correo', 'Trocar senha':'Cambiar contraseña',
+    'Salvar backup':'Guardar copia de seguridad', 'Importar backup':'Importar copia de seguridad', 'Enviar modelos 3D':'Enviar modelos 3D', 'Trocar e-mail':'Cambiar correo', 'Trocar senha':'Cambiar contraseña',
     'Trocar foto':'Cambiar foto', 'Foto do perfil':'Foto de perfil', 'Criar conta':'Crear cuenta', 'Esqueci a senha':'Olvidé mi contraseña', 'Enviar link':'Enviar enlace',
     'Sincronizado como':'Sincronizado como', 'Sincronizar PC e celular.':'Sincroniza PC y celular.', 'Sincronização: conectando…':'Sincronización: conectando…',
     'Senha (mínimo 6 caracteres)':'Contraseña (mínimo 6 caracteres)', 'Senha atual':'Contraseña actual', 'Novo e-mail':'Correo nuevo', 'E-mail':'Correo',

@@ -500,6 +500,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <script src="mapa-brasil.js"></script>
 <script src="mapa-navegar.js"></script>
 <script src="firebase-config.js"></script>
+<script src="modelos-privados.js"></script>
 <script src="i18n.js"></script>
 <script>
 'use strict';
@@ -1216,7 +1217,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 185</p>`;
+    <p class="ver">Versão 186</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2428,7 +2429,7 @@ function setsHtml(){
     <div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button>
     <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div></div>
-    <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
+    <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button>${isAdmin() ? '<button class="ghost" id="bMod">Enviar modelos 3D</button><input type="file" id="fMod" accept=".glb" multiple hidden>' : ''}</div></div>`;
 }
 /* ===== animação 2D / 3D ===== */
 function animMode(){ return pref.get('anim','3d')==='2d' ? '2d' : '3d'; }   /* 2D ou 3D: a bússola troca a visão */
@@ -2446,6 +2447,12 @@ const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50, tail:true, tz:-2.42, ty:.9, tx:.72, strip:true, stripSz:[.4,.07], lamp:.62, dark:/^(LightA|GlassRed)$/, head:{x:.66, y:.88, z:2.08, r:.28, sx:1.7}},
   truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, tx:1.0, tz:-3.43, range:70, strip:true, stripSz:[.1,.4], ty:.64, lamp:.85, dark:/^(LARANJA|redglass|VERMELHO)$/, head:{x:.85, y:1.0, z:2.5, r:.26}, side:{x:1.1, y:.85, z:[[1.9,1.18],[-.5,1.05],[-1.5,1.05]]}},
   bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.26, ty:.95, tx:1.12, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', texPaint:true, tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
+};
+/* modelos novos: tomam o lugar dos de cima para quem entrou na conta (o arquivo vem de modelos-privados.js, não do site) */
+const V3NOVO = {
+  sport:{orig:['#1d3fd6','#0c0c0e'], w:2.27, len:5, R:.4, lift:0, wc:[[.889,.393,1.51],[-.889,.393,1.51],[.906,.403,-1.465],[-.906,.403,-1.465]], wm:/^(Pneu|Aro|Friso|Metal)$/, cz:0, range:60, tail:true, tx:.707, strip:true, stripSz:[.39,.13], lamp:.776, head:{x:.776, y:.761, z:2.166, r:.22, sx:1.5}},
+  truck:{orig:['#c4161f','#0c0c0e'], w:2.5, len:6.9, R:.53, lift:0, wc:[[1.105,.537,2.347],[.934,.539,-2.529],[.934,.538,-1.314],[-1.083,.544,2.346],[-.894,.524,-2.576],[-.892,.522,-1.335]], wm:/^(Pneu|Metal)$/, cz:0, tail:true, tx:.799, range:70, strip:true, stripSz:[.66,.08], lamp:.987, head:{x:.987, y:.966, z:3.248, r:.18}},
+  moto:{orig:['#2fbf2f','#0c0c0e'], w:.9, len:2.1, R:.34, lift:0, cz:0, wc:[], wm:/^\u0000$/, tail:true, tx:0, range:35, strip:true, stripSz:[.24,.08], lamp:0, head:{x:0, y:.824, z:.91, r:.12, sx:1.9}}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
 async function v3Wheels(T, GL, sp, g){
@@ -2491,8 +2498,10 @@ function v3TexPaint(sp, c1, c2){
 }
 function v3Hide(){ document.body.classList.remove('v3d'); if(V3.ovr){ V3.ovr = 0; try{ applyMeIcon(); }catch(e){} } }
 function v3Kick(){ if(animMode()!=='off' && !V3.raf) V3.raf = requestAnimationFrame(v3Loop); if(animMode()==='off') v3Hide(); }
+function v3Trocar(k){ if(k === vehKind()) V3.velho = true; }   /* o modelo deste veículo mudou: carrega de novo */
 async function v3Load(k){
-  const sp = V3SPEC[k]; if(!sp || V3.loading) return;
+  let sp = V3SPEC[k]; if(!sp || V3.loading) return;
+  V3.velho = false;
   V3.loading = (async () => {
     try{
       const T = V3.T || (V3.T = await import('three'));
@@ -2504,7 +2513,9 @@ async function v3Load(k){
         V3.cam = new T.PerspectiveCamera(24, 1, 1, 3000);
       }
       const {criarSombra} = await import('./sombra-veiculo.js');
-      const gl = await new Promise((ok, no) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load(sp.file, ok, undefined, no); });
+      let gl = null; const priv = V3NOVO[k] && await MODELOS.abrir(k);
+      if(priv) try{ const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); gl = await l.parseAsync(priv, ''); sp = V3NOVO[k]; }catch(e){}
+      if(!gl) gl = await new Promise((ok, no) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load(sp.file, ok, undefined, no); });
       if(V3.model){ V3.sc.remove(V3.model); }
       const g = new T.Group(), root = gl.scene; root.position.y = sp.lift; if(sp.rot) root.rotation.y = sp.rot; g.add(root); g.position.z = -sp.cz; root.updateMatrixWorld(true);
       const GLd = new GLTFLoader(); GLd.setMeshoptDecoder(MeshoptDecoder);
@@ -2522,7 +2533,7 @@ async function v3Load(k){
         let best = 0, bd = 9; sp.wc.forEach((p,i) => { const d = Math.hypot(c.x-p[0], c.y-sp.lift-p[1], c.z-p[2]); if(d < bd){ bd = d; best = i; } });
         if(bd < .9) piv[best].attach(m);
       }
-      if(k==='sport'){ const belly = new T.Mesh(new T.BoxGeometry(1.55,.03,3.9), new T.MeshStandardMaterial({color:0x08090c, roughness:.9})); belly.position.set(0,.2,-.15); g.add(belly); }
+      if(k==='sport' && sp!==V3NOVO.sport){ const belly = new T.Mesh(new T.BoxGeometry(1.55,.03,3.9), new T.MeshStandardMaterial({color:0x08090c, roughness:.9})); belly.position.set(0,.2,-.15); g.add(belly); }
       if(sp.fill){ const f = sp.fill, fm = new T.Mesh(new T.BoxGeometry(f[0],f[1],f[2]), new T.MeshStandardMaterial({color:0x07090c, roughness:.6})); fm.position.set(0, f[3], f[4]); g.add(fm); }
       if(sp.wf){ const extra = await v3Wheels(T, GLd, sp, g); extra.forEach(w => piv.push(w)); }
       V3.dots = []; V3.heads = []; V3.sides = []; V3.trail = [];
@@ -2562,9 +2573,9 @@ function v3Loop(ts){
   V3.raf = requestAnimationFrame(v3Loop);
   if(document.hidden || ts - V3.last < 33) return;
   const dt = Math.min(.1, (ts - V3.last)/1000); V3.last = ts;
-  const k = vehKind(), sp = V3SPEC[k];
+  const k = vehKind(), sp = V3.kind === k ? V3.spec : V3SPEC[k];
   if(!sp){ v3Hide(); return; }
-  if(V3.kind !== k && V3.kind !== '!'+k && !V3.loading) v3Load(k);
+  if((V3.velho || (V3.kind !== k && V3.kind !== '!'+k)) && !V3.loading) v3Load(k);
   const el = $('#meEl'), img = el && el.querySelector('img.veh, svg');
   if(!el || !img || V3.kind !== k || !V3.model){ v3Hide(); return; }
   const T = V3.T, cv = $('#veh3d'), r = el.getBoundingClientRect(), zs = parseFloat(getComputedStyle($('#map')).getPropertyValue('--zv')) || 1, pxm0 = 11, pxm = pxm0 * zs;
@@ -2575,7 +2586,7 @@ function v3Loop(ts){
   V3.yaw += ((((tgt - V3.yaw + Math.PI) % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI) - Math.PI) * Math.min(1, dt*6); V3.model.rotation.y = V3.yaw;
   const spd = (typeof me !== 'undefined' && me && me.speed > 0) ? me.speed : 0; V3.ang += spd*dt/V3.spec.R; V3.wheels.forEach(w => w.rotation.x = -V3.ang);
   el.classList.toggle('one', k==='moto');
-  const elDeg = elDegNow(), key = k + '|' + elDeg; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1; if(!document.body.classList.contains('v3d')){ document.body.classList.add('v3d'); zoomScale(); }
+  const elDeg = elDegNow(), key = k + (sp===V3NOVO[k] ? '+' : '') + '|' + elDeg; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1; if(!document.body.classList.contains('v3d')){ document.body.classList.add('v3d'); zoomScale(); }
     const st = el.style; st.setProperty('--fh', (sp.len/2*pxm0*Math.sin(elDeg*Math.PI/180)).toFixed(1) + 'px'); st.setProperty('--vw', (sp.w*pxm0).toFixed(1) + 'px'); st.setProperty('--ww', (sp.w*pxm0*.7).toFixed(1) + 'px'); st.setProperty('--lx', ((sp.lamp != null ? sp.lamp : sp.w*.3)*pxm0).toFixed(1) + 'px'); st.setProperty('--sb', '0px'); st.setProperty('--lh', (sp.range*1.3).toFixed(1) + 'px'); }
   const night = document.body.classList.contains('night'), wet = document.body.classList.contains('rain'), brk = document.body.classList.contains('brk');
   { const kk = Math.min(1, dt*3), lp = (o, p, t) => { o[p] += (t - o[p]) * kk; }; const mx = (d, n) => d + (n - d)*DN; lp(V3.hemi, 'intensity', mx(.8, .28)); lp(V3.key, 'intensity', mx(wet ? 1.0 : 1.7, .45)); lp(V3.sc, 'environmentIntensity', mx(.45, .12)); }
@@ -2700,6 +2711,16 @@ function openIcons(){
 function bindSets(){
   const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
+  if($('#bMod')){
+    $('#bMod').onclick = () => $('#fMod').click();
+    $('#fMod').onchange = async e => {
+      const fs = [...e.target.files]; e.target.value = ''; if(!fs.length) return;
+      const b = $('#bMod'); b.disabled = true; toast('Enviando…');
+      try{ const ks = await MODELOS.enviar(sync.db, fs); toast('Modelos enviados: ' + ks.map(k => VEH[k].n).join(', ') + '.', 5000); await MODELOS.atualizar(sync.db, v3Trocar); }
+      catch(er){ toast(er && er.code==='permission-denied' ? 'O Firebase recusou. Confira se a regra de modelos foi publicada.' : (er && er.message) || 'Não consegui enviar.', 7000); }
+      b.disabled = false;
+    };
+  }
   { const R = $('#aReta'), C = $('#aCurva'), ver = a => { R.value = a.reta; C.value = a.curva; $('#oReta').textContent = a.reta + '°'; $('#oCurva').textContent = a.curva + '°'; };
     R.oninput = () => ver(MapaNavegar.angulos({reta:R.value, curva:C.value})); C.oninput = () => ver(MapaNavegar.angulos({reta:Math.min(R.value, C.value), curva:C.value})); $('#aRec').onclick = () => ver(MapaNavegar.angulos({})); ver(MapaNavegar.angulos()); }
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; pref.set('lane', b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
@@ -2743,7 +2764,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '185';
+const APP_VER = '186';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2807,6 +2828,7 @@ async function syncInit(){
     firebase.auth().onAuthStateChanged(u => {
       const was = sync.user; sync.user = u; sync.ready = true; sync.err = ''; updLogin();
       if(!$('#authModal').hidden){ if(u && !was) closeAuth(); else openAuth(); }
+      if(u) MODELOS.atualizar(sync.db, v3Trocar).catch(() => {}); else MODELOS.limpar().then(tinha => { if(tinha) v3Trocar(vehKind()); }).catch(() => {});
       if(u) startListen(); else stopListen();
       if(view==='list') renderList();
     });
