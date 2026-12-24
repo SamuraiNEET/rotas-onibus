@@ -1509,8 +1509,9 @@ function loadRaw(kind){
 /* recolore só as partes coloridas (corpo) e as claras (detalhe); preto, vidro e rodas ficam como estão */
 /* ônibus: os dois painéis do teto são o "detalhe"; caminhão: o teto verde da cabine é o "detalhe" */
 const CLS = {};
-function tint(img, c1, c2, kind){
-  const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+function tint(img, c1, c2, kind){ return tintCv(img, c1, c2, kind).toDataURL('image/png'); }
+function tintCv(img, c1, c2, kind){
+  const cv = document.createElement('canvas'); cv.width = img.naturalWidth || img.width; cv.height = img.naturalHeight || img.height;
   const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
   const id = x.getImageData(0, 0, cv.width, cv.height), d = id.data, A = hexRgb(c1), B = hexRgb(c2);
   const cls = CLS[kind] || ((r,g,b) => { const mx=Math.max(r,g,b), mn=Math.min(r,g,b), V=mx/255, S=mx ? (mx-mn)/mx : 0; return S>0.14 && V>0.42 ? [1,V] : (S<=0.14 && V>0.68 ? [2,V] : [0,V]); });
@@ -1523,7 +1524,7 @@ function tint(img, c1, c2, kind){
     const C = t===1 ? A : B, k = V / (t===1 ? r1 : r2), w = k>1 ? Math.min(1,(k-1)*1.4) : 0, f = Math.min(1,k);
     for(let q=0;q<3;q++) d[i+q] = Math.round(Math.min(255, C[q]*f*(1-w) + 255*w));
   }
-  x.putImageData(id, 0, 0); return cv.toDataURL('image/png');
+  x.putImageData(id, 0, 0); return cv;
 }
 function vehSrc(kind, c1, c2){
   const v = VEH[kind]; if(!c1) return v.src;
@@ -2245,7 +2246,7 @@ applyAnim();
 const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50, tail:true, tz:-2.42, ty:.9, tx:.72, strip:true, stripSz:[.4,.07], lamp:.62, dark:/^(LightA|GlassRed)$/, head:{x:.66, y:.88, z:2.08, r:.28, sx:1.7}},
   truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, tx:1.0, tz:-3.43, range:70, strip:true, stripSz:[.1,.4], ty:.64, lamp:.85, dark:/^(LARANJA|redglass|VERMELHO)$/, head:{x:.85, y:1.0, z:2.5, r:.26}, side:{x:1.1, y:.85, z:[[1.9,1.18],[-.5,1.05],[-1.5,1.05]]}},
-  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.26, ty:.95, tx:1.12, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
+  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.26, ty:.95, tx:1.12, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', texPaint:true, tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
 async function v3Wheels(T, GL, sp, g){
@@ -2275,6 +2276,20 @@ async function v3Wheels(T, GL, sp, g){
   }
   return piv;
 }
+/* a cor de fábrica desta pintura está na textura: multiplicar a cor escolhida por ela escurece tudo, então a textura é recolorida (igual ao ícone) */
+function v3TexPaint(sp, c1, c2){
+  if(!sp.texPaint) return;
+  const done = new Map(), old = new Set();
+  V3.paint.forEach(m => {
+    if(m.userData.map0 === undefined) m.userData.map0 = m.map;
+    const src = m.userData.map0; if(!src || !src.image) return;
+    if(m.map !== src) old.add(m.map);
+    if(!c1){ m.map = src; return; }
+    if(!done.has(src.uuid)){ const t = new V3.T.CanvasTexture(tintCv(src.image, c1, c2)); ['flipY','colorSpace','wrapS','wrapT','channel','anisotropy'].forEach(p => t[p] = src[p]); ['offset','repeat','center'].forEach(p => t[p].copy(src[p])); t.rotation = src.rotation; done.set(src.uuid, t); }
+    m.map = done.get(src.uuid);
+  });
+  old.forEach(t => t.dispose());
+}
 function v3Hide(){ document.body.classList.remove('v3d'); if(V3.ovr){ V3.ovr = 0; try{ applyMeIcon(); }catch(e){} } }
 function v3Kick(){ if(animMode()!=='off' && !V3.raf) V3.raf = requestAnimationFrame(v3Loop); if(animMode()==='off') v3Hide(); }
 async function v3Load(k){
@@ -2296,12 +2311,13 @@ async function v3Load(k){
       const g = new T.Group(), root = gl.scene; root.position.y = sp.lift; if(sp.rot) root.rotation.y = sp.rot; g.add(root); g.position.z = -sp.cz; root.updateMatrixWorld(true);
       const GLd = new GLTFLoader(); GLd.setMeshoptDecoder(MeshoptDecoder);
       const piv = sp.wc.map(c => { const p = new T.Group(); p.position.set(c[0], c[1]+sp.lift, c[2]); g.add(p); return p; });
-      V3.red = []; V3.paint = []; const ms = []; root.traverse(o => { if(o.isMesh) ms.push(o); });
+      V3.red = []; V3.paint = []; V3.pc = null; const ms = []; root.traverse(o => { if(o.isMesh) ms.push(o); });
       for(const m of ms){
         m.castShadow = true; const mn = m.material.name || '';
         if(mn==='GlassMtl' || /^(VIDRO|clearglass)/.test(mn) || (sp.glass && sp.glass.test(mn))){ m.material = m.material.clone(); Object.assign(m.material, {color:new T.Color(0x03050a), map:null, transparent:false, opacity:1, roughness:.85, metalness:0, envMapIntensity:.2}); m.material.needsUpdate = true; }
         if(mn==='GlassRed'){ m.material = m.material.clone(); m.material.emissive = new T.Color(0x000000); m.material.color = new T.Color(0x2a0606); m.material.needsUpdate = true; }
         if(sp.dark && sp.dark.test(mn)){ m.material = m.material.clone(); m.material.map = null; m.material.emissiveMap = null; m.material.emissive = new T.Color(0); m.material.color = new T.Color(0x1b1d22); m.material.metalness = 0; m.material.roughness = .8; m.material.needsUpdate = true; }
+        if(mn==='Cor1' || mn==='Cor2'){ m.material = m.material.clone(); const c0 = (sp.orig || [])[mn==='Cor1' ? 0 : 1]; if(c0) m.material.color.set(c0); m.material.userData.c0 = m.material.color.clone(); m.material.userData.det = mn==='Cor2'; V3.paint.push(m.material); }
         if(mn===sp.paint){ m.material = m.material.clone(); m.material.userData.c0 = m.material.color.clone(); V3.paint.push(m.material); if(k==='truck'){ m.material.map = null; m.material.metalness = .5; m.material.roughness = .35; m.material.color = new T.Color(0xc4161f); m.material.userData.c0 = m.material.color.clone(); } }
         if(!sp.wm.test(mn)) continue;
         const b = new T.Box3().setFromObject(m), c = b.getCenter(new T.Vector3()); if(c.y > .9) continue;
@@ -2312,23 +2328,30 @@ async function v3Load(k){
       if(sp.fill){ const f = sp.fill, fm = new T.Mesh(new T.BoxGeometry(f[0],f[1],f[2]), new T.MeshStandardMaterial({color:0x07090c, roughness:.6})); fm.position.set(0, f[3], f[4]); g.add(fm); }
       if(sp.wf){ const extra = await v3Wheels(T, GLd, sp, g); extra.forEach(w => piv.push(w)); }
       V3.dots = []; V3.heads = []; V3.sides = []; V3.trail = [];
+      /* modelos no padrão novo trazem os pontos das luzes (luz_freio, luz_farol, seta_...); nos antigos a posição vem do V3SPEC */
+      const lamp = n => { const o = root.getObjectByName(n); return o ? g.worldToLocal(o.getWorldPosition(new T.Vector3())) : null; };
+      const lTail = lamp('luz_freio'), lHead = lamp('luz_farol'), lInd = [['esquerda',-1],['direita',1]].flatMap(([n, s]) => ['dianteira','traseira'].map(p => ({s, p:lamp('seta_' + p + '_' + n)}))).filter(e => e.p);
       if(!V3.dotTex){ const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.35,'rgba(255,255,255,.85)'); gr.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0,0,64,64); V3.dotTex = new T.CanvasTexture(c); }
       const disc = (geo, col, x, y, z) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({map:V3.dotTex, color:col, transparent:true, opacity:0, blending:T.AdditiveBlending, depthWrite:false})); m.rotation.x = -Math.PI/2; m.position.set(x, y + .04, z); g.add(m); return m; };
       if(sp.tail){
-        const tx = sp.tx != null ? sp.tx : sp.w*.27, r = Math.max(.09, sp.w*.05), tz = sp.tz != null ? sp.tz : sp.cz - sp.len/2, ty = sp.ty != null ? sp.ty : sp.lift + .5;
+        const tx = sp.tx != null ? sp.tx : sp.w*.27, r = Math.max(.09, sp.w*.05), tz = lTail ? lTail.z : sp.tz != null ? sp.tz : sp.cz - sp.len/2, ty = lTail ? lTail.y : sp.ty != null ? sp.ty : sp.lift + .5;
         for(const sx of (tx > .05 ? [-1,1] : [0])){
           if(sp.strip){
             const ss = sp.stripSz || [.1,.42], hw = Math.max(.35, sp.w*.33), hl = 1.5 + sp.len*.2; const core = disc(new T.PlaneGeometry(ss[0], ss[1]), 0xff2a2a, sx*tx, ty, tz); const halo = disc(new T.PlaneGeometry(hw, hl), 0xff1818, sx*tx, 0, tz - hl/2);
             V3.dots.push({core, halo, soft:1});
+            /* freio com ponto próprio: miolo quase branco e brilho vermelho por cima, para aparecer também em veículo vermelho */
+            if(lTail){ const hot = disc(new T.CircleGeometry(.1, 20), 0xffc8b8, sx*tx, ty, tz), glow = disc(new T.CircleGeometry(.34, 24), 0xff2020, sx*tx, ty, tz); [hot, glow].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); hot.scale.x = 1.8; V3.dots.push({core:hot, halo:glow, brk:1}); }
           } else V3.dots.push({core:disc(new T.CircleGeometry(r, 24), 0xff2a2a, sx*tx, ty, tz), halo:disc(new T.CircleGeometry(r*3.4, 24), 0xff1f1f, sx*tx, ty, tz)});
         }
       }
-      if(sp.head){ const h = sp.head; for(const sx of (h.x > .01 ? [-1,1] : [0])){ const c = disc(new T.CircleGeometry(h.r, 24), 0xffffff, sx*h.x, h.y, h.z), hh = disc(new T.CircleGeometry(h.r*3.2, 24), 0xfff1c8, sx*h.x, h.y, h.z); if(h.sx){ c.scale.x = h.sx; hh.scale.x = h.sx; } V3.heads.push({core:c, halo:hh}); } }
+      if(sp.head){ const h = lHead ? {...sp.head, x:Math.abs(lHead.x), y:lHead.y, z:lHead.z} : sp.head; for(const sx of (h.x > .01 ? [-1,1] : [0])){ const c = disc(new T.CircleGeometry(h.r, 24), 0xffffff, sx*h.x, h.y, h.z), hh = disc(new T.CircleGeometry(h.r*3.2, 24), 0xfff1c8, sx*h.x, h.y, h.z); if(h.sx){ c.scale.x = h.sx; hh.scale.x = h.sx; } V3.heads.push({core:c, halo:hh}); } }
       if(sp.side){ const sd = sp.side; for(const sx of [-1,1]) for(const e of sd.z){ const z = Array.isArray(e) ? e[0] : e, x = Array.isArray(e) ? e[1] : sd.x; V3.sides.push({core:disc(new T.CircleGeometry(.07, 16), 0xffb040, sx*x, sd.y, z), halo:disc(new T.CircleGeometry(.4, 16), 0xff9a20, sx*(x + .12), sd.y, z)}); } }
       /* pisca-pisca âmbar nos 4 cantos (direita = x negativo na visão traseira) */
       V3.ind = []; { const bb = new T.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if(o.isMesh && !(o.material && o.material.map === V3.dotTex)) bb.expandByObject(o); }); const bcx = (bb.max.x + bb.min.x)/2, bhw = (bb.max.x - bb.min.x)/2, bfz = bb.max.z, brz = bb.min.z;
         const hd = sp.head, fz = bfz - .22, fy = (hd ? hd.y : sp.lift + .6) + (k==='truck' ? .85 : k==='bus' ? .5 : 0), rz = brz + .22, ry = sp.ty != null ? sp.ty : sp.lift + .55, X = bhw*.9;
-        for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? bcx : bcx - sd*X; const c = disc(new T.CircleGeometry(.2, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(.5, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s:sd, core:c, halo:hl}); } }
+        const ind = (s, x, y, z, r, one) => { const c = disc(new T.CircleGeometry(r, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(r*2.5, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s, one, core:c, halo:hl}); };
+        if(lInd.length) lInd.forEach(e => ind(e.s, e.p.x, e.p.y, e.p.z, .1));
+        else for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? bcx : bcx - sd*X; ind(sd, x, y, z, .2, k==='moto'); } }
       { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
       V3.glow = null;
       V3.model = g; V3.wheels = piv; V3.kind = k; V3.spec = sp; V3.sc.add(g); V3.failed = false;
@@ -2359,11 +2382,11 @@ function v3Loop(ts){
   const night = document.body.classList.contains('night'), wet = document.body.classList.contains('rain'), brk = document.body.classList.contains('brk');
   { const kk = Math.min(1, dt*3), lp = (o, p, t) => { o[p] += (t - o[p]) * kk; }; const mx = (d, n) => d + (n - d)*DN; lp(V3.hemi, 'intensity', mx(.8, .28)); lp(V3.key, 'intensity', mx(wet ? 1.0 : 1.7, .45)); lp(V3.sc, 'environmentIntensity', mx(.45, .12)); }
   const nw = Math.max(DN, wet ? 1 : 0), dk = Math.max(DN, (wet || document.body.classList.contains('cloudy')) ? 1 : 0);
-  { const pc = vehColor(); if(V3.pc !== pc + '|' + k){ V3.pc = pc + '|' + k; V3.paint.forEach(m => { if(pc) m.color.set(pc); else if(m.userData.c0) m.color.copy(m.userData.c0); }); } }
+  { const pc = vehColor(), pd = vehColor2(), pk = pc + '|' + pd + '|' + k; if(V3.pc !== pk){ V3.pc = pk; v3TexPaint(sp, pc, pd); V3.paint.forEach(m => { if(sp.texPaint) return; if(pc) m.color.set(m.userData.det ? pd : pc); else if(m.userData.c0) m.color.copy(m.userData.c0); }); } }
   const fade = (mt, t, r) => { mt.opacity += (t - mt.opacity) * Math.min(1, dt * (r || 7)); if(Math.abs(t - mt.opacity) < .003) mt.opacity = t; };   /* luzes acendem e apagam devagar */
   V3.red.forEach(m => m.emissiveIntensity += ((brk ? 3 : .5 + .6*DN) - m.emissiveIntensity) * Math.min(1, dt*8));
-  V3.dots.forEach(d => { fade(d.core.material, brk ? .85 : .3 + .15*nw, 8); fade(d.halo.material, d.soft ? (brk ? .45 : .1*nw) : (brk ? .55 : .14*nw), 8); });
-  { const on = SIG !== 0 && (performance.now() % 1400) < 700, vis = .65 + .2*nw; (V3.ind || []).forEach(i => { const a = on && (k==='moto' || i.s === SIG); fade(i.core.material, a ? .9 : 0, 14); fade(i.halo.material, a ? vis : 0, 14); }); }
+  V3.dots.forEach(d => { if(d.brk){ fade(d.core.material, brk ? 1 : 0, 8); fade(d.halo.material, brk ? .8 : 0, 8); return; } fade(d.core.material, brk ? .85 : .3 + .15*nw, 8); fade(d.halo.material, d.soft ? (brk ? .45 : .1*nw) : (brk ? .55 : .14*nw), 8); });
+  { const on = SIG !== 0 && (performance.now() % 1400) < 700, vis = .65 + .2*nw; (V3.ind || []).forEach(i => { const a = on && (i.one || i.s === SIG); fade(i.core.material, a ? .9 : 0, 14); fade(i.halo.material, a ? vis : 0, 14); }); }
   { const fa = document.body.classList.contains('farol');
     V3.heads.forEach(h => { fade(h.core.material, fa ? .5 + .4*dk : 0, 4); fade(h.halo.material, fa ? .08 + .27*dk : 0, 4); });
     V3.sides.forEach(h => { fade(h.core.material, .3 + .5*dk, 4); fade(h.halo.material, .28*dk, 4); }); }
@@ -2602,7 +2625,7 @@ function bindIconPicker(root, again){
   root.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => pick(b.dataset.ic, null, null));
   root.querySelectorAll('[data-c1]').forEach(b => b.onclick = () => pick(null, b.dataset.c1, b.dataset.c2 ?? null));
   root.querySelector('#iCol1').onchange = e => pick(null, e.target.value, null);
-  root.querySelector('#iCol2').onchange = e => pick(null, null, e.target.value);
+  root.querySelector('#iCol2').onchange = e => pick(null, vehColor() ? null : root.querySelector('#iCol1').value, e.target.value);   /* sem cor de corpo escolhida, vale a que aparece na paleta */
 }
 function renderIcon(){
   view='icon'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
