@@ -31,15 +31,5 @@ match /suggestions/{id} {
 }
 ```
 
-## Modelos 3D com licença
-Alguns veículos 3D não podem ficar abertos para baixar, então não estão neste repositório. Eles ficam criptografados no Firestore (`modelos-privados.js`) e aparecem só para quem entrou na conta; sem login, o app usa os de `models/`. O administrador envia os `.glb` em Perfil, Dados, "Enviar modelos 3D". Não coloque esses arquivos no repositório.
-
-```
-match /modelos/{id} {
-  allow read: if request.auth != null;
-  allow write: if request.auth != null && request.auth.token.email == 'SEU_EMAIL';
-}
-```
-
 ## Créditos
 `models/onibus-byd.glb` é baseado em ["Torino BYD"](https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7), de [lael.eugenio](https://sketchfab.com/lael.eugenio), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modificado: simplificado, sem interior nem logos, com cores trocáveis, vidros escuros e LEDs. O arquivo segue a mesma licença.
