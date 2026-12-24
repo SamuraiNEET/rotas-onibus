@@ -748,15 +748,15 @@ function motorLivre(primeira){
 function motorPontos(){ if(motor && nav) motor.extras({pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : []}); }
 function motorLiga(on){
   if(!motor) return false; on = !!(on && (nav || fg.f3));
-  if(on){ if(!motor.ligado){ motor.noite(DN >= .5); motor.zoomPara(Math.max(nav ? 18.5 : 19, Math.min(22, (nav ? nav.userZoom : map.getZoom()) || 19.5))); } motor.norte(!!nav && nav.mode==='n3d'); }
+  if(on){ if(!motor.ligado){ motor.noite(DN >= .5); motor.zoomPara(Math.max(nav ? 17.5 : 19, Math.min(22, (nav ? nav.userZoom : map.getZoom()) || 19.5))); } motor.norte(!!nav && nav.mode==='n3d'); }
   $('#stage').classList.toggle('motor', on); motor.ligar(on); if(!on){ $('#navVeh').replaceChildren(); applyMeIcon(); } return on;
 }
 /* a cada quadro: veículo escolhido no Perfil no lugar certo da tela, e curvas novas no aviso de cima */
 function motorQuadro(e){
   const box = $('#navVeh'), k = vehKind(), dom = k!=='dot' && k!=='arrow', el = meMarker && meMarker._icon && meMarker._icon.firstElementChild;
   const cr = vehColor() || (k==='arrow' ? ORIG.arrow[0] : ''); motor.opcoes({veiculo:!dom, cor:cr ? [cr, k==='arrow' && vehColor() ? vehColor2() : cr] : null, faixa:+pref.get('lane','3') || 0}); if(el){ if(dom) box.replaceChildren(el); else el.id = ''; } if(!dom && box.firstChild) box.replaceChildren();
-  if(dom){ const st = box.style, g = e.tela.giro.toFixed(1); st.left = e.tela.x + 'px'; st.top = e.tela.y + 'px'; st.setProperty('--hd', 0); st.setProperty('--isy', 1); st.setProperty('--mh', g); $('#map').style.setProperty('--mh', g); }
-  if(nav) nav.userZoom = Math.max(19, Math.min(22, motor.zoomAlvo));
+  if(dom){ const st = box.style, g = e.tela.giro.toFixed(1); st.left = e.tela.x + 'px'; st.top = e.tela.y + 'px'; st.setProperty('--hd', 0); st.setProperty('--isy', 1); st.setProperty('--mh', g); const zv = zvOf(e.zoom).toFixed(4); [st, $('#map').style].forEach(q => q.setProperty('--zv', zv)); $('#map').style.setProperty('--mh', g); }
+  if(nav) nav.userZoom = Math.max(17.5, Math.min(22, motor.zoomAlvo));
   if(e.versao !== motorVer){ motorVer = e.versao; motorPassos(e); }
 }
 /* linha desenhada à mão não traz as curvas: usa as que o mapa encontrou, sem repetir as que já existem */
@@ -876,10 +876,24 @@ function drawArrows(){
 }
 map.on('zoomend', drawArrows);
 /* ícones e pontos encolhem quando o mapa está afastado (cidade inteira) e voltam ao normal perto */
-/* veículo em escala real com a via (11 px/m = escala 1), com tamanho mínimo para não sumir quando o mapa está longe */
-const zvOf = z => { const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); return Math.max(.42, Math.min(3, pxm/11 * (1 + Math.max(0, z-19)*.75))); };
+/* tamanho dos veículos na tela, visto de cima: comprimento em pixels em cada zoom (a largura acompanha). De 20 em diante a largura equivale a no máximo 3,4 m de rua */
+const VEH_ZOOM = [16, 18, 19, 20, 21, 22];
+const VEH_PX = {bus:{len:10.5, px:[34,36,50,95,189,378]}, truck:{len:6.9, px:[30,31,38,68,134,258]}, sport:{len:5, px:[26,26,31,54,107,187]}, moto:{len:2.1, px:[22,22,23,28,51,79]}};
+/* pixels por metro do veículo k no zoom z: passa por todos os pontos da tabela numa curva sem degraus nem balanço */
+function vehPxm(k, z){
+  const t = VEH_PX[k], X = VEH_ZOOM, n = X.length, Y = t.px.map(v => Math.log2(v/t.len));
+  z += Math.log2(Math.cos(20.47*Math.PI/180)/Math.cos(map.getCenter().lat*Math.PI/180));   /* a tabela vale para Campo Grande; em outra latitude acompanha a largura da rua */
+  if(z <= X[0]) return 2**Y[0]; if(z >= X[n-1]) return 2**(Y[n-1] + z - X[n-1]);
+  const d = i => (Y[i+1]-Y[i])/(X[i+1]-X[i]), inc = i => { if(!i) return 0; if(i === n-1) return d(n-2); const a = d(i-1), b = d(i), h = X[i]-X[i-1], g = X[i+1]-X[i]; return a*b <= 0 ? 0 : 3*(h+g)/((2*g+h)/a + (g+2*h)/b); };
+  let i = 0; while(z > X[i+1]) i++; const h = X[i+1]-X[i], u = (z-X[i])/h, v = 1-u;
+  return 2**(Y[i]*v*v*(1+2*u) + inc(i)*h*u*v*v + Y[i+1]*u*u*(3-2*u) - inc(i+1)*h*u*u*v);
+}
+const vehZoom = () => motorOn() ? motor.zoom : map.getZoom();
+/* escala do ícone e das luzes (--zv): no 3D, 11 px/m = escala 1; no 2D, 1 = tamanho do desenho. Ponto e seta seguem a regra antiga */
+const zvOf = z => { const k = vehKind(), t = VEH_PX[k]; if(t) return document.body.classList.contains('v3d') ? vehPxm(k, z)/11 : vehPxm(k, z)*t.len/TOP[k].h;
+  const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); return Math.max(.42, Math.min(3, pxm/11 * (1 + Math.max(0, z-19)*.75))); };
 function zoomScale(){
-  const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(map.getZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(2));
+  const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(vehZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(4));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
   m.style.setProperty('--bsz', Math.max(16, Math.min(250, 6.4/mpp)).toFixed(0) + 'px'); m.style.setProperty('--bop', Math.max(0, Math.min(1, (map.getZoom()-15.5)/1.8)).toFixed(2));
   m.style.setProperty('--bm', (Math.min(70, Math.max(16, 13/mpp))/zv).toFixed(1) + 'px');                         /* cone de ~13 m (mínimo visível) */
@@ -892,7 +906,7 @@ function lightLen(){
   /* farol com alcance fixo de 10 m (a partir da frente do veículo), independente do círculo de precisão */
   m.style.setProperty('--bl', (Math.max(18, 10/mpp)/f).toFixed(1) + 'px');
 }
-map.on('zoom', zoomScale); map.on('zoomend', zoomScale); zoomScale();
+map.on('zoom', zoomScale); map.on('zoomend', zoomScale); setTimeout(zoomScale, 0);
 let zoomT = 0; map.on('zoomstart', () => { clearTimeout(zoomT); document.body.classList.add('zooming'); }); map.on('zoomend', () => { clearTimeout(zoomT); zoomT = setTimeout(() => document.body.classList.remove('zooming'), 250); });
 let showStops = pref.get('showStops3','1')==='1';
 $('#bStops').classList.toggle('on', showStops);
@@ -1202,7 +1216,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 183</p>`;
+    <p class="ver">Versão 185</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1637,8 +1651,9 @@ function loadRaw(kind){
 /* recolore só as partes coloridas (corpo) e as claras (detalhe); preto, vidro e rodas ficam como estão */
 /* ônibus: os dois painéis do teto são o "detalhe"; caminhão: o teto verde da cabine é o "detalhe" */
 const CLS = {};
-function tint(img, c1, c2, kind){
-  const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+function tint(img, c1, c2, kind){ return tintCv(img, c1, c2, kind).toDataURL('image/png'); }
+function tintCv(img, c1, c2, kind){
+  const cv = document.createElement('canvas'); cv.width = img.naturalWidth || img.width; cv.height = img.naturalHeight || img.height;
   const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
   const id = x.getImageData(0, 0, cv.width, cv.height), d = id.data, A = hexRgb(c1), B = hexRgb(c2);
   const cls = CLS[kind] || ((r,g,b) => { const mx=Math.max(r,g,b), mn=Math.min(r,g,b), V=mx/255, S=mx ? (mx-mn)/mx : 0; return S>0.14 && V>0.42 ? [1,V] : (S<=0.14 && V>0.68 ? [2,V] : [0,V]); });
@@ -1651,7 +1666,7 @@ function tint(img, c1, c2, kind){
     const C = t===1 ? A : B, k = V / (t===1 ? r1 : r2), w = k>1 ? Math.min(1,(k-1)*1.4) : 0, f = Math.min(1,k);
     for(let q=0;q<3;q++) d[i+q] = Math.round(Math.min(255, C[q]*f*(1-w) + 255*w));
   }
-  x.putImageData(id, 0, 0); return cv.toDataURL('image/png');
+  x.putImageData(id, 0, 0); return cv;
 }
 function vehSrc(kind, c1, c2){
   const v = VEH[kind]; if(!c1) return v.src;
@@ -1671,7 +1686,7 @@ function faceUpdate(mh){
   const sn = Math.sin(mh*Math.PI/180); if(Math.abs(sn) < 0.2) return;
   faceFx = (v.face==='l') === (sn>0) ? -1 : 1; el.style.setProperty('--fx', faceFx);
 }
-function applyMeIcon(){ if(meMarker) meMarker.setIcon(meIcon()); }
+function applyMeIcon(){ if(meMarker) meMarker.setIcon(meIcon()); zoomScale(); }
 let gpsId=null, me=null, meMarker=null, meCircle=null, firstFix=false;
 /* fora da navegação (lista, gravação): o ícone anda de forma contínua, sem saltos entre um GPS e outro */
 const fg = {raf:0, fix:null, pos:null, v:null, t:0, f3:false, rot:null, hd:null, rt:0};
@@ -1791,7 +1806,7 @@ function free3dOn(){
   if(fg.f3 || nav || !me) return; fg.f3 = true; fg.rot = null; fg.hd = me.heading!=null && !isNaN(me.heading) && (me.speed||0)>1.2 ? me.heading : null;
   if(motor){ motorLiga(true); motorLivre(true); $('#bLocate').classList.add('on'); fg.t = 0; if(!fg.raf) fg.raf = requestAnimationFrame(freeTick); return; }
   const st = $('#stage'), m = $('#map'); m.style.transition = 'transform .7s ease'; setTimeout(() => { m.style.transition = ''; }, 800);   /* entrada suave na inclinação */
-  st.classList.add('rot','tilt'); applyTilt(true); mapaInclina(true); map.setMinZoom(15); map.options.touchZoom = 'center'; map.invalidateSize({animate:false}); map.setView([me.lat, me.lng], map.getZoom(), {animate:false});
+  st.classList.add('rot','tilt'); applyTilt(true); mapaInclina(true); map.setMinZoom(17.5); map.options.touchZoom = 'center'; map.invalidateSize({animate:false}); map.setView([me.lat, me.lng], map.getZoom(), {animate:false});
   map.setView([me.lat, me.lng], Math.max(18, Math.min(20, map.getZoom() < 17 ? 19 : map.getZoom())), {animate:true, duration:.7});
   map.on('dragstart', free3dOff); $('#bLocate').classList.add('on'); fg.t = 0; if(!fg.raf) fg.raf = requestAnimationFrame(freeTick);
 }
@@ -1896,17 +1911,17 @@ const ICON = {
   loc:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
   swap:'<svg viewBox="0 0 24 24"><path d="M7 4L3 8l4 4M3 8h14"/><path d="M17 20l4-4-4-4M21 16H7"/></svg>'
 };
-/* volta a seguir o veículo, na visão e no zoom que o usuário tinha; o zoom da navegação fica entre 15 e 20 */
+/* volta a seguir o veículo, na visão e no zoom que o usuário tinha; o zoom da navegação fica entre 17,5 e 22 */
 function recenter(){
-  if(!nav) return; const was = !nav.follow, z = Math.max(19, Math.min(20, nav.userZoom || 19));
+  if(!nav) return; const was = !nav.follow, z = Math.max(17.5, Math.min(22, nav.userZoom || 19));
   nav.lockZ = true; clearTimeout(nav.lockT); nav.lockT = setTimeout(() => { if(nav) nav.lockZ = false; }, 900);
   if(was){ setNavView(nav.prevMode && nav.prevMode!=='north' ? nav.prevMode : pref.get('navview','3d')==='n3d' ? 'n3d' : '3d'); $('#bLocate').classList.add('on'); }
   if(motorOn()) motor.zoomPara(z);
   nav.follow = true; nav.userZoom = z; $('#bLocate').classList.add('on');
   if(me) map.setView([me.lat, me.lng], z, {animate:false}); else map.setZoom(z, {animate:false});
-  map.setMinZoom(15);
+  map.setMinZoom(17.5);
 }
-map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(19, Math.min(22, map.getZoom())); });
+map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !nav.lockZ) nav.userZoom = Math.max(17.5, Math.min(22, map.getZoom())); });
 function navBtns(){
   if(!nav) return;
   const v = $('#bVoice'), f = $('#bLocate'); if(!v) return;
@@ -2071,7 +2086,7 @@ function navUpdate(){
   const r=nav.route, g=r.geometry, p=[me.lat,me.lng];
   let pr = projectNav(g, p);
   nav.idx=pr.i; nav.along=pr.along; if(pr.d<=60) nav.good = pr.along;
-  if(!nav.started){ nav.started=true; setNavView(pref.get('navview','3d')==='n3d' ? 'n3d' : '3d'); map.setView(p, 19, {animate:false}); map.setMinZoom(15); nav.userZoom = 19; }
+  if(!nav.started){ nav.started=true; setNavView(pref.get('navview','3d')==='n3d' ? 'n3d' : '3d'); map.setView(p, 19, {animate:false}); map.setMinZoom(17.5); nav.userZoom = 19; }
   {
     let tgt = null;
     if((me.speed||0)>2 && me.heading!=null && !isNaN(me.heading)) tgt = me.heading;
@@ -2165,7 +2180,8 @@ function resetStage(){
 }
 /* inclinação do 3D: 64°. Perto do zoom máximo o mapa e o círculo ficam maiores, então o horizonte fica mais longe */
 const tiltNow = () => 64;
-const elDegNow = () => motorOn() ? Math.round(96 - motor.estado().ang) : $('#stage').classList.contains('tilt') ? Math.round(96 - tiltNow()) : 80;
+/* câmera dos veículos 3D, em graus acima do chão: 80 no mapa plano; inclinado, a mesma do mapa (52° na reta = 38, 64° na curva = 26) */
+const elDegNow = () => motorOn() ? Math.round(90 - motor.estado().ang) : $('#stage').classList.contains('tilt') ? Math.round(90 - tiltNow()) : 80;
 function applyTilt(on){ const m = $('#map'), t = tiltNow(), f = Math.max(0, Math.min(1, map.getZoom() - 19)); m.style.setProperty('--pw', (250 + 250*f).toFixed(0) + '%'); m.style.setProperty('--pl', (-(250 + 250*f - 100)/2).toFixed(1) + '%'); m.style.setProperty('--ph', (380 + 220*f).toFixed(0) + '%'); m.style.setProperty('--pt', (58 - (380 + 220*f)/2).toFixed(1) + '%'); m.style.setProperty('--cr', (165 + 235*f).toFixed(0) + 'vw'); m.style.setProperty('--tilt', t.toFixed(1) + 'deg'); m.style.setProperty('--isy', (on===undefined ? $('#stage').classList.contains('tilt') : on) ? (1/Math.cos(t*Math.PI/180)).toFixed(3) : '1'); }
 map.on('zoomend', () => { if(((typeof nav!=='undefined' && nav) || fg.f3) && $('#stage').classList.contains('tilt')){ const w0 = $('#map').style.getPropertyValue('--pw'); applyTilt(); if($('#map').style.getPropertyValue('--pw') !== w0) map.invalidateSize({animate:false}); } });
 function setNavView(mode){
@@ -2429,7 +2445,7 @@ applyAnim();
 const V3SPEC = {
   sport:{file:'models/carro.glb', w:2.27, len:5.0, R:.35, lift:.1455, wc:[[.85,.204,1.16],[-.85,.204,1.16],[.84,.226,-1.616],[-.84,.226,-1.616]], wm:/^(Wheel|Material\.00[23])/, cz:-.125, paint:'OEMPaint', range:50, tail:true, tz:-2.42, ty:.9, tx:.72, strip:true, stripSz:[.4,.07], lamp:.62, dark:/^(LightA|GlassRed)$/, head:{x:.66, y:.88, z:2.08, r:.28, sx:1.7}},
   truck:{file:'models/cavalo.glb', w:2.5, len:6.9, R:.49, lift:.19, wc:[[.93,.315,1.215],[-.93,.315,1.215],[.79,.285,-2.135],[-.84,.285,-2.135],[.79,.285,-3.355],[-.84,.285,-3.355]], wm:/^(Pneu|Preto(\.|$)|Prata)/, cz:-.7, paint:'COR_PRINCIPAL', tail:true, tx:1.0, tz:-3.43, range:70, strip:true, stripSz:[.1,.4], ty:.64, lamp:.85, dark:/^(LARANJA|redglass|VERMELHO)$/, head:{x:.85, y:1.0, z:2.5, r:.26}, side:{x:1.1, y:.85, z:[[1.9,1.18],[-.5,1.05],[-1.5,1.05]]}},
-  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.26, ty:.95, tx:1.12, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
+  bus:{file:'models/onibus.glb', w:2.7, len:10.5, R:.52, lift:0, rot:Math.PI, cz:0, wf:'models/rodabus.glb', wrot:1.097, glass:/^glass$/, fill:[2.15,1.55,9.8,1.75,-.1], ext:[[.94,.52,2.98,1,1],[-.94,.52,2.98,1,-1],[.76,.52,-1.84,0,1],[-.76,.52,-1.84,0,-1]], wc:[], wm:/^\u0000$/, tail:true, tz:-5.26, ty:.95, tx:1.12, strip:true, lamp:.95, range:65, dark:/^(farol1|lights|light_mask|seta_frente|seta_lateal)$/, head:{x:.95, y:.95, z:5.24, r:.3}, side:{x:1.19, y:.85, z:[1.05,-1.05,-4.7]}},  moto:{file:'models/moto.glb', w:.9, len:2.1, R:.31, lift:.56, cz:0, wf:'models/rodamoto.glb', ext:[[0,.31,.735,0,1,1],[0,.32,-.72,0,1,1.45]], wc:[], wm:/^\u0000$/, paint:'Panels', texPaint:true, tail:true, tz:-1.0, ty:.85, tx:0, tsz:[.16,.06], range:35, strip:true, stripSz:[.2,.07], lamp:0, head:{x:0, y:.8, z:.8, r:.11, sx:1.9}}
 };
 const V3 = {raf:0, T:null, kind:null, loading:null, model:null, wheels:[], red:[], yaw:0, ang:0, last:0, size:0, failed:false};
 async function v3Wheels(T, GL, sp, g){
@@ -2459,6 +2475,20 @@ async function v3Wheels(T, GL, sp, g){
   }
   return piv;
 }
+/* a cor de fábrica desta pintura está na textura: multiplicar a cor escolhida por ela escurece tudo, então a textura é recolorida (igual ao ícone) */
+function v3TexPaint(sp, c1, c2){
+  if(!sp.texPaint) return;
+  const done = new Map(), old = new Set();
+  V3.paint.forEach(m => {
+    if(m.userData.map0 === undefined) m.userData.map0 = m.map;
+    const src = m.userData.map0; if(!src || !src.image) return;
+    if(m.map !== src) old.add(m.map);
+    if(!c1){ m.map = src; return; }
+    if(!done.has(src.uuid)){ const t = new V3.T.CanvasTexture(tintCv(src.image, c1, c2)); ['flipY','colorSpace','wrapS','wrapT','channel','anisotropy'].forEach(p => t[p] = src[p]); ['offset','repeat','center'].forEach(p => t[p].copy(src[p])); t.rotation = src.rotation; done.set(src.uuid, t); }
+    m.map = done.get(src.uuid);
+  });
+  old.forEach(t => t.dispose());
+}
 function v3Hide(){ document.body.classList.remove('v3d'); if(V3.ovr){ V3.ovr = 0; try{ applyMeIcon(); }catch(e){} } }
 function v3Kick(){ if(animMode()!=='off' && !V3.raf) V3.raf = requestAnimationFrame(v3Loop); if(animMode()==='off') v3Hide(); }
 async function v3Load(k){
@@ -2468,24 +2498,24 @@ async function v3Load(k){
       const T = V3.T || (V3.T = await import('three'));
       const [{GLTFLoader}, {MeshoptDecoder}, {RoomEnvironment}] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/environments/RoomEnvironment.js')]);
       if(!V3.ren){
-        const cv = $('#veh3d'); V3.ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:true}); V3.ren.setClearColor(0,0); V3.ren.shadowMap.enabled = true; V3.ren.toneMapping = T.ACESFilmicToneMapping;
+        const cv = $('#veh3d'); V3.ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:true}); V3.ren.setClearColor(0,0); V3.ren.toneMapping = T.ACESFilmicToneMapping;
         V3.sc = new T.Scene(); V3.pm = new T.PMREMGenerator(V3.ren); V3.sc.environment = V3.pm.fromScene(new RoomEnvironment(), .04).texture;
-        V3.hemi = new T.HemisphereLight(0x9fb4e0, 0x2a2d38, .7); V3.key = new T.DirectionalLight(0xfff1dd, 1.6); V3.key.position.set(-4,8,-3); V3.key.castShadow = true; V3.key.shadow.mapSize.set(512,512);
-        Object.assign(V3.key.shadow.camera, {left:-5,right:5,top:7,bottom:-7,near:1,far:30}); V3.sc.add(V3.hemi, V3.key);
-        const sh = new T.Mesh(new T.PlaneGeometry(40,40), new T.ShadowMaterial({opacity:.5})); sh.rotation.x = -Math.PI/2; sh.receiveShadow = true; V3.sc.add(sh);
+        V3.hemi = new T.HemisphereLight(0x9fb4e0, 0x2a2d38, .7); V3.key = new T.DirectionalLight(0xfff1dd, 1.6); V3.key.position.set(-4,8,-3); V3.sc.add(V3.hemi, V3.key);
         V3.cam = new T.PerspectiveCamera(24, 1, 1, 3000);
       }
+      const {criarSombra} = await import('./sombra-veiculo.js');
       const gl = await new Promise((ok, no) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load(sp.file, ok, undefined, no); });
       if(V3.model){ V3.sc.remove(V3.model); }
       const g = new T.Group(), root = gl.scene; root.position.y = sp.lift; if(sp.rot) root.rotation.y = sp.rot; g.add(root); g.position.z = -sp.cz; root.updateMatrixWorld(true);
       const GLd = new GLTFLoader(); GLd.setMeshoptDecoder(MeshoptDecoder);
       const piv = sp.wc.map(c => { const p = new T.Group(); p.position.set(c[0], c[1]+sp.lift, c[2]); g.add(p); return p; });
-      V3.red = []; V3.paint = []; const ms = []; root.traverse(o => { if(o.isMesh) ms.push(o); });
+      V3.red = []; V3.paint = []; V3.pc = null; const ms = []; root.traverse(o => { if(o.isMesh) ms.push(o); });
       for(const m of ms){
         m.castShadow = true; const mn = m.material.name || '';
         if(mn==='GlassMtl' || /^(VIDRO|clearglass)/.test(mn) || (sp.glass && sp.glass.test(mn))){ m.material = m.material.clone(); Object.assign(m.material, {color:new T.Color(0x03050a), map:null, transparent:false, opacity:1, roughness:.85, metalness:0, envMapIntensity:.2}); m.material.needsUpdate = true; }
         if(mn==='GlassRed'){ m.material = m.material.clone(); m.material.emissive = new T.Color(0x000000); m.material.color = new T.Color(0x2a0606); m.material.needsUpdate = true; }
         if(sp.dark && sp.dark.test(mn)){ m.material = m.material.clone(); m.material.map = null; m.material.emissiveMap = null; m.material.emissive = new T.Color(0); m.material.color = new T.Color(0x1b1d22); m.material.metalness = 0; m.material.roughness = .8; m.material.needsUpdate = true; }
+        if(mn==='Cor1' || mn==='Cor2'){ m.material = m.material.clone(); const c0 = (sp.orig || [])[mn==='Cor1' ? 0 : 1]; if(c0) m.material.color.set(c0); m.material.userData.c0 = m.material.color.clone(); m.material.userData.det = mn==='Cor2'; V3.paint.push(m.material); }
         if(mn===sp.paint){ m.material = m.material.clone(); m.material.userData.c0 = m.material.color.clone(); V3.paint.push(m.material); if(k==='truck'){ m.material.map = null; m.material.metalness = .5; m.material.roughness = .35; m.material.color = new T.Color(0xc4161f); m.material.userData.c0 = m.material.color.clone(); } }
         if(!sp.wm.test(mn)) continue;
         const b = new T.Box3().setFromObject(m), c = b.getCenter(new T.Vector3()); if(c.y > .9) continue;
@@ -2496,25 +2526,32 @@ async function v3Load(k){
       if(sp.fill){ const f = sp.fill, fm = new T.Mesh(new T.BoxGeometry(f[0],f[1],f[2]), new T.MeshStandardMaterial({color:0x07090c, roughness:.6})); fm.position.set(0, f[3], f[4]); g.add(fm); }
       if(sp.wf){ const extra = await v3Wheels(T, GLd, sp, g); extra.forEach(w => piv.push(w)); }
       V3.dots = []; V3.heads = []; V3.sides = []; V3.trail = [];
+      /* modelos no padrão novo trazem os pontos das luzes (luz_freio, luz_farol, seta_...); nos antigos a posição vem do V3SPEC */
+      const lamp = n => { const o = root.getObjectByName(n); return o ? g.worldToLocal(o.getWorldPosition(new T.Vector3())) : null; };
+      const lTail = lamp('luz_freio'), lHead = lamp('luz_farol'), lInd = [['esquerda',-1],['direita',1]].flatMap(([n, s]) => ['dianteira','traseira'].map(p => ({s, p:lamp('seta_' + p + '_' + n)}))).filter(e => e.p);
       if(!V3.dotTex){ const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.35,'rgba(255,255,255,.85)'); gr.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0,0,64,64); V3.dotTex = new T.CanvasTexture(c); }
       const disc = (geo, col, x, y, z) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({map:V3.dotTex, color:col, transparent:true, opacity:0, blending:T.AdditiveBlending, depthWrite:false})); m.rotation.x = -Math.PI/2; m.position.set(x, y + .04, z); g.add(m); return m; };
       if(sp.tail){
-        const tx = sp.tx != null ? sp.tx : sp.w*.27, r = Math.max(.09, sp.w*.05), tz = sp.tz != null ? sp.tz : sp.cz - sp.len/2, ty = sp.ty != null ? sp.ty : sp.lift + .5;
+        const tx = sp.tx != null ? sp.tx : sp.w*.27, r = Math.max(.09, sp.w*.05), tz = lTail ? lTail.z : sp.tz != null ? sp.tz : sp.cz - sp.len/2, ty = lTail ? lTail.y : sp.ty != null ? sp.ty : sp.lift + .5;
         for(const sx of (tx > .05 ? [-1,1] : [0])){
           if(sp.strip){
             const ss = sp.stripSz || [.1,.42], hw = Math.max(.35, sp.w*.33), hl = 1.5 + sp.len*.2; const core = disc(new T.PlaneGeometry(ss[0], ss[1]), 0xff2a2a, sx*tx, ty, tz); const halo = disc(new T.PlaneGeometry(hw, hl), 0xff1818, sx*tx, 0, tz - hl/2);
             V3.dots.push({core, halo, soft:1});
+            /* freio com ponto próprio: miolo quase branco e brilho vermelho por cima, para aparecer também em veículo vermelho */
+            if(lTail){ const hot = disc(new T.CircleGeometry(.1, 20), 0xffc8b8, sx*tx, ty, tz), glow = disc(new T.CircleGeometry(.34, 24), 0xff2020, sx*tx, ty, tz); [hot, glow].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); hot.scale.x = 1.8; V3.dots.push({core:hot, halo:glow, brk:1}); }
           } else V3.dots.push({core:disc(new T.CircleGeometry(r, 24), 0xff2a2a, sx*tx, ty, tz), halo:disc(new T.CircleGeometry(r*3.4, 24), 0xff1f1f, sx*tx, ty, tz)});
         }
       }
-      if(sp.head){ const h = sp.head; for(const sx of (h.x > .01 ? [-1,1] : [0])){ const c = disc(new T.CircleGeometry(h.r, 24), 0xffffff, sx*h.x, h.y, h.z), hh = disc(new T.CircleGeometry(h.r*3.2, 24), 0xfff1c8, sx*h.x, h.y, h.z); if(h.sx){ c.scale.x = h.sx; hh.scale.x = h.sx; } V3.heads.push({core:c, halo:hh}); } }
+      if(sp.head){ const h = lHead ? {...sp.head, x:Math.abs(lHead.x), y:lHead.y, z:lHead.z} : sp.head; for(const sx of (h.x > .01 ? [-1,1] : [0])){ const c = disc(new T.CircleGeometry(h.r, 24), 0xffffff, sx*h.x, h.y, h.z), hh = disc(new T.CircleGeometry(h.r*3.2, 24), 0xfff1c8, sx*h.x, h.y, h.z); if(h.sx){ c.scale.x = h.sx; hh.scale.x = h.sx; } V3.heads.push({core:c, halo:hh}); } }
       if(sp.side){ const sd = sp.side; for(const sx of [-1,1]) for(const e of sd.z){ const z = Array.isArray(e) ? e[0] : e, x = Array.isArray(e) ? e[1] : sd.x; V3.sides.push({core:disc(new T.CircleGeometry(.07, 16), 0xffb040, sx*x, sd.y, z), halo:disc(new T.CircleGeometry(.4, 16), 0xff9a20, sx*(x + .12), sd.y, z)}); } }
       /* pisca-pisca âmbar nos 4 cantos (direita = x negativo na visão traseira) */
       V3.ind = []; { const bb = new T.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if(o.isMesh && !(o.material && o.material.map === V3.dotTex)) bb.expandByObject(o); }); const bcx = (bb.max.x + bb.min.x)/2, bhw = (bb.max.x - bb.min.x)/2, bfz = bb.max.z, brz = bb.min.z;
         const hd = sp.head, fz = bfz - .22, fy = (hd ? hd.y : sp.lift + .6) + (k==='truck' ? .85 : k==='bus' ? .5 : 0), rz = brz + .22, ry = sp.ty != null ? sp.ty : sp.lift + .55, X = bhw*.9;
-        for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? bcx : bcx - sd*X; const c = disc(new T.CircleGeometry(.2, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(.5, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s:sd, core:c, halo:hl}); } }
-      { const h = sp.len/2 + 1.5, sc = V3.key.shadow.camera; Object.assign(sc, {left:-h,right:h,top:h,bottom:-h,far:h*4+10}); sc.updateProjectionMatrix(); }
+        const ind = (s, x, y, z, r, one) => { const c = disc(new T.CircleGeometry(r, 20), 0xffb520, x, y, z), hl = disc(new T.CircleGeometry(r*2.5, 20), 0xff9a00, x, y, z); [c, hl].forEach(m => { m.material.depthTest = false; m.renderOrder = 30; }); V3.ind.push({s, one, core:c, halo:hl}); };
+        if(lInd.length) lInd.forEach(e => ind(e.s, e.p.x, e.p.y, e.p.z, .1));
+        else for(const sd of [-1,1]) for(const [z, y] of [[fz, fy], [rz, ry]]){ if(k==='moto' && sd===-1) continue; const x = k==='moto' ? bcx : bcx - sd*X; ind(sd, x, y, z, .2, k==='moto'); } }
       V3.glow = null;
+      if(V3.sombra) V3.sombra.descartar(); V3.sombra = criarSombra(T, g); V3.nuv = null;   /* cada veículo tem a própria sombra, com a forma dele */
       V3.model = g; V3.wheels = piv; V3.kind = k; V3.spec = sp; V3.sc.add(g); V3.failed = false;
     }catch(e){ if(!V3.failed){ V3.failed = true; toast('Não consegui carregar o veículo 3D. Usando o ícone.'); } V3.kind = '!' + k; }
     finally { V3.loading = null; }
@@ -2531,23 +2568,23 @@ function v3Loop(ts){
   const el = $('#meEl'), img = el && el.querySelector('img.veh, svg');
   if(!el || !img || V3.kind !== k || !V3.model){ v3Hide(); return; }
   const T = V3.T, cv = $('#veh3d'), r = el.getBoundingClientRect(), zs = parseFloat(getComputedStyle($('#map')).getPropertyValue('--zv')) || 1, pxm0 = 11, pxm = pxm0 * zs;
-  const S = Math.max(120, Math.min(520, Math.round(sp.len*pxm*1.3 + 60))), cx = r.x + r.width/2, cy = r.y + r.height/2;
+  const S = Math.max(120, Math.min(900, Math.round(Math.max(sp.len*pxm*1.3 + 60, V3.sombra.alcance*pxm*2)))), cx = r.x + r.width/2, cy = r.y + r.height/2;
   if(Math.abs(S - V3.size) > 8){ V3.size = S; V3.ren.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); V3.ren.setSize(S, S, false); cv.style.width = cv.style.height = S + 'px'; }
   cv.style.left = Math.round(cx - V3.size/2) + 'px'; cv.style.top = Math.round(cy - V3.size/2) + 'px';
   const mh = parseFloat(getComputedStyle($('#map')).getPropertyValue('--mh')) || 0, tgt = -mh*Math.PI/180;
   V3.yaw += ((((tgt - V3.yaw + Math.PI) % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI) - Math.PI) * Math.min(1, dt*6); V3.model.rotation.y = V3.yaw;
   const spd = (typeof me !== 'undefined' && me && me.speed > 0) ? me.speed : 0; V3.ang += spd*dt/V3.spec.R; V3.wheels.forEach(w => w.rotation.x = -V3.ang);
   el.classList.toggle('one', k==='moto');
-  const elDeg = elDegNow(), key = k + '|' + elDeg; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1;
+  const elDeg = elDegNow(), key = k + '|' + elDeg; if(el._v3k !== key){ el._v3k = key; V3.ovr = 1; if(!document.body.classList.contains('v3d')){ document.body.classList.add('v3d'); zoomScale(); }
     const st = el.style; st.setProperty('--fh', (sp.len/2*pxm0*Math.sin(elDeg*Math.PI/180)).toFixed(1) + 'px'); st.setProperty('--vw', (sp.w*pxm0).toFixed(1) + 'px'); st.setProperty('--ww', (sp.w*pxm0*.7).toFixed(1) + 'px'); st.setProperty('--lx', ((sp.lamp != null ? sp.lamp : sp.w*.3)*pxm0).toFixed(1) + 'px'); st.setProperty('--sb', '0px'); st.setProperty('--lh', (sp.range*1.3).toFixed(1) + 'px'); }
   const night = document.body.classList.contains('night'), wet = document.body.classList.contains('rain'), brk = document.body.classList.contains('brk');
   { const kk = Math.min(1, dt*3), lp = (o, p, t) => { o[p] += (t - o[p]) * kk; }; const mx = (d, n) => d + (n - d)*DN; lp(V3.hemi, 'intensity', mx(.8, .28)); lp(V3.key, 'intensity', mx(wet ? 1.0 : 1.7, .45)); lp(V3.sc, 'environmentIntensity', mx(.45, .12)); }
   const nw = Math.max(DN, wet ? 1 : 0), dk = Math.max(DN, (wet || document.body.classList.contains('cloudy')) ? 1 : 0);
-  { const pc = vehColor(); if(V3.pc !== pc + '|' + k){ V3.pc = pc + '|' + k; V3.paint.forEach(m => { if(pc) m.color.set(pc); else if(m.userData.c0) m.color.copy(m.userData.c0); }); } }
+  { const pc = vehColor(), pd = vehColor2(), pk = pc + '|' + pd + '|' + k; if(V3.pc !== pk){ V3.pc = pk; v3TexPaint(sp, pc, pd); V3.paint.forEach(m => { if(sp.texPaint) return; if(pc) m.color.set(m.userData.det ? pd : pc); else if(m.userData.c0) m.color.copy(m.userData.c0); }); } }
   const fade = (mt, t, r) => { mt.opacity += (t - mt.opacity) * Math.min(1, dt * (r || 7)); if(Math.abs(t - mt.opacity) < .003) mt.opacity = t; };   /* luzes acendem e apagam devagar */
   V3.red.forEach(m => m.emissiveIntensity += ((brk ? 3 : .5 + .6*DN) - m.emissiveIntensity) * Math.min(1, dt*8));
-  V3.dots.forEach(d => { fade(d.core.material, brk ? .85 : .3 + .15*nw, 8); fade(d.halo.material, d.soft ? (brk ? .45 : .1*nw) : (brk ? .55 : .14*nw), 8); });
-  { const on = SIG !== 0 && (performance.now() % 1400) < 700, vis = .65 + .2*nw; (V3.ind || []).forEach(i => { const a = on && (k==='moto' || i.s === SIG); fade(i.core.material, a ? .9 : 0, 14); fade(i.halo.material, a ? vis : 0, 14); }); }
+  V3.dots.forEach(d => { if(d.brk){ fade(d.core.material, brk ? 1 : 0, 8); fade(d.halo.material, brk ? .8 : 0, 8); return; } fade(d.core.material, brk ? .85 : .3 + .15*nw, 8); fade(d.halo.material, d.soft ? (brk ? .45 : .1*nw) : (brk ? .55 : .14*nw), 8); });
+  { const on = SIG !== 0 && (performance.now() % 1400) < 700, vis = .65 + .2*nw; (V3.ind || []).forEach(i => { const a = on && (i.one || i.s === SIG); fade(i.core.material, a ? .9 : 0, 14); fade(i.halo.material, a ? vis : 0, 14); }); }
   { const fa = document.body.classList.contains('farol');
     V3.heads.forEach(h => { fade(h.core.material, fa ? .5 + .4*dk : 0, 4); fade(h.halo.material, fa ? .08 + .27*dk : 0, 4); });
     V3.sides.forEach(h => { fade(h.core.material, .3 + .5*dk, 4); fade(h.halo.material, .28*dk, 4); }); }
@@ -2560,6 +2597,11 @@ function v3Loop(ts){
     const pj = z => new T.Vector3(0, .75, z).project(V3.cam).y * V3.size/2, o0 = new T.Vector3(0, 0, 0).project(V3.cam).y * V3.size/2;
     const f = pj(sp.len/2) - o0, b = o0 - pj(-sp.len/2);
     if(f > 4 && b > 4){ el.style.setProperty('--fh', (f/zs).toFixed(1) + 'px'); el.style.setProperty('--fht', (b/zs).toFixed(1) + 'px'); } } }
+  /* sombra pela posição real do sol (hora e GPS); sem sol ou sem GPS, a luz fica fixa em (-4, 8, -3) */
+  { const sb = V3.sombra, b = document.body.classList, nv = b.contains('rain') || b.contains('cloudy') ? 1 : DN, hd = motorOn() ? motor.estado().rumo : parseFloat($('#map').style.getPropertyValue('--hd')) || 0;   /* hd: rumo que está para cima na tela */
+    V3.nuv = V3.nuv == null ? nv : V3.nuv + (nv - V3.nuv) * Math.min(1, dt*2);
+    sb.lat = me ? me.lat : null; sb.lng = me ? me.lng : null; sb.rumo = hd - V3.yaw*180/Math.PI; sb.nuvens = V3.nuv; sb.limite = V3.size/(2*pxm); sb.atualizar(V3.ren);
+    V3.key.position.lerp(sb.direcao.clone().applyQuaternion(V3.model.quaternion).multiplyScalar(9.4), Math.min(1, dt*3)); }   /* a luz do veículo vem do mesmo lado */
   V3.ren.render(V3.sc, V3.cam); document.body.classList.add('v3d');
 }
 v3Kick();
@@ -2701,7 +2743,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '183';
+const APP_VER = '185';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2788,7 +2830,7 @@ function bindIconPicker(root, again){
   root.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => pick(b.dataset.ic, null, null));
   root.querySelectorAll('[data-c1]').forEach(b => b.onclick = () => pick(null, b.dataset.c1, b.dataset.c2 ?? null));
   root.querySelector('#iCol1').onchange = e => pick(null, e.target.value, null);
-  root.querySelector('#iCol2').onchange = e => pick(null, null, e.target.value);
+  root.querySelector('#iCol2').onchange = e => pick(null, vehColor() ? null : root.querySelector('#iCol1').value, e.target.value);   /* sem cor de corpo escolhida, vale a que aparece na paleta */
 }
 function renderIcon(){
   view='icon'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;

@@ -14,7 +14,7 @@ const ROTA = {dia:['#1a66e0','#0c3f99','#ffffff','#9aa6b6'], noite:['#4b93ff','#
 const PADRAO = {reta:52, curva:64}, CHAVE = 'navAngulos', vivos = new Set();
 function angulos(v){
   let a = null; if(v) a = v; else try{ a = JSON.parse(localStorage.getItem(CHAVE) || 'null'); }catch(e){}
-  const num = (x, p, lo, hi) => Number.isFinite(+x) && x !== null && x !== '' ? lim(Math.round(+x), lo, hi) : p, o = {reta:num(a && a.reta, PADRAO.reta, 0, 64), curva:num(a && a.curva, PADRAO.curva, 0, 68)}; o.curva = Math.max(o.curva, o.reta);
+  const num = (x, p, lo, hi) => Number.isFinite(+x) && x !== null && x !== '' ? lim(Math.round(+x), lo, hi) : p, o = {reta:num(a && a.reta, PADRAO.reta, 30, 64), curva:num(a && a.curva, PADRAO.curva, 45, 68)}; o.curva = Math.max(o.curva, o.reta);
   if(v){ try{ localStorage.setItem(CHAVE, JSON.stringify(o)); }catch(e){} for(const f of vivos) f(o); } return o;
 }
 
@@ -420,7 +420,7 @@ window.MapaNavegar = function(canvas, op){
 
   return {rota, posicao, sinal, livre, get pontos(){ return proprios.map(p => ({x:p.x, y:p.y, ox:p.ox, oy:p.oy, lat:p.y/KY + LAT0, lng:p.x/KX + LNG0})); },
     norte(v){ cam.norte = !!v; }, extras(o){ Object.assign(ex, o); for(const p of proprios) marcas.delete(p.id); if(ro) prontos(); }, opcoes(o){ Object.assign(op, o); }, mede:() => { if(ligado) refaz(); }, get ligado(){ return ligado; },
-    estado, cobertura, zoomPara, get zoomAlvo(){ return cam.alvoZ; },
+    estado, cobertura, zoomPara, get zoomAlvo(){ return cam.alvoZ; }, get zoom(){ return cam.z; },
     noite(v){ noite = !!v; T = noite ? NOITE : DIA; },
     ligar(v){ v = !!v; if(v === ligado) return; ligado = v; if(v){ mede(); tAnt = 0; tSel = 0; raf = requestAnimationFrame(passo); } else cancelAnimationFrame(raf); },
     preparar:() => { mede(); quadro(); pedeBlocos(cam.x + sr*LONGE*.45, cam.y + cr*LONGE*.45, LONGE*.6 + 350); return new Promise(ok => { const t = setInterval(() => { if([...blocos.values()].every(b => b.pronto)){ clearInterval(t); ok(); } }, 30); }); }};
