@@ -1,5 +1,5 @@
-const APP='rotas-app-v182';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'i18n.js', 'mapa-brasil.js', 'lib/pmtiles.js', 'lib/protomaps-leaflet.js', 'icon-192.png', 'icon-512.png'];
+const APP='rotas-app-v183';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'i18n.js', 'mapa-brasil.js', 'mapa-navegar.js', 'lib/pmtiles.js', 'lib/protomaps-leaflet.js', 'icon-192.png', 'icon-512.png'];
 const LIBS = ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'];
 
 self.addEventListener('install', e => {
