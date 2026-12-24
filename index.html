@@ -60,7 +60,7 @@ body[data-view=nav] #sheet .info{margin:6px 0 0;font-size:13px}
 body[data-view=nav] #sheet .row{margin-top:8px}
 body[data-view=cat] #sheet{max-height:46%}
 button.danger{background:#3a1d22;color:#ffb3b3}
-header.ehd{gap:6px;padding-top:4px;align-items:center}header.ehd h1{white-space:nowrap;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis}.ebar{display:flex;gap:6px;flex:none}
+header.ehd{gap:6px;padding:10px 0 4px;margin-top:2px;overflow:visible;align-items:center}header.ehd h1{white-space:nowrap;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis}.ebar{display:flex;gap:6px;flex:none}
 .eb{width:38px;height:38px;min-height:0;min-width:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--panel2,#202b3d);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .eb:disabled{opacity:.4}.eb.x{color:#ffb3b3}.eb.ok{background:var(--accent);color:#1a1200}
 .sw2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}.sw2 label{display:flex;align-items:center;gap:12px;flex:1;cursor:pointer;color:var(--text)}.sw2 label span{flex:1}
@@ -1086,7 +1086,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 175</p>`;
+    <p class="ver">Versão 176</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -2527,7 +2527,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '175';
+const APP_VER = '176';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
