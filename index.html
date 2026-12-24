@@ -20,8 +20,8 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;color-scheme:dark}
-#stage{touch-action:none;position:absolute;inset:0;overflow:hidden;background:#0b121b;isolation:isolate;perspective:760px;perspective-origin:50% 62%}
-#map{position:absolute;inset:0;background:#0b121b}
+#stage{touch-action:none;position:absolute;inset:0;overflow:hidden;background:#f3f1ec;isolation:isolate;perspective:760px;perspective-origin:50% 62%}
+#map{position:absolute;inset:0;background:#f3f1ec}body.night #stage,body.night #map{background:#172230}   /* cor do chão: o pedaço que ainda não carregou não aparece preto */
 #stage.rot #map{inset:auto;width:var(--pw,250%);height:var(--ph,380%);left:var(--pl,-75%);top:var(--pt,-132%);transform-origin:50% 50%;transform:rotate(var(--rot,0deg));transition:transform 1.1s cubic-bezier(.25,.1,.25,1)}
 #stage.rot.tilt #map{transform:rotateX(var(--tilt,64deg)) rotate(var(--rot,0deg))}
 #sky{position:absolute;inset:0;display:none;pointer-events:none;overflow:hidden;background:linear-gradient(#4f9bea 0%,#8cc4f5 34%,#d4eaff 44%)}
@@ -713,7 +713,7 @@ MapaBrasil.abrir(MAPA_URL).then(ok => {
   if(!ok) return;
   /* estes terminais já têm o marcador próprio do app */
   const ocultar = ['Bandeirantes','Aero Rancho','Moreninha','Guaicurus','Morenão','Hércules Maymone','Júlio de Castilho','General Osório','Nova Bahia'].map(n => 'Terminal ' + n);
-  const velhos = [osm, osmD], op = {ocultar, semPontos:stopsLib.length > 1000, maxZoom:22, keepBuffer:2, updateWhenZooming:false};
+  const velhos = [osm, osmD], op = {ocultar, semPontos:stopsLib.length > 1000, maxZoom:22, keepBuffer:3, updateWhenIdle:false, updateInterval:120, updateWhenZooming:false};
   osmD = MapaBrasil.camada(true, {...op, className:'dkv', opacity:0, zIndex:2});
   osm = MapaBrasil.camada(false, {...op, zIndex:1, attribution:'© OpenStreetMap, Overture Maps'});
   velhos.forEach(l => { l.off('tileerror'); map.removeLayer(l); }); tilesDN(DN);
@@ -724,18 +724,31 @@ MapaBrasil.abrir(MAPA_URL).then(ok => {
 /* ---------- navegação desenhada por mapa-navegar.js (só com o mapa próprio no ar; sem ele, vale a inclinação antiga por CSS) ---------- */
 let motor = null, motorVer = -1;
 const motorOn = () => !!(motor && motor.ligado);
+{ /* mouse: arrastar o mapa sai da visão que segue */
+  let p = null; const c = $('#nav3d');
+  c.addEventListener('pointerdown', e => { p = e.pointerType==='mouse' ? [e.clientX, e.clientY] : null; });
+  c.addEventListener('pointermove', e => { if(p && fg.f3 && !nav && e.buttons && Math.hypot(e.clientX-p[0], e.clientY-p[1]) > 14){ p = null; free3dOff(); } });
+  c.addEventListener('pointerup', () => { p = null; });
+}
 function motorCria(op){
   motor = MapaNavegar($('#nav3d'), {centro:.6, semPontos:op.semPontos, aviso:motorQuadro});
   if(nav){ motorRota(); if(nav.started) setNavView(nav.mode); }
+  else if(fg.f3){ fg.f3 = false; resetStage(); free3dOn(); }
 }
 function motorRota(){
   if(!motor || !nav) return; const r = nav.route; motorVer = -1; nav.passos0 = nav.steps;
   motor.rota(r.geometry, {pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:nav.targets.filter(t => !t.final).map(t => ({lat:t.lat, lng:t.lng, nome:t.name})), desvios:(r.detours||[]).map(d => detFull(r, d))});
 }
+/* "Minha posição" fora da navegação: o mesmo desenho e os mesmos ângulos, seguindo o GPS */
+function motorLivre(primeira){
+  if(!motor || !me) return; const hd = me.heading!=null && !isNaN(me.heading) && (fg.v||me.speed||0) > 1.2 ? me.heading : NaN;
+  const linhas = primeira ? stopFocus.map(r => ({cor:r.color, g:offsetRight(r.geometry, OV_W/2)})) : null;
+  motor.livre({lat:me.lat, lng:me.lng, vel:fg.v || 0, rumo:hd}, primeira ? {linhas, pontos:showStops ? stopsForFocus(stopFocus).map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:stopFocus.flatMap(r => r.checks||[]).map(c => ({lat:c.lat, lng:c.lng, nome:c.name}))} : undefined);
+}
 function motorPontos(){ if(motor && nav) motor.extras({pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : []}); }
 function motorLiga(on){
-  if(!motor) return false; on = !!(on && nav);
-  if(on){ if(!motor.ligado){ motor.noite(DN >= .5); motor.zoomPara(Math.max(18.5, Math.min(22, nav.userZoom || 19.5))); } motor.norte(nav.mode==='n3d'); }
+  if(!motor) return false; on = !!(on && (nav || fg.f3));
+  if(on){ if(!motor.ligado){ motor.noite(DN >= .5); motor.zoomPara(Math.max(nav ? 18.5 : 19, Math.min(22, (nav ? nav.userZoom : map.getZoom()) || 19.5))); } motor.norte(!!nav && nav.mode==='n3d'); }
   $('#stage').classList.toggle('motor', on); motor.ligar(on); if(!on){ $('#navVeh').replaceChildren(); applyMeIcon(); } return on;
 }
 /* a cada quadro: veículo escolhido no Perfil no lugar certo da tela, e curvas novas no aviso de cima */
@@ -1189,7 +1202,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 182</p>`;
+    <p class="ver">Versão 183</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1669,6 +1682,7 @@ function freeFix(){
   sp = sp || 0; if(sp < 0.8) sp = 0;
   fg.v = fg.v==null ? sp : fg.v*0.4 + sp*0.6;
   fg.fix = {t:now, lat:me.lat, lng:me.lng, hd:me.heading};
+  if(fg.f3 && motorOn()) motorLivre();
   if(!fg.raf) fg.raf = requestAnimationFrame(freeTick);
 }
 function freeTick(ts){
@@ -1680,8 +1694,8 @@ function freeTick(ts){
   const last = fg.t || now, k = 1 - Math.exp(-Math.min(0.25,(now-last)/1000)/0.22); fg.t = now;
   fg.pos = fg.pos && hav(fg.pos, raw) < 150 ? [fg.pos[0]+(raw[0]-fg.pos[0])*k, fg.pos[1]+(raw[1]-fg.pos[1])*k] : raw;
   meMarker.setLatLng(fg.pos); meCircle.setLatLng(fg.pos);
-  if(fg.f3 && !$('#stage').classList.contains('tilt')) fg.f3 = false;
-  if(fg.f3){
+  if(fg.f3 && !motorOn() && !$('#stage').classList.contains('tilt')) fg.f3 = false;
+  if(fg.f3 && !motorOn()){
     /* "Minha posição" fora da navegação: mapa inclinado que segue você, com giro suave (como na navegação) */
     if(f.hd!=null && !isNaN(f.hd) && fg.v>1.2) fg.hd = f.hd;
     if(fg.hd!=null){ const dtr = Math.min(.1, (now - (fg.rt || now))/1000), kr = 1 - Math.exp(-dtr/.45); fg.rot = fg.rot==null ? fg.hd : (fg.rot + ((((fg.hd - fg.rot) % 360) + 540) % 360 - 180)*kr + 360) % 360; }
@@ -1771,10 +1785,11 @@ $('#bOpts').onclick = e => { e.stopPropagation(); const p = $('#optsPanel'); p.h
 document.addEventListener('pointerdown', e => { const p = $('#optsPanel'); if(!p.hidden && !e.target.closest('#optsPanel,#bOpts')){ p.hidden = true; $('#bOpts').classList.remove('on'); } });
 function free3dOff(){
   if(!fg.f3) return; fg.f3 = false; fg.rot = null; fg.rt = 0; map.off('dragstart', free3dOff);
-  if(!nav){ resetStage(); map.setMinZoom(0); $('#bLocate').classList.remove('on'); }
+  if(!nav){ const z = motorOn() ? Math.round(motor.zoomAlvo) : null; resetStage(); map.setMinZoom(0); if(z && me) map.setView(fg.pos || [me.lat, me.lng], z, {animate:false}); $('#bLocate').classList.remove('on'); }
 }
 function free3dOn(){
   if(fg.f3 || nav || !me) return; fg.f3 = true; fg.rot = null; fg.hd = me.heading!=null && !isNaN(me.heading) && (me.speed||0)>1.2 ? me.heading : null;
+  if(motor){ motorLiga(true); motorLivre(true); $('#bLocate').classList.add('on'); fg.t = 0; if(!fg.raf) fg.raf = requestAnimationFrame(freeTick); return; }
   const st = $('#stage'), m = $('#map'); m.style.transition = 'transform .7s ease'; setTimeout(() => { m.style.transition = ''; }, 800);   /* entrada suave na inclinação */
   st.classList.add('rot','tilt'); applyTilt(true); mapaInclina(true); map.setMinZoom(15); map.options.touchZoom = 'center'; map.invalidateSize({animate:false}); map.setView([me.lat, me.lng], map.getZoom(), {animate:false});
   map.setView([me.lat, me.lng], Math.max(18, Math.min(20, map.getZoom() < 17 ? 19 : map.getZoom())), {animate:true, duration:.7});
@@ -1784,6 +1799,7 @@ $('#bLocate').onclick = () => {
   if(SIM.on) return;
   startGPS();
   if(nav){ navLocate(); }
+  else if(me && fg.f3 && motorOn()){ motor.zoomPara(19.5); }
   else if(me && fg.f3){ map.setView([me.lat, me.lng], map.getZoom(), {animate:true}); }
   else if(me){
     /* fora da navegação: abaixa a lista para mostrar onde estou, com o ponto no meio da parte livre do mapa */
@@ -1824,7 +1840,7 @@ function navLineStyle(){ if(!nav || !nav.rest) return; const w = Math.round(navL
 map.on('zoomend', navLineStyle);
 
 function startNav(r, quiet, combo){
-  if(fg.f3){ fg.f3 = false; fg.rot = null; map.off('dragstart', free3dOff); }
+  if(fg.f3){ fg.f3 = false; fg.rot = null; map.off('dragstart', free3dOff); resetStage(); }
   stopNav(true); startGPS(); lockScreen();
   const g = r.geometry;
   nav = {lo:[0,0], combo:combo||null, mode:'north', rotAcc:null, hdg:null, started:false, lastOn:null, det:null, route:r, cum:cumulative(g), idx:0, along:0, follow:true, off:0, offSaid:0, flags:{}, arrived:false, wasOff:false};
@@ -2142,6 +2158,7 @@ function comboOther(n){
   return id ? (routes.find(x => x.id===id) || null) : null;
 }
 function resetStage(){
+  if(motorOn()){ motorLiga(false); }
   $('#stage').classList.remove('rot','tilt'); mapaInclina(false);
   const m = $('#map'); ['--rot','--hd','--mh','--isy'].forEach(v => m.style.removeProperty(v));
   map.dragging.enable(); map.options.touchZoom = true; map.invalidateSize({animate:false});
@@ -2684,7 +2701,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '182';
+const APP_VER = '183';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{

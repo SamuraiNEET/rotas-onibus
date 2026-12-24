@@ -71,7 +71,7 @@ class Blocos {
   async busca(z, x, y){
     let c = null; const k = this.chave(z, x, y);
     try{ c = await caches.open(this.cache); const h = await c.match(k); if(h){ const b = await h.arrayBuffer(); return b.byteLength ? {data:b} : undefined; } }catch(e){}
-    const r = await this.pm.getZxy(z, x, y);
+    let r; for(let i = 0; ; i++){ try{ r = await this.pm.getZxy(z, x, y); break; }catch(e){ if(i > 2) throw e; await new Promise(ok => setTimeout(ok, 400*2**i)); } }   /* internet falhou: tenta de novo */
     if(c){ c.put(k, new Response(r ? r.data.slice(0) : new ArrayBuffer(0))).catch(() => {}); if(++this.n % 200 === 0) this.poda(c); }
     return r;
   }
@@ -238,7 +238,14 @@ function camada(noite, o){
   const l = P().leafletLayer(Object.assign({sources:{'':{url:fontes.base, maxDataZoom:14}, locais:{url:fontes.locais, maxDataZoom:15}}, paintRules:pintura(t, noite), labelRules:rotulos(t, noite, o && o.ocultar, o && o.semPontos), backgroundColor:t.fundo, devicePixelRatio:Math.min(2, window.devicePixelRatio || 1), maxZoom:22, noWrap:true, attribution:''}, o));
   /* mapa inclinado: o chão fica só com ruas e setas, em resolução menor porque a área desenhada é muito maior */
   const regras = l.labelRules, dpr = l.devicePixelRatio; let inc = false;
-  l.inclinar = on => { on = !!on; if(on === inc) return; inc = on; l.labelRules = on ? [] : regras; l.devicePixelRatio = on ? Math.min(1.5, dpr) : dpr; l.tileSize = 256*l.devicePixelRatio; l.options.keepBuffer = on ? 0 : 2; l.clearLayout(); if(l._map){ l._removeAllTiles(); l._tileZoom = undefined; l._resetView(); } };   /* redraw() do Leaflet não arredonda o zoom quebrado da pinça */
+  l.inclinar = on => { on = !!on; if(on === inc) return; inc = on; l.labelRules = on ? [] : regras; l.devicePixelRatio = on ? Math.min(1.5, dpr) : dpr; l.tileSize = 256*l.devicePixelRatio; l.options.keepBuffer = on ? 0 : (o && o.keepBuffer) || 2; l.clearLayout(); if(l._map){ l._removeAllTiles(); l._tileZoom = undefined; l._resetView(); } };   /* redraw() do Leaflet não arredonda o zoom quebrado da pinça */
+  /* a biblioteca abandona um quadrado quando o zoom muda no meio do desenho; se ele voltar a ser usado, ficaria vazio. Aqui ele é refeito */
+  const cria = l.createTile.bind(l); l.createTile = (co, ok) => { let el; const fim = (e, t) => { el._feito = true; ok(e, t); }; el = cria(co, (e, t) => el ? fim(e, t) : Promise.resolve().then(() => fim(e, t))); el._fim = fim; return el; };
+  let tm = 0, viz = 0; const confere = () => { if(!l._map) return; let falta = false; for(const k in l._tiles){ const t = l._tiles[k], el = t.el; if(!t.current || el._feito || t.coords.z !== l._tileZoom) continue; falta = true; if(el._visto !== l._tileZoom){ el._visto = l._tileZoom; continue; } el._visto = 0; const w = l._wrapCoords(t.coords); l.renderTile(w, el, el.key, () => el._fim(undefined, el)); } clearTimeout(tm); if(falta) tm = setTimeout(confere, 700); };
+  /* já deixa na memória os blocos em volta, para o arrasto não esperar a internet */
+  const vizinhos = () => { if(!l._map || l._map.getZoom() < 13) return; const c = l._map.getCenter(); for(const [f, z] of [[fontes.base, 14], [fontes.locais, 15]]){ const n = 2**z, x = Math.floor((c.lng+180)/360*n), y = Math.floor((1 - Math.asinh(Math.tan(c.lat*Math.PI/180))/Math.PI)/2*n); for(let i = -1; i <= 1; i++) for(let j = -1; j <= 1; j++) f.getZxy(z, x+i, y+j).catch(() => {}); } };
+  let casa = null; const olha = () => { clearTimeout(tm); tm = setTimeout(confere, 350); clearTimeout(viz); viz = setTimeout(vizinhos, 500); };
+  l.on('add', () => { casa = l._map; casa.on('moveend zoomend', olha); olha(); }); l.on('remove', () => { clearTimeout(tm); clearTimeout(viz); if(casa) casa.off('moveend zoomend', olha); });
   return l;
 }
 /* ---------- placas em pé para a navegação inclinada ----------
