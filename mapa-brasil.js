@@ -60,7 +60,7 @@ class Blocos {
   constructor(nome, versao, fonte, zmin){ this.nome = nome; this.pm = new pmtiles.PMTiles(fonte); this.mem = new Map(); this.zmin = zmin; this.cache = 'mapa-brasil-' + versao; this.n = 0; }
   chave(z, x, y){ return 'https://mapa.local/' + this.nome + '/' + z + '/' + x + '/' + y; }
   getZxy(z, x, y){
-    if(z < this.zmin) return Promise.resolve(undefined);
+    if(z < this.zmin || x < 0 || y < 0 || x >= 2**z || y >= 2**z) return Promise.resolve(undefined);
     const k = z + '/' + x + '/' + y; let p = this.mem.get(k);
     if(p){ this.mem.delete(k); this.mem.set(k, p); return p; }
     /* sem o sinal de cancelamento: o mesmo pedido pode servir às camadas de dia e de noite */
@@ -82,8 +82,8 @@ class Blocos {
 const P = () => protomapsL;
 const larg = st => { const f = P().exp(1.6, st); return z => f(z); };
 const L_ = {   /* largura das vias por zoom */
-  auto:[[4,.6],[8,1.4],[12,3],[15,8],[18,24],[20,60]], trunk:[[5,.5],[8,1.2],[12,2.6],[15,7.5],[18,22],[20,56]], prim:[[7,.5],[10,1.2],[12,2.2],[15,7],[18,21],[20,54]],
-  sec:[[9,.5],[12,1.8],[15,6],[18,19],[20,50]], terc:[[11,.5],[13,1.8],[15,5],[18,17],[20,46]], local:[[13,.7],[14,1.6],[15,3.4],[18,14],[20,40]], serv:[[14,.6],[15,1.6],[18,8],[20,22]]};
+  auto:[[4,.6],[8,1.4],[12,3],[15,8],[18,24],[20,60],[21,114]], trunk:[[5,.5],[8,1.2],[12,2.6],[15,7.5],[18,22],[20,56],[21,106]], prim:[[7,.5],[10,1.2],[12,2.2],[15,7],[18,21],[20,54],[21,103]],
+  sec:[[9,.5],[12,1.8],[15,6],[18,19],[20,50],[21,95]], terc:[[11,.5],[13,1.8],[15,5],[18,17],[20,46],[21,87]], local:[[13,.7],[14,1.6],[15,3.4],[18,14],[20,40],[21,76]], serv:[[14,.6],[15,1.6],[18,8],[20,22],[21,42]]};
 const TIPO = {motorway:'auto', trunk:'trunk', primary:'prim', secondary:'sec', tertiary:'terc', unclassified:'local', residential:'local', living_street:'local', unknown:'local', busway:'local', service:'serv', pedestrian:'serv'};
 const TRILHA = new Set(['track']), PE = new Set(['footway','cycleway','path','steps','bridleway']);
 const W = {}; const w = (t, z) => (W[t] || (W[t] = larg(L_[t])))(z);
@@ -111,7 +111,7 @@ class Setas {
   constructor(cor){ this.cor = cor; }
   draw(ctx, geom, z, f){
     const m = ctx.getTransform(), s = m.a, x0 = -m.e/s - 12, y0 = -m.f/s - 12, x1 = (ctx.canvas.width - m.e)/s + 12, y1 = (ctx.canvas.height - m.f)/s + 12;
-    const lw = wf(z, f), t = Math.max(3.2, Math.min(9, lw*.36)), passo = z >= 17 ? 110 : 80, inv = f.props.o === -1;
+    const lw = wf(z, f), t = Math.max(3.2, Math.min(z >= 20 ? 14 : 9, lw*.36)), passo = z >= 20 ? 220 : z >= 17 ? 110 : 80, inv = f.props.o === -1;
     ctx.globalAlpha = .9; ctx.strokeStyle = this.cor; ctx.lineWidth = Math.max(1.3, t*.32); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for(const ls of geom){
       let tot = 0; for(let i = 1; i < ls.length; i++) tot += Math.hypot(ls[i].x - ls[i-1].x, ls[i].y - ls[i-1].y);
@@ -191,7 +191,7 @@ function pintura(t, noite){
   a.push({dataLayer:'ruas', minzoom:16, filter:(z, f) => !!f.props.o && !!TIPO[f.props.k] && (z >= 17 || TIPO[f.props.k] !== 'serv'), symbolizer:new Setas(t.seta)});
   return a;
 }
-function rotulos(t, noite, ocultar){
+function rotulos(t, noite, ocultar, semPontos){
   const X = P(), a = [], tx = (o, s) => Object.assign({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3}, o, s && {font:s});
   const nome = (kk, min, max, font, fill, filt) => a.push({dataLayer:'nomes', minzoom:min, maxzoom:max, filter:(z, f) => f.props.k === kk && (!filt || filt(z, f)), symbolizer:new X.CenteredTextSymbolizer(tx({fill}, font))});
   nome('estado', 3, 7, '600 12px ' + FONTE, t.bairro);
@@ -199,7 +199,7 @@ function rotulos(t, noite, ocultar){
   nome('vila', 11, 16, '600 12px ' + FONTE, t.texto);
   a.push({dataLayer:'ruas', minzoom:8, filter:(z, f) => !!f.props.r && (z >= 11 || ['motorway','trunk'].includes(f.props.k)), symbolizer:new Rodovia(t)});
   a.push({dataLayer:'onibus', minzoom:14, filter:(z, f) => f.props.k === 'terminal' && !(ocultar || []).includes(f.props.n), symbolizer:new Local(t, noite, {r:10, nome:() => true})});
-  a.push({dataLayer:'onibus', minzoom:16, filter:(z, f) => f.props.k === 'ponto', symbolizer:new Local(t, noite, {r:8.5, nome:() => false})});
+  if(!semPontos) a.push({dataLayer:'onibus', minzoom:16, filter:(z, f) => f.props.k === 'ponto', symbolizer:new Local(t, noite, {r:8.5, nome:z => z >= 19})});
   const rua = (ks, min, px) => a.push({dataLayer:'ruas', minzoom:min, filter:(z, f) => ks.includes(TIPO[f.props.k]) && !!f.props.n, symbolizer:new X.LineLabelSymbolizer({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3, position:X.LineLabelPlacement ? X.LineLabelPlacement.Center : 2, font:z => '500 ' + (z >= 18 ? px + 2 : z >= 17 ? px + 1 : px) + 'px ' + FONTE, repeatDistance:320})});
   rua(['auto','trunk','prim'], 13, 12); rua(['sec','terc'], 14, 12); 
   nome('bairro', 13, 16, '600 12px ' + FONTE, t.bairro);
@@ -232,8 +232,81 @@ async function abrir(url){
 }
 function camada(noite, o){
   const t = noite ? NOITE : DIA;
-  const l = P().leafletLayer(Object.assign({sources:{'':{url:fontes.base, maxDataZoom:14}, locais:{url:fontes.locais, maxDataZoom:15}}, paintRules:pintura(t, noite), labelRules:rotulos(t, noite, o && o.ocultar), backgroundColor:t.fundo, devicePixelRatio:Math.min(2, window.devicePixelRatio || 1), maxZoom:20, noWrap:true, attribution:''}, o));
+  const l = P().leafletLayer(Object.assign({sources:{'':{url:fontes.base, maxDataZoom:14}, locais:{url:fontes.locais, maxDataZoom:15}}, paintRules:pintura(t, noite), labelRules:rotulos(t, noite, o && o.ocultar, o && o.semPontos), backgroundColor:t.fundo, devicePixelRatio:Math.min(2, window.devicePixelRatio || 1), maxZoom:21, noWrap:true, attribution:''}, o));
+  /* mapa inclinado: o chão fica só com ruas e setas, em resolução menor porque a área desenhada é muito maior */
+  const regras = l.labelRules, dpr = l.devicePixelRatio; let inc = false;
+  l.inclinar = on => { on = !!on; if(on === inc) return; inc = on; l.labelRules = on ? [] : regras; l.devicePixelRatio = on ? Math.min(1.5, dpr) : dpr; l.tileSize = 256*l.devicePixelRatio; l.options.keepBuffer = on ? 0 : 2; l.clearLayout(); if(l._map){ l._removeAllTiles(); l._tileZoom = undefined; l._resetView(); } };   /* redraw() do Leaflet não arredonda o zoom quebrado da pinça */
   return l;
 }
-window.MapaBrasil = {abrir, camada};
+/* ---------- placas em pé para a navegação inclinada ----------
+   Usa as variáveis do #map: --hd (rumo, em graus) e --isy (compensa a inclinação). */
+const CSS = `.mbp{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.mbp>div{position:absolute;transform-origin:0 0;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1));transition:transform .6s linear}
+.mbp span{position:absolute;left:0;bottom:4px;transform:translateX(-50%);white-space:nowrap;font:600 12px/1.25 ${FONTE};padding:2px 7px;border-radius:6px;background:#fffffff0;color:#23262b;box-shadow:0 1px 3px #0005}
+.mbp i{position:absolute;left:-10px;bottom:0;width:20px;height:20px}
+.mbp i+span{bottom:23px;font-weight:500;font-size:11px}
+body.night .mbp span,body.noite .mbp span{background:#22324af0;color:#e8eefc}`;
+const icCache = {};
+function icUrl(k){ if(icCache[k]) return icCache[k]; const c = document.createElement('canvas'); c.width = c.height = 60; const x = c.getContext('2d'); x.translate(30, 30); x.scale(3, 3); icone(x, k, 9, false); return icCache[k] = 'url(' + c.toDataURL() + ')'; }
+const LL = (px, py, n) => [Math.atan(Math.sinh(Math.PI*(1 - 2*py/n)))*180/Math.PI, px/n*360 - 180];
+function placas(map, o){
+  if(!document.getElementById('mbpCss')){ const s = document.createElement('style'); s.id = 'mbpCss'; s.textContent = CSS; document.head.appendChild(s); }
+  const pane = map.getPane('placas') || map.createPane('placas'); pane.style.zIndex = 590; pane.style.pointerEvents = 'none';
+  const grupo = L.layerGroup(); let on = false, seq = 0, ult = null, tm = 0, vivos = new Map();
+  const itens = new Map();
+  /* lê um bloco uma vez e guarda só o que vira placa, em coordenadas do mundo (zoom 0 = 1) */
+  const lerBloco = (fonte, z, x, y) => {
+    const k = fonte + z + '/' + x + '/' + y; if(itens.has(k)) return itens.get(k);
+    if(itens.size > 40) itens.delete(itens.keys().next().value);
+    const p = visoes(fonte).tileCache.get({z, x, y}).then(d => {
+      const out = [], n = 2**z, W = p => [(x + p.x/512)/n, (y + p.y/512)/n];
+      if(fonte === 'base'){
+        for(const f of d.get('ruas') || []) if(f.props.n && TIPO[f.props.k] && TIPO[f.props.k] !== 'serv') for(const ls of f.geom){ const g = ls.map(W); out.push({t:'rua', n:f.props.n, g}); }
+        for(const f of d.get('onibus') || []){ const k = f.props.k; if(k === 'semaforo' || k === 'ponto' && o.semPontos || (o.ocultar || []).includes(f.props.n)) continue; out.push({t:'pt', k, n:f.props.n, p:W(f.geom[0][0]), pr:0}); }
+      } else for(const f of d.get('locais') || []) if(f.props.g === 1) out.push({t:'pt', k:f.props.k, n:f.props.n, p:W(f.geom[0][0]), pr:2});
+      return out;
+    });
+    itens.set(k, p); p.catch(() => itens.delete(k)); return p;
+  };
+  async function monta(){
+    if(!on) return; const me = ++seq, c = map.getCenter(), z = map.getZoom(), hd = (parseFloat(map.getContainer().style.getPropertyValue('--hd')) || 0)*Math.PI/180;
+    const C = [(c.lng + 180)/360, (1 - Math.asinh(Math.tan(c.lat*Math.PI/180))/Math.PI)/2], esc = 256*2**z;
+    /* alcance: mais à frente do que para trás */
+    const frente = 900/esc, lado = 420/esc, tras = 160/esc, ux = Math.sin(hd), uy = -Math.cos(hd);
+    const tela = p => { const dx = p[0] - C[0], dy = p[1] - C[1]; return [(dx*-uy + dy*ux)*esc, (dx*ux + dy*uy)*esc]; };   /* [direita, à frente] em pixels */
+    const vis = p => { const [a, b] = tela(p); return b < 900 && b > -160 && Math.abs(a) < 420 + b*.35; };
+    const R = Math.max(frente, lado, tras), ped = [];
+    for(const [f, zz] of [['base', 14], ['locais', 15]]){ const n = 2**zz; for(let x = Math.floor((C[0] - R)*n); x <= Math.floor((C[0] + R)*n); x++) for(let y = Math.floor((C[1] - R)*n); y <= Math.floor((C[1] + R)*n); y++) ped.push(lerBloco(f, zz, x, y).catch(() => [])); }
+    const todos = (await Promise.all(ped)).flat(); if(!on || me !== seq) return;
+    const cand = [], ruas = new Map();
+    for(const i of todos){
+      if(i.t === 'pt'){ if(vis(i.p)) cand.push({id:i.k + i.p, k:i.k, n:i.n, p:i.p, s:tela(i.p), pr:i.pr}); continue; }
+      /* nome da rua: no ponto visível mais perto do meio da tela à frente */
+      for(let j = 1; j < i.g.length; j++){ const a = i.g[j-1], b = i.g[j], L = Math.hypot(b[0] - a[0], b[1] - a[1])*esc, m = Math.max(1, Math.min(12, Math.ceil(L/60)));
+        for(let q = 0; q <= m; q++){ const p = [a[0] + (b[0] - a[0])*q/m, a[1] + (b[1] - a[1])*q/m]; if(!vis(p)) continue; const s = tela(p), d = Math.hypot(Math.abs(s[0]) - 110, (s[1] - 260)*.6); const r = ruas.get(i.n); if(!r || d < r.d) ruas.set(i.n, {d, p, s}); } }
+    }
+    /* a rua continua com a placa no mesmo lugar enquanto ele estiver à vista */
+    for(const [n, r] of ruas){ const v = vivos.get('rua' + n); const p = v && vis(v.p) && tela(v.p)[1] > 30 ? v.p : r.p; cand.push({id:'rua' + n, n, p, s:tela(p), pr:1}); }
+    cand.sort((a, b) => a.pr - b.pr || a.s[1] - b.s[1]);
+    const ocup = [], novo = new Map(), cos = .44;
+    for(const q of cand){
+      if(novo.size >= 26) break; if(novo.has(q.id)) continue;
+      const w = (q.n ? Math.min(150, q.n.length*7 + 16) : 22)/2, h = q.k ? (q.n ? 40 : 22) : 20, y = q.s[1]*cos;
+      let nome = !!q.n; const bate = (w, h) => ocup.some(o => Math.abs(o.x - q.s[0]) < o.w + w && y < o.y + o.h && y + h > o.y);
+      if(bate(w, h)){ if(!q.k || bate(12, 22)) continue; nome = false; }
+      ocup.push({x:q.s[0], y, w:nome ? w : 12, h:nome ? h : 22}); novo.set(q.id, {...q, nome});
+    }
+    for(const [id, v] of vivos) if(!novo.has(id) || novo.get(id).nome !== v.nome || novo.get(id).p !== v.p && novo.get(id).p.join() !== v.p.join()){ grupo.removeLayer(v.m); vivos.delete(id); }
+    for(const [id, q] of novo) if(!vivos.has(id)){
+      const el = document.createElement('div'); if(q.k){ const i = document.createElement('i'); i.style.background = icUrl(q.k) + ' center/contain'; el.appendChild(i); }
+      if(q.nome){ const s = document.createElement('span'), t = String(q.n); s.textContent = t.length > 26 ? t.slice(0, 25) + '…' : t; el.appendChild(s); }
+      const m = L.marker(LL(q.p[0], q.p[1], 1), {pane:'placas', interactive:false, keyboard:false, icon:L.divIcon({className:'mbp', html:el, iconSize:[0,0], iconAnchor:[0,0]})}); grupo.addLayer(m); vivos.set(id, {m, p:q.p, nome:q.nome});
+    }
+  }
+  const pede = () => { if(on && !tm) tm = setTimeout(() => { tm = 0; const c = map.getCenter(), z = map.getZoom(), h = map.getContainer().style.getPropertyValue('--hd'), u = ult; if(u && u.z === z && Math.abs(u.h - h) < 8 && map.distance(u.c, c) < 12) return; ult = {c, z, h}; monta(); }, 350); };
+  map.on('move zoomend', pede);
+  return {ligar(v){ v = !!v; if(v === on) return; on = v; ult = null; if(on){ grupo.addTo(map); pede(); } else { seq++; grupo.clearLayers(); vivos = new Map(); map.removeLayer(grupo); } }};
+}
+const vs = {}; function visoes(f){ return vs[f] || (vs[f] = P().sourcesToViews({url:fontes[f], maxDataZoom:f === 'base' ? 14 : 15}).get('')); }
+window.MapaBrasil = {abrir, camada, placas};
 })();
