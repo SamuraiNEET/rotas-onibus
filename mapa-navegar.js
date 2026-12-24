@@ -83,7 +83,8 @@ window.MapaNavegar = function(canvas, op){
     const area = (camada, cor) => { for(const f of d.get(camada) || []){ const c = cor(f.props.k); if(c) for(const g of f.geom) if(g.length > 2) bl.areas.push({cor:c, anel:comCaixa(Float32Array.from(g.map(P).flat()))}); } };
     area('areas', k => ['urbano','comercio','militar','escola','saude','verde','cemiterio','praca'].includes(k) && k); area('agua', () => 'agua'); await folga();
     area('terminais', k => ({patio:'patio', grama:'grama', plataforma:'plat', predio:'predio'})[k]);
-    for(const f of d.get('onibus') || []){ const k = f.props.k; if(k === 'pedagio' || k === 'ponto' && op.semPontos) continue; const [a, b] = P(f.geom[0][0]); bl.pts.push({id:k + a.toFixed(1) + b.toFixed(1), tipo:k, k, n:f.props.n, x:a, y:b}); }
+    for(const f of d.get('onibus') || []){ const k = f.props.k; if(k === 'pedagio' || k === 'ponto' && op.semPontos) continue; const [a, b] = P(f.geom[0][0]); bl.pts.push({id:k + a.toFixed(1) + b.toFixed(1), tipo:k, k, n:f.props.n, x:a, y:b, ...(k === 'ponto' && {ox:a, oy:b})}); }
+    if(bl.eixos.length) calcada(bl.pts.filter(p => p.ox !== undefined), [bl]);
     bl.pronto = true; if(ro){ ro.faltaNome = 0; topologia(); calcada(); for(const p of proprios) marcas.delete(p.id); }
   }
   function pedeBlocos(px, py, raio){
@@ -113,12 +114,23 @@ window.MapaNavegar = function(canvas, op){
     desv = ex.desvios.filter(g => g.length > 1).flatMap(g => fita(parte(g.map(p => [X(p[1]), Y(p[0])]), 60), 1.7, 12, 1)); calcada();
   }
   let proprios = [];
-  /* ponto de ônibus fica a 1 m do meio-fio, do lado da rua em que foi marcado (a mesma regra de gerador/pontos.py) */
-  function calcada(){
-    for(const p of proprios){ if(p.ox === undefined) continue; let m = 45, a = null;
-      for(const b of blocos.values()) if(b.pronto && b.eixos) for(const e of b.eixos){ if(e.tp === 'serv' || Math.hypot(e.caixa.cx-p.ox, e.caixa.cy-p.oy) > e.caixa.r+m) continue;
-        for(let j = 1; j < e.ls.length; j++){ const u = e.ls[j-1], v = e.ls[j], vx = v[0]-u[0], vy = v[1]-u[1], L = Math.hypot(vx, vy); if(L < .01) continue; const t = lim(((p.ox-u[0])*vx+(p.oy-u[1])*vy)/(L*L), 0, 1), qx = u[0]+vx*t, qy = u[1]+vy*t, s = Math.hypot(qx-p.ox, qy-p.oy); if(s < m){ m = s; const lado = ((p.ox-qx)*-vy + (p.oy-qy)*vx) > 0 ? 1 : -1, k = lado*(e.m+1)/L; a = [qx-vy*k, qy+vx*k]; } } }
-      if(a){ p.x = a[0]; p.y = a[1]; } }
+  /* ponto de ônibus fica a 1 m do meio-fio, do lado da rua em que foi marcado; em avenida de pistas separadas, o que caiu do lado do canteiro vai para a direita da pista (a mesma regra de gerador/pontos.py) */
+  function calcada(lista = proprios, bls = [...blocos.values()].filter(b => b.pronto && b.eixos)){
+    if(!lista.length) return; const eixos = []; for(const b of bls) for(const e of b.eixos) if(e.tp !== 'serv') eixos.push(e);
+    for(const p of lista){ if(p.ox === undefined) continue; let m = 45, a = null;
+      for(const e of eixos){ if(Math.hypot(e.caixa.cx-p.ox, e.caixa.cy-p.oy) > e.caixa.r+m) continue;
+        for(let j = 1; j < e.ls.length; j++){ const u = e.ls[j-1], v = e.ls[j], vx = v[0]-u[0], vy = v[1]-u[1], L = Math.hypot(vx, vy); if(L < .01) continue; const t = lim(((p.ox-u[0])*vx+(p.oy-u[1])*vy)/(L*L), 0, 1), x = u[0]+vx*t, y = u[1]+vy*t, s = Math.hypot(x-p.ox, y-p.oy); if(s < m){ m = s; a = {e, x, y, dx:vx/L, dy:vy/L}; } } }
+      if(!a) continue; let lado = (p.ox-a.x)*-a.dy + (p.oy-a.y)*a.dx > 0 ? 1 : -1; if(lado === a.e.o && canteiro(a, eixos)) lado = -lado;
+      const k = lado*(a.e.m+1); p.x = a.x-a.dy*k; p.y = a.y+a.dx*k; }
+  }
+  /* há, à esquerda desta pista, outra da mesma avenida em sentido contrário? nomes diferentes só valem até 25 m */
+  function canteiro(a, eixos){
+    const o = a.e.o, nx = -a.dy*o, ny = a.dx*o;
+    return eixos.some(e => { if(!e.o || e === a.e || Math.hypot(e.caixa.cx-a.x, e.caixa.cy-a.y) > e.caixa.r+70) return false;
+      for(let j = 1; j < e.ls.length; j++){ const u = e.ls[j-1], vx = e.ls[j][0]-u[0], vy = e.ls[j][1]-u[1], L = Math.hypot(vx, vy); if(L < .01 || (vx*a.dx+vy*a.dy)/L*e.o*o > -.8) continue;
+        const det = vx*ny - vy*nx, ux = u[0]-a.x, uy = u[1]-a.y, r = (vx*uy - vy*ux)/det, t = (nx*uy - ny*ux)/det;   /* cruzamento do raio com o trecho */
+        if(t >= 0 && t <= 1 && r > 1 && r < (e.n && e.n === a.e.n ? 70 : e.tp === a.e.tp ? 25 : 0)) return true; }
+      return false; });
   }
   /* duas curvas seguidas para o mesmo lado, que somam meia-volta, são um retorno */
   function curvas(cs){
@@ -369,7 +381,7 @@ window.MapaNavegar = function(canvas, op){
 
   vivos.add(o => { op.reta = o.reta; op.curva = o.curva; });
 
-  return {rota, posicao, sinal,
+  return {rota, posicao, sinal, get pontos(){ return proprios.map(p => ({x:p.x, y:p.y, ox:p.ox, oy:p.oy, lat:p.y/KY + LAT0, lng:p.x/KX + LNG0})); },
     norte(v){ cam.norte = !!v; }, extras(o){ Object.assign(ex, o); for(const p of proprios) marcas.delete(p.id); if(ro) prontos(); }, opcoes(o){ Object.assign(op, o); }, mede:() => { if(ligado) refaz(); }, get ligado(){ return ligado; },
     estado, cobertura, zoomPara, get zoomAlvo(){ return cam.alvoZ; },
     noite(v){ noite = !!v; T = noite ? NOITE : DIA; },
