@@ -33,3 +33,9 @@ match /suggestions/{id} {
 
 ## Créditos
 `models/onibus-byd.glb` é baseado em ["Torino BYD"](https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7), de [lael.eugenio](https://sketchfab.com/lael.eugenio), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modificado: simplificado, sem interior nem logos, com cores trocáveis, vidros escuros e LEDs. O arquivo segue a mesma licença.
+
+`models/moto-r1.glb` é baseado em ["&#91;XYZ School&#93; Course work Yamaha YZF-R1 Draft"](https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab), de [F1re_L1ne](https://sketchfab.com/mironovstas55), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modificado: simplificado, só o exterior, sem logos, com cores trocáveis, vidros escuros e LEDs. O arquivo segue a mesma licença.
+
+`models/carro-gtr50.glb` é baseado em ["Nissan Gtr-50"](https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573), de [LagzDesign](https://sketchfab.com/LagzDesign), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modificado: simplificado, só o exterior, sem logos, com cores trocáveis, vidros escuros e LEDs. O arquivo segue a mesma licença.
+
+`models/carreta-daf.glb` é baseado em ["low poly DAF xf105"](https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f), de [Alvin.Woodly](https://sketchfab.com/Alvin.Woodly), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modificado: simplificado, só o exterior, sem logos, com cores trocáveis, vidros escuros e LEDs. O arquivo segue a mesma licença.
