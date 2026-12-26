@@ -3,7 +3,7 @@
   const LANGS = [{id:'pt', s:'PT-BR', n:'Português (Brasil)', tag:'pt-BR'}, {id:'es', s:'ES', n:'Español', tag:'es-ES'}];
   const ES = {
     'Rotas de ônibus':'Rutas de autobús',
-    '⚠️ Via molhada':'⚠️ Vía mojada', '⚠️ Via molhada e pouca visualização.':'⚠️ Vía mojada y poca visibilidad.', 'Redobrar a ATENÇÃO':'Redoblar la ATENCIÓN', 'Via molhada. Redobre a atenção.':'Vía mojada. Redoble la atención.', 'Clima':'Clima',
+    '⚠️ Pista molhada':'⚠️ Calzada mojada', 'Clima:':'Clima:', 'Temporal':'Tormenta', 'Chuva forte':'Lluvia fuerte', 'Chuva fraca':'Lluvia débil', 'Garoa':'Llovizna', 'Neblina':'Niebla', 'Nublado':'Nublado', 'Parcialmente nublado':'Parcialmente nublado', 'Poucas nuvens':'Pocas nubes', 'Céu limpo':'Cielo despejado', 'Sem chuva por 2 horas':'Sin lluvia por 2 horas', '⚠️ Via molhada':'⚠️ Vía mojada', '⚠️ Via molhada e pouca visualização.':'⚠️ Vía mojada y poca visibilidad.', 'Redobrar a ATENÇÃO':'Redoblar la ATENCIÓN', 'Via molhada. Redobre a atenção.':'Vía mojada. Redoble la atención.', 'Clima':'Clima',
     'Minhas linhas':'Mis líneas', 'Linhas':'Líneas', 'Linha':'Línea', 'Gravar':'Grabar', '+ Nova':'+ Nueva', 'Nova linha':'Nueva línea',
     'Seguir':'Seguir', 'Voltar':'Volver', 'Cancelar':'Cancelar', 'Salvar':'Guardar', 'Editar':'Editar', 'Editar linha':'Editar línea',
     'Duplicar':'Duplicar', 'Excluir':'Eliminar', 'Apagar':'Borrar', 'Apagar?':'¿Borrar?', 'Limpar':'Limpiar', 'Desfazer':'Deshacer',
@@ -12,9 +12,9 @@
     'Adicionar linha':'Agregar línea', '+ Adicionar trajeto':'+ Agregar trayecto', 'Publicar em Linhas':'Publicar en Líneas',
     'Carregar mais linhas':'Cargar más líneas', 'Substituir pela minha cópia':'Reemplazar por mi copia', 'Confirmar?':'¿Confirmar?',
     'Dia e Noite Automático':'Día y Noche Automático', 'Farol':'Faros', 'Posição':'Posición', 'Ângulo na navegação':'Ángulo en la navegación', 'Reta':'Recta', 'Curva':'Curva', 'Voltar ao recomendado':'Volver a lo recomendado', 'Ícone':'Icono', 'Ícone do mapa':'Icono del mapa',
-    'Paleta de cor':'Paleta de color', 'Cores (corpo e detalhe)':'Colores (cuerpo y detalle)', 'Cor do corpo':'Color del cuerpo', 'Cor do detalhe':'Color del detalle',
+    'Paleta de cor':'Paleta de color', 'Cores (corpo e detalhe)':'Colores (cuerpo y detalle)', 'Cor do corpo':'Color del cuerpo', 'Cor do detalhe':'Color del detalle', 'Outra cor para o corpo':'Otro color para el cuerpo', 'Outra cor para o detalhe':'Otro color para el detalle', 'Azul':'Azul', 'Amarelo':'Amarillo', 'Vermelho-tijolo':'Rojo ladrillo', 'Verde':'Verde', 'Vermelho-puro':'Rojo puro', 'Rosa-claro':'Rosa claro', 'Cinza':'Gris', 'Rosa-magenta':'Rosa magenta', 'Azul-claro':'Azul claro', 'Branco':'Blanco', 'Preto':'Negro',
     'Esquerda':'Izquierda', 'Centro':'Centro', 'Direita':'Derecha', 'Automático':'Automático', 'Nenhuma':'Ninguna',
-    'Salvar backup':'Guardar copia de seguridad', 'Importar backup':'Importar copia de seguridad', 'Trocar e-mail':'Cambiar correo', 'Trocar senha':'Cambiar contraseña',
+    'Salvar backup':'Guardar copia de seguridad', 'Importar backup':'Importar copia de seguridad', 'Ônibus 3D:':'Autobús 3D:', 'Moto 3D:':'Moto 3D:', 'Carro 3D:':'Coche 3D:', 'Caminhão 3D:':'Camión 3D:', 'modificado':'modificado', 'Trocar e-mail':'Cambiar correo', 'Trocar senha':'Cambiar contraseña',
     'Trocar foto':'Cambiar foto', 'Foto do perfil':'Foto de perfil', 'Criar conta':'Crear cuenta', 'Esqueci a senha':'Olvidé mi contraseña', 'Enviar link':'Enviar enlace',
     'Sincronizado como':'Sincronizado como', 'Sincronizar PC e celular.':'Sincroniza PC y celular.', 'Sincronização: conectando…':'Sincronización: conectando…',
     'Senha (mínimo 6 caracteres)':'Contraseña (mínimo 6 caracteres)', 'Senha atual':'Contraseña actual', 'Novo e-mail':'Correo nuevo', 'E-mail':'Correo',
@@ -104,6 +104,7 @@
   };
   const RULES = [
     [/^Versão (\d+)$/, 'Versión $1'],
+    [/^Chuva em (\d+) min$/, 'Lluvia en $1 min'], [/^Chuva forte em (\d+) min$/, 'Lluvia fuerte en $1 min'], [/^A chuva para em (\d+) min$/, 'La lluvia para en $1 min'],
     [/^Linha (.+)$/, 'Línea $1'],
     [/^Seguir (.+)$/, 'Seguir $1'],
     [/^(\d+) trajeto\(s\) · (\d+) ponto\(s\)$/, '$1 trayecto(s) · $2 punto(s)'],
