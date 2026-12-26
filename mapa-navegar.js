@@ -163,7 +163,7 @@ window.MapaNavegar = function(canvas, op){
       const dist = i => { let m = 99; for(let k = 0; k < a.length; k++){ const p = a[k], q = a[(k+1)%a.length], vx = q[0]-p[0], vy = q[1]-p[1], t = lim(((ro.x[i]-p[0])*vx+(ro.y[i]-p[1])*vy)/(vx*vx+vy*vy || 1), 0, 1); m = Math.min(m, Math.hypot(p[0]+vx*t-ro.x[i], p[1]+vy*t-ro.y[i])); } return m; };
       const cand = [...new Set(a.flatMap(p => perto(p, 12)))].sort((x, y) => x-y); let g = []; const grupos = []; for(const i of cand){ if(g.length && i - g[g.length-1] > 90){ grupos.push(g); g = []; } g.push(i); } if(g.length) grupos.push(g);
       for(const gr of grupos){ let de = -1, ate = -1; for(let i = Math.max(0, gr[0]-30); i <= Math.min(ro.n-1, gr[gr.length-1]+30); i++) if(dist(i) < 4.5){ if(de < 0) de = i; ate = i; } if(de < 0 || ate - de < 12) continue;
-        const v = new Set(); for(const p of a){ const nb = nos.get(chave(p)); if(!nb) continue; if(!saidas(nb).some(x => x[0].tp !== 'serv' && !a.some(q => q === x[0].ls[x[1]+x[2]] || chave(q) === chave(x[0].ls[x[1]+x[2]])))) continue; const i = perto(p, 12).find(i => i > de+5 && i <= ate+9); if(i !== undefined) v.add(Math.round(i/7)); }
+        const v = new Set(); for(const p of a){ const nb = nos.get(chave(p)); if(!nb) continue; if(!saidas(nb).some(x => x[0].tp !== 'serv' && !a.some(q => q === x[0].ls[x[1]+x[2]] || chave(q) === chave(x[0].ls[x[1]+x[2]])))) continue; const i = perto(p, 7).find(i => i > de+5 && i <= ate+9); if(i !== undefined) v.add(Math.round(i/7)); }
         novos.push({tipo:'rotatoria', de, ate, g:giro(ro.h[Math.max(0, de-22)], ro.h[Math.min(ro.n-1, ate+22)]), f:1, saida:Math.max(1, v.size)}); }
     }
     for(const n of nos.values()){ const sd = saidas(n); if(sd.length < 2) continue;
