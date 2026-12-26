@@ -21,7 +21,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;color-scheme:dark}
 #stage{touch-action:none;position:absolute;inset:0;overflow:hidden;background:#f3f1ec;isolation:isolate;perspective:760px;perspective-origin:50% 62%}
-#map{position:absolute;inset:0;background:#f3f1ec}body.night #stage,body.night #map{background:#172230}   /* cor do chão: o pedaço que ainda não carregou não aparece preto */
+#map{position:absolute;inset:0;background:#f3f1ec}body.night #stage,body.night #map{background:#172230}#stage,#map,body.night #stage,body.night #map{background:color-mix(in srgb,#172230 calc(var(--dn,0)*100%),#f3f1ec)}   /* cor do chão: o pedaço que ainda não carregou não aparece preto */
 #stage.rot #map{inset:auto;width:var(--pw,250%);height:var(--ph,380%);left:var(--pl,-75%);top:var(--pt,-132%);transform-origin:50% 50%;transform:rotate(var(--rot,0deg));transition:transform 1.1s cubic-bezier(.25,.1,.25,1)}
 #stage.rot.tilt #map{transform:rotateX(var(--tilt,64deg)) rotate(var(--rot,0deg))}
 #sky{position:absolute;inset:0;display:none;pointer-events:none;overflow:hidden;background:linear-gradient(#4f9bea 0%,#8cc4f5 34%,#d4eaff 44%)}
@@ -385,11 +385,12 @@ body[data-view=nav] #wxRow{right:10px;top:var(--wxTop,120px)}
 #wxL{display:flex;align-items:center;min-width:0;max-width:calc(100% - 66px);border-radius:24px;background:#0f1722d9;color:#e8f0ff;box-shadow:0 3px 12px rgba(0,0,0,.45);transition:background .6s,color .6s}
 #wxL[hidden],#spd[hidden]{display:none}
 #wxIco{flex:none;width:44px;height:44px;font-size:24px;display:grid;place-items:center}
-#wxMsg{max-width:0;overflow:hidden;font-weight:700;font-size:13px;line-height:1.15;transition:max-width .8s ease,padding .8s ease;padding-right:0}
-#wxMsg.on{max-width:200px;padding-right:16px}
+#wxT{flex:none;font:700 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding-right:14px}#wxT:empty{display:none}
+#wxMsg{max-width:0;max-height:44px;overflow:hidden;font-size:13px;line-height:1.2;white-space:nowrap;transition:max-width .8s ease,padding .8s ease;padding-right:0}#wxMsg b,#wxMsg span{display:block;overflow:hidden;text-overflow:ellipsis}#wxMsg b{font-size:14px}#wxMsg span:empty{display:none}
+#wxMsg.on{max-width:230px;padding-right:16px}
 body.rain1 #wxL{background:#a8dcff;color:#06304f}body.rain2 #wxL{background:#2a67ad;color:#fff}
-#spd{flex:none;width:52px;height:52px;border-radius:50%;background:#fff;border:6px solid #d62828;color:#111;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.5);animation:spdin .6s ease}
-#spd b{font:800 19px/1 system-ui,sans-serif}
+#spd{flex:none;margin-left:auto;width:58px;height:58px;border-radius:50%;background:#fff;border:6px solid #d62828;color:#111;display:grid;place-items:center;place-content:center;box-shadow:0 3px 12px rgba(0,0,0,.5);animation:spdin .6s ease}
+#spd b{font:800 20px/1 system-ui,sans-serif}#spd small{font:700 9px/1 system-ui,sans-serif;margin-top:1px}
 @keyframes spdin{from{transform:translateX(80px);opacity:0}to{transform:none;opacity:1}}
 body.rain.night .beams.v2 .tail::before{content:"";position:absolute;left:calc(var(--vw,20px)*-1.1);top:-2px;width:calc(var(--vw,20px)*2.2);height:calc(var(--vw,20px)*2.6);background:radial-gradient(ellipse at 50% 0,rgba(0,0,0,.5),rgba(0,0,0,.25) 45%,rgba(0,0,0,0) 72%);pointer-events:none}
 body.rain.night .beams.v2 .tail::after{content:"";position:absolute;left:calc(var(--vw,20px)*-.8);top:-1px;width:calc(var(--vw,20px)*1.6);height:calc(var(--vw,20px)*1.1);background:radial-gradient(ellipse at 50% 0,rgba(255,40,40,.2),rgba(255,40,40,0) 70%);pointer-events:none}
@@ -473,7 +474,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   <div class="arrow" id="hArrow">↑</div>
   <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div></div>
 </div>
-<div id="wxRow"><div id="wxL" hidden><span id="wxIco" aria-hidden="true"></span><span id="wxMsg"></span></div><div id="spd" hidden role="img"><b></b></div></div>
+<div id="wxRow"><div id="wxL" hidden><span id="wxIco" aria-hidden="true"></span><span id="wxT"></span><div id="wxMsg"><b></b><span></span></div></div><div id="spd" hidden role="img"><b></b><small>km/h</small></div></div>
 <canvas id="rain" aria-hidden="true"></canvas>
 <canvas id="rain3" aria-hidden="true"></canvas>
 <canvas id="veh3d" aria-hidden="true"></canvas>
@@ -502,6 +503,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <script src="lib/protomaps-leaflet.js"></script>
 <script src="mapa-brasil.js"></script>
 <script src="mapa-navegar.js"></script>
+<script src="clima.js"></script>
 <script src="firebase-config.js"></script>
 <script src="i18n.js"></script>
 <script>
@@ -710,10 +712,10 @@ function tilesDN(dn){
   else { if(!has(osm)) osm.addTo(map); if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(dn); }
 }
 /* mapa próprio do Brasil (mapa-brasil.js). Se ele não estiver no ar, continua no mapa do OpenStreetMap */
-const MAPA_URL = '../mapa-brasil/'; let placas = null;
+const MAPA_URL = '../mapa-brasil/'; let placas = null, osmMeu = false;
 function mapaInclina(on){ if(!placas) return; [osm, osmD].forEach(l => l.inclinar(on)); placas.ligar(on); }
 MapaBrasil.abrir(MAPA_URL).then(ok => {
-  if(!ok) return;
+  if(!ok) return; osmMeu = true;
   /* estes terminais já têm o marcador próprio do app */
   const ocultar = ['Bandeirantes','Aero Rancho','Moreninha','Guaicurus','Morenão','Hércules Maymone','Júlio de Castilho','General Osório','Nova Bahia'].map(n => 'Terminal ' + n);
   const velhos = [osm, osmD], op = {ocultar, semPontos:stopsLib.length > 1000, maxZoom:22, keepBuffer:3, updateWhenIdle:false, updateInterval:120, updateWhenZooming:false};
@@ -751,7 +753,7 @@ function motorLivre(primeira){
 function motorPontos(){ if(motor && nav) motor.extras({pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : []}); }
 function motorLiga(on){
   if(!motor) return false; on = !!(on && (nav || fg.f3));
-  if(on){ if(!motor.ligado){ motor.noite(DN >= .5); motor.zoomPara(Math.max(nav ? 17.5 : 19, Math.min(22, (nav ? nav.userZoom : map.getZoom()) || 19.5))); } motor.norte(!!nav && nav.mode==='n3d'); }
+  if(on){ if(!motor.ligado){ motor.noite(DN); motor.zoomPara(Math.max(nav ? 17.5 : 19, Math.min(22, (nav ? nav.userZoom : map.getZoom()) || 19.5))); } motor.norte(!!nav && nav.mode==='n3d'); }
   $('#stage').classList.toggle('motor', on); motor.ligar(on); if(!on){ $('#navVeh').replaceChildren(); applyMeIcon(); } return on;
 }
 /* a cada quadro: veículo escolhido no Perfil no lugar certo da tela, e curvas novas no aviso de cima */
@@ -772,7 +774,7 @@ function motorPassos(e){
 function applyTiles(){
   DN = dnNow(); const night = DN >= .5;
   document.documentElement.style.setProperty('--dn', DN.toFixed(3)); tilesDN(DN);
-  document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode); try{ if(nav) applyHeading(); }catch(e){} if(motor) motor.noite(night);
+  document.body.classList.toggle('dark-map', night); document.body.classList.toggle('night', night); pref.set('tmode', tmode); try{ if(nav) applyHeading(); }catch(e){} if(motor) motor.noite(DN);
   /* sombra dos veículos: só de dia e com o sol acima do horizonte; direção e tamanho seguem a hora */
   const [alt, az] = sunPos(new Date(), -20.4697, -54.6201), sun = !night && alt > 0.5 && !wxLvl, rt = document.documentElement.style;
   document.body.classList.toggle('sun', sun);
@@ -787,8 +789,8 @@ function applyTiles(){
     : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6" fill="#ffc233" stroke="#ffc233"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7" stroke="#ffc233"/></svg>';
         tb.setAttribute('aria-label', night ? 'Mapa à noite. Toque para trocar dia e noite' : 'Mapa de dia. Toque para trocar dia e noite'); }
 }
-applyTiles(); setInterval(applyTiles, 60000);
-$('#bTiles').onclick = () => { tmode = tmode==='auto' ? 'day' : tmode==='day' ? 'night' : 'auto'; applyTiles(); toast('Mapa: ' + (tmode==='auto' ? 'automático (' + (isNightCG() ? 'noite' : 'dia') + ')' : tmode==='day' ? 'sempre dia' : 'sempre noite')); };
+applyTiles(); setInterval(applyTiles, 60000); setInterval(() => { if(!document.hidden && Math.abs(dnNow() - DN) > .002) applyTiles(); }, 5000);   /* no anoitecer e no amanhecer, em passos pequenos */
+$('#bTiles').onclick = () => { tmode = tmode==='auto' ? 'day' : tmode==='day' ? 'night' : 'auto'; applyTiles(); toast('Mapa: ' + (tmode==='auto' ? 'automático (' + (DN >= .5 ? 'noite' : 'dia') + ')' : tmode==='day' ? 'sempre dia' : 'sempre noite')); };
 function fabState(){
   const cl = pref.get('clima','1')==='1', k = vehKind(), fOk = !(k==='dot' || k==='arrow'), fo = fOk && pref.get('farol','1')==='1';
   $('#bClima').classList.toggle('off', !cl); $('#bFarol').classList.toggle('off', !fo);
@@ -1891,7 +1893,7 @@ function startNav(r, quiet, combo){
   setHud('↑', fmtDist(nav.total), 'Siga a linha no mapa', r.name);
   map.fitBounds(L.latLngBounds(g), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, 260], animate:false});
   $('#bCompass').hidden = false;
-  motorRota(); renderNav();
+  motorRota(); renderNav(); wxUi(); setTimeout(wxLegenda, 1500);
   if(!quiet) say('Navegação iniciada. ' + r.name);
   const ws = wantSim; wantSim = false;
   if(ws && simOk() && !quiet){ simStart(); onPos({sim:true, coords:{latitude:SIM.lat, longitude:SIM.lng, accuracy:3, heading:SIM.hd, speed:0}}); }
@@ -1901,7 +1903,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdShow(); map.setMinZoom(0);
+  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdMud = {v:null, n:0}; spdShow(); wxUi(); map.setMinZoom(0);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -2758,7 +2760,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '187';
+const APP_VER = '188';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2768,7 +2770,7 @@ async function updateApp(){
   location.reload();
 }
 $('#amUp').onclick = updateApp;
-function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
@@ -3060,57 +3062,64 @@ function applyRemote(kind, snap){
 }
 window.addEventListener('online', syncPush);
 
-/* ========== clima: chuva fraca/forte (Open-Meteo, centro de Campo Grande; não envia a sua posição) ========== */
-const WX_MSG = [null, '⚠️ Pista molhada', '⚠️ Pista molhada e baixa visualização'];
-let wxReal = 0, wxForce = null, wxCloud = false;
-function wxClassify(precip, code){
-  const strongCode = [65,67,82,95,96,99].includes(code), anyCode = (code>=51 && code<=67) || (code>=80 && code<=82) || code>=95;
-  if(strongCode || precip >= 2.5) return 2;
-  if(anyCode || precip >= 0.2) return 1;
-  return 0;
-}
+/* ========== clima da sua posição (clima.js; fonte: Open-Meteo) ========== */
+let wxForce = null, wxDados = null, wxAgora = null, wxUlt = null;   /* wxUlt: o tempo que a última legenda mostrou */
 function setWx(l){
   const was = wxLvl; wxLvl = pref.get('clima','1')==='1' ? l : 0;
   const b = document.body; b.classList.toggle('rain', wxLvl>0); b.classList.toggle('rain1', wxLvl===1); b.classList.toggle('rain2', wxLvl===2);
-  wxUi(wxLvl!==was);
   if(wxLvl!==was){ applyTiles(); rainSet(wxLvl); if(wxLvl>was && nav && !wxSaid()) say('Via molhada. Redobre a atenção.'); }
 }
-/* aviso do clima: só um ícone; de vez em quando a mensagem abre da esquerda para a direita */
-let wxMsgT = 0, wxCycT = 0;
-function wxUi(changed){
-  const cl = document.body.classList.contains('cloudy'), row = $('#wxL'), ico = $('#wxIco'), msg = $('#wxMsg');
-  row.hidden = !(wxLvl || cl); ico.textContent = wxLvl===2 ? '🌧️' : wxLvl===1 ? '🌦️' : '🌥️';
-  msg.textContent = WX_MSG[wxLvl] || ''; msg.classList.remove('on'); clearTimeout(wxMsgT); clearInterval(wxCycT);
-  if(!wxLvl) return;
-  const show = () => { msg.classList.add('on'); clearTimeout(wxMsgT); wxMsgT = setTimeout(() => msg.classList.remove('on'), 7000); };
-  setTimeout(show, 600); wxCycT = setInterval(show, 45000);
+/* aviso do clima: ícone e temperatura, sempre visíveis na navegação (fora dela, só com chuva ou céu fechado).
+   A legenda abre da esquerda para a direita a cada 5 minutos, e na hora quando o tempo muda de forma drástica */
+let wxMsgT = 0;
+function wxUi(){
+  const row = $('#wxL'), o = wxAgora; row.hidden = !(o && pref.get('clima','1')==='1' && (nav || wxLvl || document.body.classList.contains('cloudy'))); if(row.hidden) return;
+  const [ico, txt] = Clima.texto(o, sunAlt(new Date(), me ? me.lat : -20.4697, me ? me.lng : -54.6201) < -.8), poe = (el, t) => { if(el.dataset.t !== t){ el.dataset.t = t; el.textContent = t; } };
+  poe($('#wxIco'), ico); poe($('#wxT'), o.temp==null ? '' : o.temp + '°'); poe($('#wxMsg b'), txt); poe($('#wxMsg span'), o.depois || (o.nivel ? '⚠️ Pista molhada' : ''));
 }
+function wxLegenda(){ if($('#wxL').hidden || !wxAgora) return; wxUlt = wxAgora; const m = $('#wxMsg'); m.classList.add('on'); clearTimeout(wxMsgT); wxMsgT = setTimeout(() => m.classList.remove('on'), 9000); }
 let wxSaidAt = 0; const wxSaid = () => { const n = Date.now(); if(n - wxSaidAt < 600000) return true; wxSaidAt = n; return false; };
 let wxAt = null, wxTs = 0;
 async function wxFetch(){
   const lat = me ? me.lat : -20.4697, lng = me ? me.lng : -54.6201; wxAt = {lat, lng}; wxTs = Date.now();
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
-  try{
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lng.toFixed(3) + '&current=precipitation,weather_code,cloud_cover&timezone=auto', {signal:ctl.signal});
-    if(!r.ok) return; const j = await r.json(), c = j.current || {};
-    wxReal = wxClassify(+c.precipitation || 0, +c.weather_code || 0);
-    wxCloud = (+c.cloud_cover || 0) >= 70 || +c.weather_code >= 3 && +c.weather_code <= 48;
-  }catch(e){} finally { clearTimeout(tm); }
+  try{ const r = await fetch(Clima.url(lat, lng), {signal:ctl.signal}); if(r.ok) wxDados = Clima.ler(await r.json()) || wxDados; }catch(e){} finally { clearTimeout(tm); }   /* sem internet: segue com a previsão já guardada, até ela vencer */
 }
-async function wxCheck(noFetch){ if(wxForce===null && !noFetch && pref.get('clima','1')==='1') await wxFetch(); document.body.classList.toggle('cloudy', pref.get('clima','1')==='1' && wxCloud); wxUi(false); setWx(wxForce!==null ? wxForce : wxReal); }
+/* confere a previsão guardada com o relógio: a chuva prevista entra no aviso na hora em que começa */
+function wxPasso(){
+  const on = pref.get('clima','1')==='1'; wxAgora = wxForce!==null ? {nivel:wxForce, cod:[0,61,65][wxForce], temp:wxAgora ? wxAgora.temp : null, nuvens:0, depois:''} : Clima.em(wxDados, Date.now());
+  document.body.classList.toggle('cloudy', on && !!wxAgora && (wxAgora.nuvens >= 70 || wxAgora.cod >= 3 && wxAgora.cod <= 48));
+  setWx(wxAgora ? wxAgora.nivel : 0); wxUi(); if(Clima.drastica(wxUlt, wxAgora)) wxLegenda();
+}
+async function wxCheck(noFetch){ if(wxForce===null && !noFetch && pref.get('clima','1')==='1') await wxFetch(); wxPasso(); if(!noFetch) wxLegenda(); }
 { const q = new URLSearchParams(location.search).get('clima'); if(q) wxForce = {fraca:1, forte:2, off:0}[q] ?? null; }
-window.setWxTest = l => { wxForce = l; setWx(l); };
+window.setWxTest = l => { wxForce = l; wxPasso(); };
+setInterval(() => { if(!document.hidden) wxPasso(); }, 10000);
 setInterval(() => { if(!document.hidden) wxCheck(); }, 300000);
 /* o clima segue o GPS: ao andar mais de ~3 km (de bairro em bairro/cidade em cidade) busca de novo o tempo daquele lugar */
 function wxMoved(){ if(!me || document.hidden || wxForce!==null || pref.get('clima','1')!=='1') return; const far = !wxAt || hav([me.lat, me.lng], [wxAt.lat, wxAt.lng]) > 3000; if(far && Date.now() - wxTs > 60000) wxCheck(); }
 setInterval(wxMoved, 20000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) wxCheck(); });
 
-/* velocidade máxima da via (OpenStreetMap), só na navegação */
+/* velocidade máxima da via, só na navegação. Vem do próprio mapa, sem precisar de internet onde ele já foi visto; via sem limite no mapa fica sem placa */
 let spdAt = null, spdTs = 0, spdVal = null;
 function spdShow(){ const b = $('#spd'); if(!b) return; const on = !!(nav && spdVal); b.hidden = !on; if(on){ b.querySelector('b').textContent = spdVal; b.setAttribute('aria-label', 'Velocidade máxima da via: ' + spdVal + ' quilômetros por hora'); } }
+let spdMud = {v:null, n:0}, spdOc = false;
 async function spdUpdate(){
-  if(!nav || !me || document.hidden){ spdShow(); return; }
+  if(!nav || !me){ spdShow(); return; } if(document.hidden || spdOc) return;
+  if(!osmMeu){ spdOsm(); return; }
+  spdOc = true;
+  try{
+    /* o rumo sai da linha que está sendo seguida; fora dela, do GPS */
+    const g = nav.route.geometry, i = Math.min(g.length-2, nav.idx || 0), rumo = nav.started && !nav.off ? bearing(g[i], g[i+1]) : me.heading!=null && !isNaN(me.heading) && (me.speed||0) > 1.5 ? me.heading : NaN;
+    const q = await MapaBrasil.velocidade(me.lat, me.lng, rumo), v = q ? q.v : null;
+    /* só troca depois de duas leituras iguais: um erro do GPS no cruzamento não faz a placa piscar */
+    if(v===spdMud.v) spdMud.n++; else spdMud = {v, n:1}; if(spdMud.n >= 2) spdVal = v;
+  }catch(e){} finally { spdOc = false; }
+  spdShow();
+}
+/* reserva, quando o mapa próprio não está no ar: consulta o OpenStreetMap */
+async function spdOsm(){
   if(spdAt && hav([me.lat, me.lng], [spdAt.lat, spdAt.lng]) < 40 && Date.now() - spdTs < 60000){ spdShow(); return; }
   if(Date.now() - spdTs < 6000) return; spdAt = {lat:me.lat, lng:me.lng}; spdTs = Date.now();
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 7000);
@@ -3123,7 +3132,7 @@ async function spdUpdate(){
   }catch(e){} finally { clearTimeout(tm); }
   spdShow();
 }
-setInterval(spdUpdate, 3000);
+setInterval(spdUpdate, 1000);
 /* chuva caindo no mapa (de dia e de noite) */
 const rc2 = $('#rain'), rx = rc2.getContext('2d'); let drops = [], rainRaf = 0, rainLvl = 0, rainT = 0;
 function rainSize(){ const d = devicePixelRatio || 1; rc2.width = Math.round(innerWidth*d); rc2.height = Math.round(innerHeight*d); rx.setTransform(d,0,0,d,0,0); }

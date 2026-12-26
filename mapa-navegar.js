@@ -21,7 +21,10 @@ function angulos(v){
 window.MapaNavegar = function(canvas, op){
   op = Object.assign(angulos(), { zoom:19.5, zoomMin:17.5, zoomMax:22, nomeAFrente:10, veiculo:true}, op);   /* centro: altura do veículo na tela (0 a 1); veiculo:false quando a página desenha o próprio veículo */
   const ctx = canvas.getContext('2d', {alpha:false});
-  let W = 0, H = 0, dpr = 1, dprMax = Math.min(2, window.devicePixelRatio || 1), noite = false, T = DIA, ligado = false, raf = 0, tAnt = 0;
+  /* esc: 0 = dia, 1 = noite. No anoitecer e no amanhecer as cores passam aos poucos de uma tabela para a outra */
+  let esc = 0; const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i+2), 16)), mist = (a, b, k = esc) => { if(k <= 0) return a; if(k >= 1) return b; const p = hex(a), q = hex(b); return '#' + p.map((v, i) => Math.round(v + (q[i]-v)*k).toString(16).padStart(2, '0')).join(''); };
+  const cheia = c => c.length === 4 ? '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c.slice(0, 7);
+  let W = 0, H = 0, dpr = 1, dprMax = Math.min(2, window.devicePixelRatio || 1), noite = false, T = DIA, R_ = ROTA.dia, nv = 0, ligado = false, raf = 0, tAnt = 0;
   let LAT0 = 0, LNG0 = 0, KX = 1, KY = 110574;
   const blocos = new Map();   /* z14: ruas e áreas; z15: locais */
   let ro = null;              /* rota preparada */
@@ -313,10 +316,10 @@ window.MapaNavegar = function(canvas, op){
   /* ---------- placas: imagens prontas, que deslizam junto com o chão e entram e saem aos poucos ---------- */
   const imgs = new Map(), marcas = new Map(); let tSel = 0;
   function placa(txt, forte){
-    const ch = (noite ? 'n' : 'd') + (forte ? 'f' : '') + dprMax + txt; let i = imgs.get(ch); if(i) return i; if(imgs.size > 400) imgs.clear();
+    const ch = nv + (forte ? 'f' : 'c') + dprMax + txt; let i = imgs.get(ch); if(i) return i; if(imgs.size > 400) imgs.clear();
     const e = dprMax*1.25, px = forte ? 15 : 13, c = document.createElement('canvas'), x = c.getContext('2d'), f = (forte ? '700 ' : '600 ') + px + 'px ' + FONTE; x.font = f; const s = texto26(txt), w = Math.ceil(x.measureText(s).width) + (forte ? 24 : 16), h = px + (forte ? 15 : 10);
-    c.width = (w+8)*e; c.height = (h+8)*e; x.scale(e, e); x.translate(4, 3); x.font = f; x.shadowColor = '#0006'; x.shadowBlur = 3*e; x.shadowOffsetY = e; x.beginPath(); x.roundRect(0, 0, w, h, forte ? h/2 : 6); x.fillStyle = forte ? (noite ? '#2f6fe0' : '#1558c9') : noite ? '#24364d' : '#ffffff'; x.fill(); x.shadowColor = 'transparent';
-    x.fillStyle = forte ? '#fff' : noite ? '#e8eefc' : '#23262b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, w/2, h/2 + .5); i = {c, w:w+8, h:h+8}; imgs.set(ch, i); return i;
+    c.width = (w+8)*e; c.height = (h+8)*e; x.scale(e, e); x.translate(4, 3); x.font = f; x.shadowColor = '#0006'; x.shadowBlur = 3*e; x.shadowOffsetY = e; x.beginPath(); x.roundRect(0, 0, w, h, forte ? h/2 : 6); x.fillStyle = forte ? mist('#1558c9', '#2f6fe0', nv) : mist('#ffffff', '#24364d', nv); x.fill(); x.shadowColor = 'transparent';
+    x.fillStyle = forte ? '#fff' : nv >= .65 ? '#f2f6ff' : '#1b1e23'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, w/2, h/2 + .5); i = {c, w:w+8, h:h+8}; imgs.set(ch, i); return i;
   }
   function simbolo(k){ const ch = 'i' + k + noite; let i = imgs.get(ch); if(i) return i; const e = dprMax*1.6, c = document.createElement('canvas'), x = c.getContext('2d');
     if(k === 'semaforo'){ c.width = 14*e; c.height = 30*e; x.scale(e, e); x.fillStyle = '#20262f'; x.strokeStyle = '#ffffffd0'; x.lineWidth = 1.2; x.beginPath(); x.roundRect(1, 1, 12, 28, 4); x.fill(); x.stroke(); ['#ff5a52','#ffc531','#35c759'].forEach((q, j) => { x.fillStyle = q; x.beginPath(); x.arc(7, 7+j*8, 3, 0, 7); x.fill(); }); i = {c, w:14, h:30}; }
@@ -352,7 +355,7 @@ window.MapaNavegar = function(canvas, op){
     lista.sort((a, b) => b.p[3]-a.p[3]);
     for(const m of lista){ const a = suave(m.a)*m.some, [x, y] = m.p, e = m.e; if(a <= .01) continue; ctx.globalAlpha = a;
       if(m.tipo === 'rua'){ const im = placa(m.n); ctx.drawImage(im.c, x-im.w*e/2, y-im.h*e, im.w*e, im.h*e); continue; }
-      const im = simbolo(m.k); if(m.alto > 6){ ctx.strokeStyle = noite ? '#8fa2bb' : '#4a5361'; ctx.lineWidth = 2.4*e; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y-m.alto); ctx.stroke(); }
+      const im = simbolo(m.k); if(m.alto > 6){ ctx.strokeStyle = mist('#4a5361', '#8fa2bb'); ctx.lineWidth = 2.4*e; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y-m.alto); ctx.stroke(); }
       ctx.drawImage(im.c, x-im.w*e/2, y-m.alto-im.h*e, im.w*e, im.h*e);
       if(m.an > 0){ const it = placa(m.n), q = e*.9; ctx.globalAlpha = a*suave(m.an); ctx.drawImage(it.c, x-it.w*q/2, y-m.alto-im.h*e-it.h*q, it.w*q, it.h*q); } }
     if(pn){ const d = (n, a) => { if(!n || a <= 0) return; const im = placa(n, true); ctx.globalAlpha = a; ctx.drawImage(im.c, pn[0]-im.w/2, pn[1]-im.h, im.w, im.h); }; d(nomeAnt, 1-suave(trocaNome*2)); d(nomeVia, suave(trocaNome*2-1)); }
@@ -369,13 +372,13 @@ window.MapaNavegar = function(canvas, op){
     const lg = o => ORDEM.indexOf(o) > 1 ? LONGE : Math.min(LONGE, o === 'serv' ? 900 : 1800);
     for(const o of ORDEM){ junta(sel.vias[o].fio, lg(o)); pinta(T[COR_BORDA[o]] || T.borda); }
     for(const o of ORDEM){ junta(sel.vias[o].miolo, lg(o)); pinta(T[COR_VIA[o]]); }
-    junta(sel.meio, 1100/S); pinta(noite ? '#d9b765' : '#d99a1c', .75);
+    junta(sel.meio, 1100/S); pinta(mist('#d99a1c', '#d9b765'), .75);
     const Ls = lim(26/S, 3.4, 8), ls = Ls*.42; ctx.beginPath(); for(const s of sel.setas){ const f = RY(s.x, s.y); if(f > PERTO && f < 1500/S && Math.abs(RX(s.x, s.y)) < f + 60) seta(s.x, s.y, s.ux, s.uy, Ls, ls); } pinta(T.seta, .8);
     if(desv.length){ ctx.beginPath(); for(const g of desv) if(visivel(g, LONGE)) chao(g.p); pinta('#ff9f43', .9); }
     for(const l of tracos){ ctx.beginPath(); for(const g of l.p) if(visivel(g, LONGE)) chao(g.p); pinta(l.cor, .92); }
     /* trajeto */
     if(!ro.livre){
-    const c = ROTA[noite ? 'noite' : 'dia'], min = lim(5/S, 0, 4), borda = lim(1.6/S, .15, .5), larg = d => Math.max(min, em(ro.fm, d)), fim = Math.min(ro.n-1.01, pos.d+LONGE), ini = Math.max(0, pos.d-Math.min(140, -PERTO));
+    const c = R_, min = lim(5/S, 0, 4), borda = lim(1.6/S, .15, .5), larg = d => Math.max(min, em(ro.fm, d)), fim = Math.min(ro.n-1.01, pos.d+LONGE), ini = Math.max(0, pos.d-Math.min(140, -PERTO));
     if(pos.d - ini > 1){ ctx.beginPath(); fitaRota(ini, pos.d, d => larg(d)*.9); pinta(c[3], .8); }
     ctx.beginPath(); fitaRota(pos.d, fim, d => larg(d) + borda); pinta(c[1]); ctx.beginPath(); fitaRota(pos.d, fim, larg); pinta(c[0]);
     const pas = S > 9 ? 12 : S > 4.5 ? 24 : 48, prox = ro.ev.find(q => q.ate > pos.d-4); ctx.beginPath();
@@ -384,12 +387,12 @@ window.MapaNavegar = function(canvas, op){
     if(ro.n-pos.d < LONGE){ const p = proj(ro.fx[ro.n-1], ro.fy[ro.n-1]); if(p){ const r = 13*lim(.4+p[2]*.7, .5, 1.2); ctx.beginPath(); ctx.arc(p[0], p[1]-r*1.9, r, .75*Math.PI-.3, .25*Math.PI+.3); ctx.lineTo(p[0], p[1]); ctx.closePath(); pinta('#d93025'); ctx.beginPath(); ctx.arc(p[0], p[1]-r*1.9, r*.4, 0, 7); pinta('#fff'); } }
     }
     /* o fundo da cena clareia de leve, só para dar profundidade */
-    const cc = NEVOA[noite ? 'noite' : 'dia'], g = ctx.createLinearGradient(0, 0, 0, H*.2); g.addColorStop(0, cc + 'b0'); g.addColorStop(1, cc + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H*.2);
+    const cc = mist(NEVOA.dia, NEVOA.noite), g = ctx.createLinearGradient(0, 0, 0, H*.2); g.addColorStop(0, cc + 'b0'); g.addColorStop(1, cc + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H*.2);
     nomeXY = placas(dt); veiculo();
   }
   function veiculo(){   /* seta do motorista, deitada no chão */
     if(!op.veiculo) return; const h = veic.h*RAD, ux = Math.sin(h), uy = Math.cos(h), e = 25/S, x = veic.x, y = veic.y, P = (a, b) => [x+ux*a*e-uy*b*e, y+uy*a*e+ux*b*e], pol = q => { ctx.beginPath(); chao(q.flatMap(([a, b]) => P(a, b))); }, roda = r => Array.from({length:36}, (_, i) => [Math.cos(i*Math.PI/18)*r, Math.sin(i*Math.PI/18)*r]);
-    ctx.save(); ctx.shadowColor = '#0007'; ctx.shadowBlur = 9*dpr; ctx.shadowOffsetY = 4*dpr; pol(roda(1.38)); pinta(noite ? '#16243a' : '#ffffff'); ctx.restore();
+    ctx.save(); ctx.shadowColor = '#0007'; ctx.shadowBlur = 9*dpr; ctx.shadowOffsetY = 4*dpr; pol(roda(1.38)); pinta(mist('#ffffff', '#16243a')); ctx.restore();
     pol([[1.12,0],[-.82,-.8],[-.42,0]]); pinta(op.cor ? op.cor[0] : '#3f86ff'); pol([[1.12,0],[-.82,.8],[-.42,0]]); pinta(op.cor ? op.cor[1] : '#1257cc');
   }
   /* mudar o tamanho apaga o canvas: redesenha na mesma hora, para não aparecer um quadro vazio */
@@ -421,7 +424,8 @@ window.MapaNavegar = function(canvas, op){
   return {rota, posicao, sinal, livre, get pontos(){ return proprios.map(p => ({x:p.x, y:p.y, ox:p.ox, oy:p.oy, lat:p.y/KY + LAT0, lng:p.x/KX + LNG0})); },
     norte(v){ cam.norte = !!v; }, extras(o){ Object.assign(ex, o); for(const p of proprios) marcas.delete(p.id); if(ro) prontos(); }, opcoes(o){ Object.assign(op, o); }, mede:() => { if(ligado) refaz(); }, get ligado(){ return ligado; },
     estado, cobertura, zoomPara, get zoomAlvo(){ return cam.alvoZ; }, get zoom(){ return cam.z; },
-    noite(v){ noite = !!v; T = noite ? NOITE : DIA; },
+    noite(v){ v = lim(+v || 0, 0, 1); if(v === esc) return; esc = v; noite = v >= .5; nv = Math.round(v*10)/10;   /* nv: as placas, que são imagens prontas, mudam em dez passos */
+      T = v <= 0 ? DIA : v >= 1 ? NOITE : Object.fromEntries(Object.keys(DIA).map(k => [k, mist(cheia(DIA[k]), cheia(NOITE[k] || DIA[k]))])); R_ = ROTA.dia.map((c, i) => mist(c, ROTA.noite[i])); },
     ligar(v){ v = !!v; if(v === ligado) return; ligado = v; if(v){ mede(); tAnt = 0; tSel = 0; raf = requestAnimationFrame(passo); } else cancelAnimationFrame(raf); },
     preparar:() => { mede(); quadro(); pedeBlocos(cam.x + sr*LONGE*.45, cam.y + cr*LONGE*.45, LONGE*.6 + 350); return new Promise(ok => { const t = setInterval(() => { if([...blocos.values()].every(b => b.pronto)){ clearInterval(t); ok(); } }, 30); }); }};
 };
