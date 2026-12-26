@@ -401,7 +401,7 @@ window.MapaNavegar = function(canvas, op){
     const custo = performance.now()-t0; est.quadros++; est.soma += custo; est.pior = Math.max(est.pior, custo); est.media = (est.media || 8)*.97 + bruto*.03; if(est.quadros > 90 && est.media > 24 && dprMax > 1.3 && bruto < 200){ dprMax = Math.max(1.25, dprMax*.8); est.media = 12; est.quadros = 0; refaz(); }
     if(op.aviso) op.aviso(estado());
   }
-  function estado(){ const p = ro.ev.find(c => c.ate > pos.d-3); return {d:pos.d, total:ro.n-1, vel:pos.v, zoom:cam.z, ang:cam.ang, via:viaEm(pos.d+12), nome:nomeXY, curva:p ? {tipo:p.tipo, em:Math.max(0, p.de-pos.d), dentro:pos.d > p.de, sai:Math.max(0, p.ate-pos.d), giro:p.g, saida:p.saida, via:viaEm(Math.min(ro.n-1, p.ate+35))} : null, eventos:ro.ev, versao, fora:cam.fora, tela:{x:CX, y:CY, giro:veic.h-cam.rumo, px:S}, x:cam.x, y:cam.y, rumo:cam.rumo, est}; }
+  function estado(){ const p = ro.ev.find(c => c.ate > pos.d-3); return {d:pos.d, total:ro.n-1, vel:pos.v, zoom:cam.z, ang:cam.ang, via:viaEm(pos.d+12), nome:nomeXY, curva:p ? {tipo:p.tipo, em:Math.max(0, p.de-pos.d), dentro:pos.d > p.de, sai:Math.max(0, p.ate-pos.d), giro:p.g, saida:p.saida, via:viaEm(Math.min(ro.n-1, p.ate+35))} : null, eventos:ro.ev, versao, fora:cam.fora, tela:{x:CX, y:CY, giro:veic.h-cam.rumo, px:S, lente:F}, x:cam.x, y:cam.y, rumo:cam.rumo, est}; }
 
   /* gestos: pinça, roda do mouse e dois toques */
   const dedos = new Map(); let base = null; const abertura = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
