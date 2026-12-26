@@ -502,6 +502,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <script src="lib/protomaps-leaflet.js"></script>
 <script src="mapa-brasil.js"></script>
 <script src="mapa-navegar.js"></script>
+<script src="mapa-longe.js"></script>
 <script src="firebase-config.js"></script>
 <script src="i18n.js"></script>
 <script>
@@ -675,6 +676,7 @@ setTimeout(syncPontosFixos, 1500);
 
 /* ========== mapa ========== */
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
+let longe = null, zoomMin = 0;   /* visão do Brasil inteiro (mapa-longe.js) e o menor zoom permitido fora da navegação */
 const map = L.map('map', {zoomControl:false, attributionControl:true, maxZoom:22, zoomSnap:0, zoomDelta:.5, wheelPxPerZoomLevel:90}).setView(lastView ? lastView.c : [-20.4697,-54.6201], lastView ? lastView.z : 12);
 map.on('moveend', () => { if(view==='nav') return; const c=map.getCenter(); pref.set('view', JSON.stringify({c:[+c.lat.toFixed(5), +c.lng.toFixed(5)], z:map.getZoom()})); });
 let osmD = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:22, maxNativeZoom:19, keepBuffer:4, updateWhenZooming:false, className:'dk', opacity:0, zIndex:2});
@@ -708,6 +710,7 @@ function tilesDN(dn){
   if(dn <= .001){ if(!has(osm)) osm.addTo(map); if(has(osmD)) map.removeLayer(osmD); }
   else if(dn >= .999){ if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(1); if(has(osm) && osmD._loading === false) map.removeLayer(osm); else if(has(osm)) osmD.once('load', () => { if(DN >= .999 && has(osm)) map.removeLayer(osm); }); }
   else { if(!has(osm)) osm.addTo(map); if(!has(osmD)) osmD.addTo(map); osmD.setOpacity(dn); }
+  if(longe) longe.noite(dn);
 }
 /* mapa próprio do Brasil (mapa-brasil.js). Se ele não estiver no ar, continua no mapa do OpenStreetMap */
 const MAPA_URL = '../mapa-brasil/'; let placas = null;
@@ -722,8 +725,23 @@ MapaBrasil.abrir(MAPA_URL).then(ok => {
   velhos.forEach(l => { l.off('tileerror'); map.removeLayer(l); }); tilesDN(DN);
   /* navegação inclinada: chão sem textos e placas em pé, viradas para quem dirige */
   placas = MapaBrasil.placas(map, op); mapaInclina($('#stage').classList.contains('tilt'));
-  motorCria(op);
+  motorCria(op); longeLiga();
 }).catch(() => {});
+/* Brasil inteiro: contorno, nomes com bandeira e névoa. O zoom não afasta além do Brasil inteiro na tela */
+function longeMargens(){   /* parte da tela coberta por botões e pela lista */
+  const t = map.getSize(), sh = $('#sheet').getBoundingClientRect(), largo = sh.width < t.x*.6;
+  return {esq:largo ? sh.right + 16 : 14, dir:largo ? 70 : 14, cima:largo ? 24 : 58, baixo:largo ? 24 : Math.min(sh.height, t.y*.45) + 14};
+}
+function longeLimites(){
+  if(!longe || nav || fg.f3) return; const l = MapaLonge.limites(map); if(!l) return;
+  zoomMin = l.z; longe.zMin = l.z; map.setMaxBounds(l.area.pad(.01)); map.setMinZoom(l.z); longe.pinta();
+}
+async function longeLiga(){
+  try{ longe = await MapaLonge.ligar(map, longeMargens); }catch(e){ return; }   /* sem os arquivos, o mapa segue como antes */
+  longe.noite(DN); longe.addTo(map); longeLimites();
+  let tm = 0; const depois = () => { clearTimeout(tm); tm = setTimeout(longeLimites, 300); };
+  map.on('resize', depois); new ResizeObserver(depois).observe($('#sheet'));
+}
 /* ---------- navegação desenhada por mapa-navegar.js (só com o mapa próprio no ar; sem ele, vale a inclinação antiga por CSS) ---------- */
 let motor = null, motorVer = -1;
 const motorOn = () => !!(motor && motor.ligado);
@@ -1805,7 +1823,7 @@ $('#bOpts').onclick = e => { e.stopPropagation(); const p = $('#optsPanel'); p.h
 document.addEventListener('pointerdown', e => { const p = $('#optsPanel'); if(!p.hidden && !e.target.closest('#optsPanel,#bOpts')){ p.hidden = true; $('#bOpts').classList.remove('on'); } });
 function free3dOff(){
   if(!fg.f3) return; fg.f3 = false; fg.rot = null; fg.rt = 0; map.off('dragstart', free3dOff);
-  if(!nav){ const z = motorOn() ? Math.round(motor.zoomAlvo) : null; resetStage(); map.setMinZoom(0); if(z && me) map.setView(fg.pos || [me.lat, me.lng], z, {animate:false}); $('#bLocate').classList.remove('on'); }
+  if(!nav){ const z = motorOn() ? Math.round(motor.zoomAlvo) : null; resetStage(); map.setMinZoom(zoomMin); if(z && me) map.setView(fg.pos || [me.lat, me.lng], z, {animate:false}); $('#bLocate').classList.remove('on'); }
 }
 function free3dOn(){
   if(fg.f3 || nav || !me) return; fg.f3 = true; fg.rot = null; fg.hd = me.heading!=null && !isNaN(me.heading) && (me.speed||0)>1.2 ? me.heading : null;
@@ -1901,7 +1919,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdShow(); map.setMinZoom(0);
+  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdShow(); map.setMinZoom(zoomMin);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -2768,7 +2786,7 @@ async function updateApp(){
   location.reload();
 }
 $('#amUp').onclick = updateApp;
-function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });

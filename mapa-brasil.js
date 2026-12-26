@@ -190,15 +190,15 @@ function pintura(t, noite){
   a.push({dataLayer:'trilhos', minzoom:15, symbolizer:new Via({c:t.trilho, cap:'butt', w:larg([[15,5],[18,9]]), dash:() => [1.5,8]})});
   term('plataforma', t.plat, t.platB); term('predio', t.predio, t.patioB);
   vias(f => !!f.props.b);
-  a.push({dataLayer:'limites', symbolizer:new Via({c:t.limite, cap:'butt', w:larg([[3,.8],[10,1.6],[16,2.5]]), dash:() => [7,4]})});
+  /* de longe (até o zoom 8) o contorno e as divisas são de mapa-longe.js */
+  a.push({dataLayer:'limites', minzoom:9, symbolizer:new Via({c:t.limite, cap:'butt', w:larg([[3,.8],[10,1.6],[16,2.5]]), dash:() => [7,4]})});
   a.push({dataLayer:'ruas', minzoom:16, filter:(z, f) => !!f.props.o && !!TIPO[f.props.k] && (z >= 17 || TIPO[f.props.k] !== 'serv'), symbolizer:new Setas(t.seta)});
   return a;
 }
 function rotulos(t, noite, ocultar, semPontos){
   const X = P(), a = [], tx = (o, s) => Object.assign({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3}, o, s && {font:s});
   const nome = (kk, min, max, font, fill, filt) => a.push({dataLayer:'nomes', minzoom:min, maxzoom:max, filter:(z, f) => f.props.k === kk && (!filt || filt(z, f)), symbolizer:new X.CenteredTextSymbolizer(tx({fill}, font))});
-  nome('estado', 3, 7, '600 12px ' + FONTE, t.bairro);
-  nome('cidade', 4, 14, (z, f) => ((f.props.p || 0) > 300000 ? '700 ' + (z > 9 ? 17 : 13) : '600 ' + (z > 10 ? 14 : 12)) + 'px ' + FONTE, t.cidade);
+  nome('cidade', 6, 14, (z, f) => ((f.props.p || 0) > 300000 ? '700 ' + (z > 9 ? 17 : 13) : '600 ' + (z > 10 ? 14 : 12)) + 'px ' + FONTE, t.cidade);
   nome('vila', 11, 16, '600 12px ' + FONTE, t.texto);
   a.push({dataLayer:'ruas', minzoom:8, filter:(z, f) => !!f.props.r && (z >= 11 || ['motorway','trunk'].includes(f.props.k)), symbolizer:new Rodovia(t)});
   a.push({dataLayer:'onibus', minzoom:14, filter:(z, f) => f.props.k === 'terminal' && !(ocultar || []).includes(f.props.n), symbolizer:new Local(t, noite, {r:10, nome:() => true})});
@@ -231,7 +231,10 @@ async function abrir(url){
   if(d) net.catch(() => {});   /* já usado antes: abre na hora, mesmo sem internet; a versão nova entra na próxima abertura */
   else { try{ d = await net; }catch(e){ return false; } }
   const f = n => new Blocos(n, d.versao, new Partes(new URL(d[n].arquivo, new URL(u, location.href)).href, d.parte, d[n].bytes), d[n].zmin || 0);
-  fontes = {base:f('base'), locais:f('locais')}; return true;
+  fontes = {base:f('base'), locais:f('locais')};
+  /* zoom 0 a 9 num arquivo à parte, com as estradas inteiras; mapas antigos não têm esse arquivo */
+  if(d.longe){ const perto = fontes.base, longe = f('longe'), get = perto.getZxy.bind(perto); perto.getZxy = (z, x, y) => z <= d.longe.zmax ? longe.getZxy(z, x, y) : get(z, x, y); }
+  return true;
 }
 function camada(noite, o){
   const t = noite ? NOITE : DIA;
