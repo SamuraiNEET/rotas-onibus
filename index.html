@@ -1173,7 +1173,7 @@ $('#sheet').addEventListener('click', e => {
   const b = e.target.closest('button[data-dact]'); if(!b || view!=='det') return;
   const r = routes.find(x => x.id===curDetRoute); if(!r) return;
   const did = b.closest('.card').dataset.did, d = (r.detours||[]).find(x => x.id===did); if(!d) return;
-  if(b.dataset.dact==='see'){ overview.clearLayers(); drawOverview(r.id); drawDetours(r, overview, did); map.fitBounds(L.latLngBounds(d.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
+  if(b.dataset.dact==='see'){ overview.clearLayers(); drawOverview(r.id); drawDetours(r, overview, did); verLinha(d.geometry); }
   else if(b.dataset.sure){ r.detours = r.detours.filter(x => x.id!==did); saveRoutes(); renderDetours(r.id); }
   else { b.dataset.sure='1'; b.textContent='Confirmar?'; b.classList.add('danger'); setTimeout(() => { if(b.isConnected){ delete b.dataset.sure; b.textContent='Excluir'; b.classList.remove('danger'); } }, 3500); }
 });
@@ -1320,7 +1320,7 @@ sheet.addEventListener('click', e => {
   const id = b.closest('[data-id]').dataset.id, r = routes.find(x => x.id===id); if(!r) return;
   const act = b.dataset.act;
   if(act==='det') renderDetours(id);
-  else if(act==='see'){ drawOverview(id); drawDetours(r, overview); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
+  else if(act==='see'){ drawOverview(id); drawDetours(r, overview); verLinha(r.geometry); }
   else if(act==='edit') startEdit(r);
   else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), terms:(r.terms||[]).map(t => t && {...t}), free:(r.free||[]).slice(), sel:{...(r.sel||{})}, nameA:r.nameA||'', nameB:r.nameB||'', checks:(r.checks||[]).map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid()}))}, true);
   else if(act==='rev') startEdit({line:r.line, type:'ida', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), terms:(r.terms||[]).slice().reverse().map(t => t && {t:t.t, n:null, par:null, auto:true}), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), nameA:r.nameB||'', nameB:r.nameA||'', checks:(r.checks||[]).slice().reverse().map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid(), k:flipTurn(t.k)}))}, true);
@@ -2254,6 +2254,12 @@ function comboOther(n){
   const id = n.route.id===n.combo.ida ? n.combo.volta : n.combo.ida;
   return id ? (routes.find(x => x.id===id) || null) : null;
 }
+/* 'Ver': mapa plano (sai do 3D e da câmera inclinada) e a linha inteira na tela; o zoom de perto é por sua conta */
+function verLinha(g){
+  if(fg.f3){ fg.f3 = false; fg.rot = null; fg.rt = 0; map.off('dragstart', free3dOff); $('#bLocate').classList.remove('on'); }
+  if(!nav){ resetStage(); map.setMinZoom(zoomMin); }
+  map.fitBounds(L.latLngBounds(g), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20], maxZoom:17, animate:false});
+}
 function resetStage(){
   if(motorOn()){ motorLiga(false); }
   $('#stage').classList.remove('rot','tilt'); mapaInclina(false);
@@ -2729,7 +2735,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '197';
+const APP_VER = '198';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
