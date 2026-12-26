@@ -70,6 +70,7 @@ window.MapaNavegar = function(canvas, op){
         if(!tp){ if(f.props.k !== 'ferry') bl.pe.push(...fita(ls, f.props.k === 'track' ? 1.2 : .6, 12)); continue; }
         const larg = LARGURA[tp]*(f.props.l === 1 ? .65 : f.props.l === 2 ? .7 : 1), m = larg/2;
         bl.vias[tp].fio.push(...fita(ls, m + .28, 12)); bl.vias[tp].miolo.push(...fita(ls, m, 12, m*.6));
+        if(f.props.a) continue;   /* só asfalto (canteiro apagado num terminal): não é rua, não puxa o trajeto */
         bl.eixos.push({ls, n:f.props.n || '', tp, m, o:f.props.o || 0, caixa:comCaixa(Float32Array.from(ls.flat()))});
         let ac = 0, tot = 0; for(let i = 1; i < ls.length; i++) tot += Math.hypot(ls[i][0]-ls[i-1][0], ls[i][1]-ls[i-1][1]);
         const passo = 36, k0 = Math.max(1, Math.round(tot/passo)), dd = tot/k0; let alvo = dd/2;
