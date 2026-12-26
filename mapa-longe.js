@@ -4,10 +4,10 @@
 'use strict';
 const FONTE = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const Z_FIM = 8.5;                 /* daqui para dentro o mapa fica como sempre foi */
-const Z_NOMES = [6.8, 7.4];        /* nome e bandeira dos estados somem entre estes zooms */
+const Z_NOMES = [6.3, 6.8];        /* nome e bandeira dos estados somem entre estes zooms */
 const CORES = {
-  dia:  {nevoa:'#eef2f6', fora:'rgba(238,242,246,.55)', contorno:'#4d5a78', brilho:'rgba(255,255,255,.9)', divisa:'#8d86a6', texto:'#26303f', halo:'rgba(255,255,255,.92)', haste:'rgba(30,40,60,.35)'},
-  noite:{nevoa:'#26344a', fora:'rgba(38,52,74,.55)', contorno:'#a9bbdb', brilho:'rgba(8,14,24,.85)', divisa:'#7f86a8', texto:'#eef3fb', halo:'rgba(13,21,33,.92)', haste:'rgba(0,0,0,.5)'}};
+  dia:  {nevoa:'#dde5ee', fora:'rgba(221,229,238,.6)', contorno:'#4d5a78', brilho:'rgba(255,255,255,.9)', divisa:'#8d86a6', texto:'#26303f', halo:'rgba(255,255,255,.92)', haste:'rgba(30,40,60,.35)'},
+  noite:{nevoa:'#35465f', fora:'rgba(53,70,95,.6)', contorno:'#a9bbdb', brilho:'rgba(8,14,24,.85)', divisa:'#7f86a8', texto:'#eef3fb', halo:'rgba(13,21,33,.92)', haste:'rgba(0,0,0,.5)'}};
 const limita = (v, a, b) => Math.max(a, Math.min(b, v));
 const LAT = y => Math.atan(Math.sinh(Math.PI*(1 - 2*y)))*180/Math.PI, LNG = x => x*360 - 180;
 
@@ -28,7 +28,7 @@ function tinge(img, cor){ const c = document.createElement('canvas'); c.width = 
 const Camada = L.Layer.extend({
   initialize(d, bandeiras, nevoa){
     this.d = d; this.bandeiras = bandeiras; this.ox = d.caixa[0]; this.oy = d.caixa[1];
-    this.niveis = d.niveis.map(n => ({pais:caminho(n.pais, n.q, this.ox, this.oy, true), div:caminho(n.div, n.q, this.ox, this.oy, false)}));
+    this.niveis = d.niveis.map(n => ({pais:caminho(n.pais, n.q, this.ox, this.oy, true), div:caminho(n.div, n.q, this.ox, this.oy, false), seca:caminho(n.seca, n.q, this.ox, this.oy, false)}));
     this.fora = this.niveis.map(n => { const p = new Path2D(); p.rect(-this.ox*ESC, -this.oy*ESC, ESC, ESC); p.addPath(n.pais); return p; });
     this.nevoa = {dia:tinge(nevoa, CORES.dia.nevoa), noite:tinge(nevoa, CORES.noite.nevoa)}; this.dn = 0; this.zMin = 0;
   },
@@ -68,8 +68,11 @@ const Camada = L.Layer.extend({
     x.fillRect(0, 0, w, C); x.fillRect(0, D, w, h - D); x.fillRect(0, C, A, D - C); x.fillRect(B, C, w - B, D - C);
     geo(); x.lineJoin = x.lineCap = 'round'; const n = this.niveis[v.n], g = limita(1 + (z - 3.6)*.22, 1, 2);
     x.strokeStyle = k.divisa; x.lineWidth = g*.9/e; x.stroke(n.div);
-    x.strokeStyle = k.brilho; x.lineWidth = g*3.6/e; x.stroke(n.pais);
-    x.strokeStyle = k.contorno; x.lineWidth = g*1.7/e; x.stroke(n.pais); tela(); x.globalAlpha = a;
+/* a costa é toda recortada: o traço dela afina e some ao aproximar, porque ali o próprio mar já mostra o contorno. A fronteira com os outros países continua */
+    const costa = limita((6 - z)/1.4, 0, 1), traco = (p, f) => { x.strokeStyle = k.brilho; x.lineWidth = g*3.6*f/e; x.stroke(p); x.strokeStyle = k.contorno; x.lineWidth = g*1.7*f/e; x.stroke(p); };
+    if(costa > 0){ x.globalAlpha = a*costa; traco(n.pais, limita(1 - (z - 3.8)*.25, .5, 1)); x.globalAlpha = a; }
+    if(costa < 1) traco(n.seca, 1);
+    tela(); x.globalAlpha = a;
   },
   /* nome com a bandeira embaixo; devolve a caixa ocupada */
   placa(v, k, uf, nome, cx, cy, px, bw, alfa, so){
@@ -83,15 +86,20 @@ const Camada = L.Layer.extend({
     const {z, X, Y, w, h, mundo} = v, base = this.zMin || 3.6, br = limita((base + .75 - z)/.25, 0, 1);
     if(br > 0){ const f = limita(mundo*.109/330, .8, 1.7); this.placa(v, k, 'BR', 'BRASIL', X(.3465), Y(.531), 27*f, 74*f, br); }
     const es = limita((z - base - .6)/.25, 0, 1)*limita((Z_NOMES[1] - z)/(Z_NOMES[1] - Z_NOMES[0]), 0, 1); if(!es) return;
-    const px = limita(11 + (z - 4.2)*1.7, 11, 15.5), bw = limita(24 + (z - 4.2)*9, 24, 46), ocup = [], bate = r => ocup.some(o => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y);
+    const px = limita(11 + (z - 4.2)*1.7, 11, 15.5), bw = limita(24 + (z - 4.2)*9, 24, 46), ocup = [], feito = new Set(), bate = r => ocup.some(o => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y);
     /* do maior para o menor: nome inteiro; se não couber, a sigla; se nem assim, espera chegar mais perto */
     for(const [uf, nome, ux, uy, raio] of this.maiores || (this.maiores = [...this.d.uf].sort((a, b) => b[4] - a[4]))){
       const cx = X(ux), cy = Y(uy); if(cx < -80 || cy < -80 || cx > w + 80 || cy > h + 80) continue;
       const R = raio*mundo, q = nome.includes(' ') ? nome.replace(/ (?=\S+$)/, '\n') : nome;
       for(const [t, p, b] of [[nome, px, bw], [q, px, bw], [uf, px, bw*.85], [uf, 10, 17]]){
         const r = this.placa(v, k, uf, t, cx, cy, p, b, 0, true); if((t !== uf && r.w > R*3.1) || bate(r)) continue;
-        this.placa(v, k, uf, t, cx, cy, p, b, es); ocup.push(r); break;
+        this.placa(v, k, uf, t, cx, cy, p, b, es); ocup.push(r); feito.add(uf); break;
       }
+    }
+    /* os que não couberam no litoral vão para o mar, ao lado da costa */
+    for(const [uf, [ux, uy]] of Object.entries(this.d.mar)){
+      if(feito.has(uf)) continue; const r = this.placa(v, k, uf, uf, 0, Y(uy), 10, 18, 0, true); r.x = X(ux) + 7; if(bate(r)) continue;
+      this.placa(v, k, uf, uf, r.x + r.w/2, Y(uy), 10, 18, es); ocup.push(r);
     }
   }
 });
