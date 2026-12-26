@@ -41,8 +41,13 @@ body[data-view=nav] #grab{margin-bottom:6px}
 body[data-view=nav] .stats{gap:12px;margin-bottom:0}
 body[data-view=nav] .stats b{font-size:19px}
 body[data-view=nav] .stats small{font-size:11px}
-body[data-view=nav] #sheet .info{margin:6px 0 0;font-size:13px}
-body[data-view=nav] #sheet .row{margin-top:8px}
+body[data-view=nav] .stats{flex-wrap:nowrap;gap:10px;align-items:center}
+body[data-view=nav] .stats>div{min-width:0;flex:0 0 auto}
+body[data-view=nav] .stats>div:nth-child(2){flex:1 1 auto}
+body[data-view=nav] .stats small{max-width:100%}
+body[data-view=nav] .stats .stopsign{flex:none;width:44px;height:44px;margin-left:auto}body[data-view=nav] .stopsign svg{width:42px;height:42px}
+body[data-view=nav] #sheet .info{margin:4px 0 0;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-view=nav] #sheet .row{margin-top:6px}
 body[data-view=cat] #sheet{max-height:46%}
 button.danger{background:#3a1d22;color:#ffb3b3}
 header.ehd{gap:6px;padding:10px 0 4px;margin-top:2px;overflow:visible;align-items:center}header.ehd h1{white-space:nowrap;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis}.ebar{display:flex;gap:6px;flex:none}
@@ -2593,7 +2598,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '191';
+const APP_VER = '192';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
