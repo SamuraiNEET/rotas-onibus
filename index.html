@@ -129,6 +129,9 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .switch input{width:22px;height:22px;accent-color:var(--accent)}
 .info{color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}
 .info b{color:var(--text)}
+.trm{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel2);font-size:13px;line-height:1.35}.trm small{color:var(--muted)}.trm button{flex:none;border:0;border-radius:10px;padding:8px 10px;background:var(--accent);color:#111;font-weight:700;font-size:13px}
+#sheet .arow{display:flex;gap:10px;margin-top:8px}#sheet .arow button{flex:1;min-height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px}#sheet .arow .ghost{background:var(--panel2);color:var(--text)}#sheet .arow .primary{background:var(--accent);color:#111}
+.tpk{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0;max-height:34vh;overflow:auto}.tpk button,.tpl button{border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:9px 10px;text-align:left;font-size:14px}.tpk button.on,.tpl button.on{border-color:var(--accent)}.tpk b{display:inline-block;min-width:26px}.tpl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tpl button{min-width:44px;text-align:center}
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
 .stats div{display:flex;flex-direction:column}
 .stats b{font-size:22px;font-variant-numeric:tabular-nums}
@@ -406,6 +409,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <script src="mapa-longe.js"></script>
 <script src="firebase-config.js"></script>
 <script src="i18n.js"></script>
+<script src="terminais-trajetos.js"></script>
 <script>
 'use strict';
 /* ========== utilidades ========== */
@@ -960,14 +964,28 @@ function maneuverInfo(m){
 }
 /* conversões que o OpenStreetMap proíbe, mas que os ônibus fazem. vem: rumo de chegada ao primeiro ponto de via; via: do ponto de entrada até logo depois da conversão */
 const LIBERADAS = [{nome:'Avenida das Bandeiras', vem:174, mod:'slight right', via:[[-20.472788,-54.617451],[-20.4734,-54.617365],[-20.47352,-54.617442]]}];   /* da Calógeras, pelo meio da rotatória */
-async function osrmRoute(points, signal){
+/* respostas guardadas: o servidor é público e limita os pedidos (muitos trajetos de terminal têm a mesma entrada ou saída) */
+const OSRM_CACHE = new Map();
+async function osrmGet(points, bears){
   const coords = points.map(p => p[1].toFixed(6)+','+p[0].toFixed(6)).join(';');
-  const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
-  const res = await fetch(url, {signal});
+  const bg = bears && bears.some(b => b!=null) ? '&bearings=' + bears.map(b => b==null ? '' : Math.round(b)+',45').join(';') : '';
+  const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true${bg}`);
   if(!res.ok) throw new Error('osrm '+res.status);
   const j = await res.json();
   if(j.code!=='Ok' || !j.routes[0]) throw new Error('osrm '+j.code);
   return j.routes[0];
+}
+async function osrmRoute(points, signal, bears){
+  const key = points.map(p => p[0].toFixed(6)+','+p[1].toFixed(6)).join(';') + '|' + (bears||[]).map(b => b==null ? '' : Math.round(b)).join(';');
+  let pr = OSRM_CACHE.get(key);
+  if(!pr){
+    /* com direção; se o OSRM recusar por causa dela, tenta uma vez sem */
+    pr = osrmGet(points, bears).catch(e => bears && bears.some(b => b!=null) ? osrmGet(points, null) : Promise.reject(e)).catch(e => { OSRM_CACHE.delete(key); throw e; });
+    OSRM_CACHE.set(key, pr); if(OSRM_CACHE.size > 300) OSRM_CACHE.delete(OSRM_CACHE.keys().next().value);
+  }
+  const r = await pr;
+  if(signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  return structuredClone(r);
 }
 /* troca o fim do trecho pela conversão liberada, se assim o caminho fica mais curto */
 async function liberaLeg(leg, fim, signal){
@@ -987,8 +1005,8 @@ async function liberaLeg(leg, fim, signal){
   }
   return leg;
 }
-async function snapRoute(points, signal){
-  const r = await osrmRoute(points, signal), antes = r.distance;
+async function snapRoute(points, signal, bears){
+  const r = await osrmRoute(points, signal, bears), antes = r.distance;
   r.legs = await Promise.all(r.legs.map((l, i) => liberaLeg(l, points[i+1], signal).catch(e => { if(e.name==='AbortError') throw e; return l; })));
   r.distance = r.legs.reduce((t, l) => t + l.distance, 0);
   const geometry = (r.distance === antes || Math.abs(r.distance - antes) < 1 ? r.geometry.coordinates : r.legs.flatMap(l => l.steps.flatMap(s => s.geometry.coordinates))).map(c => [c[1], c[0]]).filter((p, i, a) => !i || p[0] !== a[i-1][0] || p[1] !== a[i-1][1]);
@@ -1003,13 +1021,76 @@ async function snapRoute(points, signal){
   return {geometry, steps, dist: glen, legs: r.legs.map(l => l.distance)};
 }
 
-async function buildRoute(points, free, signal){
-  let geometry = [points[0].slice()], steps = [], legs = [], i = 1;
-  while(i < points.length){
-    if(free[i]){ geometry.push(points[i].slice()); i++; continue; }
-    let j = i; while(j+1 < points.length && !free[j+1]) j++;
-    const r = await snapRoute(points.slice(i-1, j+1), signal);
-    r.legs.forEach((d, k) => { legs[i+k] = {routed:d, straight:hav(points[i+k-1], points[i+k])}; });
+/* ========== trajetos por dentro dos terminais ========== */
+/* cada ponto de terminal guarda a escolha em p.term = {t:nome, n:trajeto, par:plataforma, auto:true|false}; a propriedade anda junto com o ponto (splice, arrastar, desfazer) */
+const TT = () => window.TerminaisTrajetos || null;
+const cpPt = p => { const q = [p[0], p[1]]; if(p.term) q.term = {...p.term}; return q; };
+const termRole = (i, n) => i===0 ? 'comeca' : i===n-1 ? 'termina' : 'passa';
+const termList = nome => { const T = TT(); return T ? T.lista(nome) : []; };
+const termsOut = pts => pts.some(p => p.term) ? pts.map(p => p.term ? {...p.term} : null) : undefined;
+function termsIn(pts, terms){ (terms||[]).forEach((t, i) => { if(t && pts[i]) pts[i].term = {...t}; }); return pts; }
+const plen = pts => cumulative(pts).at(-1) || 0;
+function termTrecho(p, i, n){
+  const T = TT(); if(!T || !p.term) return null;
+  const role = termRole(i, n), tj = termList(p.term.t).find(x => x.n===p.term.n); if(!tj) return null;
+  const par = role!=='passa' && p.term.par!=null && p.term.par>=0 && p.term.par<tj.paradas.length ? p.term.par : undefined;
+  return T.trecho(p.term.t, tj.n, role, par);
+}
+/* escolhe o trajeto de cada terminal: o que deixa a linha inteira mais curta (rua + terminal); no empate, o mais curto por dentro. Escolha manual (auto:false) nunca é trocada */
+async function resolveTerms(points, free, signal, offline){
+  const n = points.length, R = new Array(n).fill(null), T = TT();
+  if(!T || !points.some(p => p.term)) return R;
+  const legD = async (a, ab, b, bb, reta) => {
+    if(reta || offline) return hav(a, b);
+    try{ return (await osrmRoute([a, b], signal, [ab, bb])).distance; }catch(e){ if(e.name==='AbortError') throw e; return hav(a, b)*1.3; }
+  };
+  let prev = {p:points[0], b:null};
+  for(let i=0; i<n; i++){
+    const p = points[i];
+    if(!p.term || !termList(p.term.t).length){ prev = {p, b:null}; continue; }
+    const role = termRole(i, n), nx = points[i+1];
+    let ids = termList(p.term.t).map(x => x.n);
+    if(p.term.auto===false && ids.includes(p.term.n)) ids = [p.term.n];
+    else if(p.term.auto===false) p.term.auto = true;
+    const sc = await Promise.all(ids.map(async id => {
+      const tj = termList(p.term.t).find(x => x.n===id), par = role!=='passa' && p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : undefined;
+      const tr = T.trecho(p.term.t, id, role, par), pts = tr.pontos, dentro = plen(pts);
+      let ent = 0, sai = 0;
+      if(ids.length>1){
+        if(role!=='comeca') ent = await legD(prev.p, prev.b, pts[0], tr.rumoIni, free[i]);
+        if(role!=='termina' && nx) sai = await legD(pts.at(-1), tr.rumoFim, nx, null, free[i+1]);
+      }
+      return {id, tr, dentro, tot: ent + dentro + sai};
+    }));
+    sc.sort((a, b) => Math.abs(a.tot-b.tot) < 1 ? a.dentro-b.dentro : a.tot-b.tot);
+    const best = sc[0]; R[i] = best.tr; p.term.n = best.id;
+    prev = role==='termina' ? {p, b:null} : {p:best.tr.pontos.at(-1), b:best.tr.rumoFim};
+  }
+  return R;
+}
+/* lista de nós: ponto comum, entrada do trecho (com rumo), fim do trecho (liga por dentro, sem OSRM) ou começo da linha na plataforma */
+function termNodes(points, free, R){
+  const n = points.length, nodes = [];
+  points.forEach((p, i) => {
+    const tr = R[i], role = termRole(i, n);
+    if(!tr){ nodes.push({p, free:!!free[i], idx:i}); return; }
+    const pts = tr.pontos;
+    if(role==='comeca') nodes.push({p:pts.at(-1), idx:i, start:pts, bear:tr.rumoFim});
+    else { nodes.push({p:pts[0], free:!!free[i], idx:i, bear:tr.rumoIni}); nodes.push({p:pts.at(-1), idx:i, via:pts, bear:tr.rumoFim}); }
+  });
+  return nodes;
+}
+async function buildRoute(points, free, signal, offline){
+  const R = await resolveTerms(points, free, signal, offline), nodes = termNodes(points, free, R), f0 = nodes[0];
+  let geometry = f0.start ? f0.start.map(q => q.slice()) : [f0.p.slice()], steps = [], legs = [], i = 1;
+  while(i < nodes.length){
+    const nd = nodes[i];
+    if(nd.via){ nd.via.forEach(q => { const l = geometry.at(-1); if(l[0]!==q[0] || l[1]!==q[1]) geometry.push(q.slice()); }); i++; continue; }
+    if(nd.free || offline){ geometry.push(nd.p.slice()); i++; continue; }
+    let j = i; while(j+1 < nodes.length && !nodes[j+1].free && !nodes[j+1].via) j++;
+    const grp = nodes.slice(i-1, j+1);
+    const r = await snapRoute(grp.map(g => g.p), signal, grp.map(g => g.bear==null ? null : g.bear));
+    r.legs.forEach((d, k) => { legs[grp[k+1].idx] = {routed:d, straight:hav(grp[k].p, grp[k+1].p)}; });
     const off = cumulative(geometry.concat([r.geometry[0]])).at(-1);
     r.steps.forEach(s => steps.push({...s, at: s.at+off}));
     geometry = geometry.concat(r.geometry);
@@ -1241,8 +1322,8 @@ sheet.addEventListener('click', e => {
   if(act==='det') renderDetours(id);
   else if(act==='see'){ drawOverview(id); drawDetours(r, overview); map.fitBounds(L.latLngBounds(r.geometry), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); }
   else if(act==='edit') startEdit(r);
-  else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), free:(r.free||[]).slice(), sel:{...(r.sel||{})}, nameA:r.nameA||'', nameB:r.nameB||'', checks:(r.checks||[]).map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid()}))}, true);
-  else if(act==='rev') startEdit({line:r.line, type:'ida', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), nameA:r.nameB||'', nameB:r.nameA||'', checks:(r.checks||[]).slice().reverse().map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid(), k:flipTurn(t.k)}))}, true);
+  else if(act==='dup') startEdit({line:r.line, type:r.type, label:(r.label ? r.label + ' ' : '') + '(cópia)', color:r.color, snap:r.snap!==false, points:r.points.map(p=>p.slice()), terms:(r.terms||[]).map(t => t && {...t}), free:(r.free||[]).slice(), sel:{...(r.sel||{})}, nameA:r.nameA||'', nameB:r.nameB||'', checks:(r.checks||[]).map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid()}))}, true);
+  else if(act==='rev') startEdit({line:r.line, type:'ida', label:r.label, color:r.color, snap:r.snap!==false, points:r.points.slice().reverse(), terms:(r.terms||[]).slice().reverse().map(t => t && {t:t.t, n:null, par:null, auto:true}), free:r.points.map((_,k) => k>0 && !!(r.free||[])[r.points.length-k]), nameA:r.nameB||'', nameB:r.nameA||'', checks:(r.checks||[]).slice().reverse().map(c => ({...c, id:uid()})), turns:(r.turns||[]).map(t => ({...t, id:uid(), k:flipTurn(t.k)}))}, true);
   else if(act==='del'){
     if(b.dataset.sure){ routes = routes.filter(x => x.id!==id); saveRoutes(); renderList(); }
     else sureVia(b, 'Tem certeza?', 'Deletar', 'Manter');
@@ -1360,7 +1441,7 @@ function startEdit(r, isNew){
     line: r && r.line || '', type: r && r.type || 'ida', label: r && r.label || '',
     color: r ? r.color : COLORS[routes.length % COLORS.length], icon: r && r.icon || 'bus',
     snap: r ? r.snap!==false : true,
-    points: r ? r.points.map(p=>p.slice()) : [],
+    points: r ? termsIn(r.points.map(p=>p.slice()), r.terms) : [],
     free: r ? r.points.map((_,k) => !!(r.free||[])[k]) : [], nextFree:false,
     sel: r && r.sel ? {...r.sel} : {}, nameA: r && r.nameA || '', nameB: r && r.nameB || '', checks: r && r.checks ? r.checks.map(c => ({...c})) : [], mode:'route', turns: r && r.turns ? r.turns.map(t => ({...t})) : [], turnKind:'open-right', longLeg:null,
     geometry: r && r.geometry ? r.geometry.map(p=>p.slice()) : [],
@@ -1385,6 +1466,7 @@ function renderEdit(){
     <div class="stoprow"><input type="text" id="eNA" placeholder="Início (ex.: Terminal)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Início"><input type="text" id="eNB" placeholder="Fim (ex.: Bairro)" value="${esc(edit.nameB)}" maxlength="40" aria-label="Fim"></div>
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <div class="sw2"><label><span>Ajustar o desenho às ruas</span><input type="checkbox" role="switch" id="eSnap" ${edit.snap?'checked':''}><i></i></label><button type="button" id="eSnapInfo" class="eb inf" aria-label="Como funciona" title="Como funciona">ℹ</button></div>
+    <div id="eTerms"></div>
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos</button><button id="mTurns">Curvas</button><button id="mChecks">Controle</button></div>
     <div id="turnPal" class="pal" hidden><label class="lbl" for="turnSel">Tipo de curva (como no GPS)</label><div class="tsel"><b id="turnIco" class="trn"></b><select id="turnSel" aria-label="Tipo de curva">${TURN_GROUPS.map(g => `<optgroup label="${g}">${Object.entries(TURN).filter(([k,t]) => t.g===g).map(([k,t]) => `<option value="${k}" ${k===edit.turnKind?'selected':''}>${t.label}</option>`).join('')}</optgroup>`).join('')}</select></div></div>
     <p class="info" id="eInfo"></p>
@@ -1407,7 +1489,7 @@ function renderEdit(){
   $('#eSave').onclick = saveEdit;
   $('#mRoute').onclick = () => setMode('route');
   $('#mStops').onclick = () => setMode('stops'); $('#mTurns').onclick = () => setMode('turns'); $('#mChecks').onclick = () => setMode('checks');
-  setMode(edit.mode||'route');
+  setMode(edit.mode||'route'); renderTerms();
 }
 function updateInfo(msg){
   const el = $('#eInfo'); if(!el || !edit) return;
@@ -1432,11 +1514,60 @@ function updateInfo(msg){
     $('#eFree').onclick = () => { push(); edit.free[n-1] = true; recompute(); };
   }
 }
-const snapState = () => ({points:edit.points.map(p=>p.slice()), free:edit.free.slice(), turns:edit.turns.map(t => ({...t})), checks:edit.checks.map(c => ({...c})), snap:edit.snap});
+/* ---- escolha do trajeto dentro do terminal ---- */
+const termPrev = L.layerGroup().addTo(map);
+const TERM_OFERTA = 120;
+const tjTxt = (tj, role) => (role!=='comeca' && tj.entra ? `<span>entra por ${esc(tj.entra)}</span>` : '') + (role==='passa' ? ', ' : '') + (role!=='termina' && tj.sai ? `<span>sai por ${esc(tj.sai)}</span>` : '');
+function renderTerms(){
+  const el = $('#eTerms'); if(!el || !edit || edit.picking) return;
+  const n = edit.points.length; let h = '';
+  edit.points.forEach((p, i) => {
+    if(p.term){
+      const role = termRole(i, n), tj = termList(p.term.t).find(x => x.n===p.term.n);
+      h += `<div class="trm"><div><b>Terminal ${esc(p.term.t)}</b>: ${tj ? `<span>trajeto ${tj.n}</span>, ${tjTxt(tj, role)}` : '…'}${p.term.auto ? ' <small>(automático)</small>' : ''}${role!=='passa' && tj && tj.paradas.length>1 ? ` <small>· plataforma ${(p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' ? tj.paradas.length-1 : 0)+1}</small>` : ''}</div><button type="button" data-tpick="${i}">Trocar</button></div>`;
+    } else {
+      const tm = nearTerminal(p, TERM_OFERTA);
+      if(tm && termList(tm.n).length) h += `<div class="trm"><div>Ponto ${i===0 ? 'A' : i===n-1 ? 'B' : i+1} perto do <b>Terminal ${esc(tm.n)}</b>.</div><button type="button" data-toffer="${i}">Usar o trajeto do terminal</button></div>`;
+    }
+  });
+  el.innerHTML = h;
+  el.querySelectorAll('[data-tpick]').forEach(b => b.onclick = () => openTermPick(+b.dataset.tpick));
+  el.querySelectorAll('[data-toffer]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.toffer, tm = nearTerminal(edit.points[i], TERM_OFERTA); if(!tm) return;
+    push(); const q = [tm.lat, tm.lng]; q.term = {t:tm.n, n:null, par:null, auto:true}; edit.points[i] = q; recompute();
+  });
+}
+function termShow(tr){ termPrev.clearLayers(); if(!tr || !tr.pontos.length) return; L.polyline(tr.pontos, {color:'#ffd400', weight:9, opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(termPrev); L.polyline(tr.pontos, {color:'#111', weight:3, opacity:.9, interactive:false}).addTo(termPrev); map.fitBounds(L.latLngBounds(tr.pontos), {padding:[30,30], paddingBottomRight:[30, sheet.offsetHeight+10], maxZoom:18}); }
+function openTermPick(i){
+  const p = edit.points[i]; if(!p || !p.term) return;
+  const n = edit.points.length, role = termRole(i, n), antes = {...p.term}; push(); edit.picking = true;
+  const lista = termList(p.term.t);
+  const draw = () => {
+    const sel = p.term.auto ? null : p.term.n, tj = lista.find(x => x.n===p.term.n), tr = termTrecho(p, i, n);
+    const par = tj && p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' && tj ? tj.paradas.length-1 : 0;
+    sheet.innerHTML = `<header class="ehd"><h1>Terminal ${esc(p.term.t)}</h1></header>
+      <p class="info">Toque em um trajeto para ver no mapa. Os números são os das imagens.</p>
+      <div class="tpk"><button type="button" data-tj="auto" class="${p.term.auto ? 'on' : ''}">Automático (o mais curto)</button>${lista.map(t => `<button type="button" data-tj="${t.n}" class="${sel===t.n ? 'on' : ''}"><b>${t.n}</b> ${tjTxt(t, role) || ''}</button>`).join('')}</div>
+      ${role!=='passa' && tj && tj.paradas.length>1 ? `<p class="info">Plataforma</p><div class="tpl">${tj.paradas.map((_, k) => `<button type="button" data-par="${k}" class="${par===k ? 'on' : ''}">${k+1}</button>`).join('')}</div>` : ''}
+      <div class="arow"><button type="button" class="ghost" id="tBack">Voltar</button><button type="button" class="primary" id="tOk">Confirmar</button></div>`;
+    sheet.querySelectorAll('[data-tj]').forEach(b => b.onclick = () => {
+      if(b.dataset.tj==='auto'){ p.term.auto = true; p.term.n = null; p.term.par = null; recompute(); draw(); }
+      else { p.term.n = +b.dataset.tj; p.term.auto = false; if(p.term.par!=null && p.term.par>=lista.find(x => x.n===p.term.n).paradas.length) p.term.par = null; recompute(); draw(); termShow(termTrecho(p, i, n)); }
+    });
+    sheet.querySelectorAll('[data-par]').forEach(b => b.onclick = () => { p.term.par = +b.dataset.par; p.term.auto = false; recompute(); draw(); termShow(termTrecho(p, i, n)); });
+    $('#tBack').onclick = () => { hist.pop(); p.term = antes; fim(); recompute(); };
+    $('#tOk').onclick = () => fim();
+    if(tr && !draw.once){ draw.once = 1; termShow(tr); }
+  };
+  const fim = () => { edit.picking = false; termPrev.clearLayers(); renderEdit(); recompute(); if(edit.points.length>=2) map.fitBounds(L.latLngBounds(edit.points), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); };
+  map.fitBounds(L.latLngBounds([[p[0]-.002, p[1]-.002], [p[0]+.002, p[1]+.002]]), {paddingBottomRight:[0, 260]});
+  draw();
+}
+const snapState = () => ({points:edit.points.map(cpPt), free:edit.free.slice(), turns:edit.turns.map(t => ({...t})), checks:edit.checks.map(c => ({...c})), snap:edit.snap});
 let fut = [];
 function push(){ hist.push(snapState()); fut = []; if(hist.length>60) hist.shift(); }
 function applyState(h){
-  edit.points = h.points; edit.free = h.free || h.points.map(() => false); edit.snap = h.snap; edit.turns = h.turns || []; edit.checks = h.checks || []; const s=$('#eSnap'); if(s) s.checked = edit.snap;
+  edit.points = h.points.map(cpPt); edit.free = h.free || h.points.map(() => false); edit.snap = h.snap; edit.turns = h.turns || []; edit.checks = h.checks || []; const s=$('#eSnap'); if(s) s.checked = edit.snap;
   syncRows(); recompute();
 }
 function redo(){ const h = fut.pop(); if(!h) return; hist.push(snapState()); applyState(h); }
@@ -1483,7 +1614,7 @@ function drawEdit(){
     const m = L.marker(p, {draggable:edit.mode==='route', interactive:edit.mode==='route', icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13],
       html:`<div class="pt ${last?'end':''}" style="--c:${edit.color}">${first?'A':last?'B':i+1}</div>`})}).addTo(editLayer);
     { const nm = first ? edit.nameA : last ? edit.nameB : ''; if(nm) m.bindTooltip(esc(nm), {direction:'top', offset:[0,-14]}); }
-    m.on('dragend', () => { push(); const ll=m.getLatLng(); edit.points[i]=[ll.lat,ll.lng]; recompute(); });
+    m.on('dragend', () => { push(); const ll=m.getLatLng(), old = edit.points[i].term; let q = [ll.lat,ll.lng]; const tm = old && nearTerminal(q); if(tm && tm.n===old.t){ q = [tm.lat, tm.lng]; q.term = {...old}; } edit.points[i]=q; recompute(); });
     m.on('click', () => {
       const box = document.createElement('div');
       const mk = (label, fn) => { const b=document.createElement('button'); b.textContent=label; b.onclick = () => { map.closePopup(); push(); fn(); recompute(); }; box.appendChild(b); };
@@ -1501,7 +1632,7 @@ function drawEdit(){
 }
 let lastPopupClose=0; map.on('popupclose', () => { lastPopupClose=Date.now(); hideKnob(); });
 map.on('click', e => {
-  if(view!=='edit' || !edit) return;
+  if(view!=='edit' || !edit || edit.picking) return;
   if(Date.now()-lastPopupClose<400) return;
   if(edit.mode==='stops'){
     const {lat,lng} = e.latlng;
@@ -1529,7 +1660,7 @@ map.on('click', e => {
     push(); edit.turns.push({id:uid(), lat:a[0]+(b[0]-a[0])*t, lng:a[1]+(b[1]-a[1])*t, k:edit.turnKind}); drawEdit(); updateInfo(); return;
   }
   push();
-  let cp = [e.latlng.lat, e.latlng.lng]; { const tm = nearTerminal(cp); if(tm){ cp = [tm.lat, tm.lng]; toast('Terminal '+tm.n+': ponto no centro.'); } }
+  let cp = [e.latlng.lat, e.latlng.lng]; { const tm = nearTerminal(cp); if(tm){ cp = [tm.lat, tm.lng]; if(termList(tm.n).length) cp.term = {t:tm.n, n:null, par:null, auto:true}; toast('Terminal '+tm.n+': ponto no centro.'); } }
   edit.points.push(cp); edit.free.push(edit.points.length>1 && edit.nextFree); recompute();
 });
 function abortRoute(){ if(ctrl) ctrl.abort(); clearTimeout(debounce); seq++; }
@@ -1540,7 +1671,9 @@ function recompute(){
   debounce = setTimeout(async () => {
     if(!edit) return;
     const pts = edit.points;
-    if(pts.length<2 || !edit.snap){ edit.geometry = pts.map(p=>p.slice()); edit.steps=[]; edit.dist = cumulative(pts).at(-1)||0; edit.snapped=false; drawEdit(); updateInfo(); return; }
+    /* sem ruas (ou sem internet): linha reta, mas o trajeto dentro do terminal continua exato */
+    const reta = async () => { let g = pts.map(p=>p.slice()); if(pts.length>=2 && pts.some(p => p.term)){ try{ g = (await buildRoute(pts, edit.free, null, true)).geometry; }catch(e){} } return g; };
+    if(pts.length<2 || !edit.snap){ const my0 = ++seq, g = await reta(); if(my0!==seq || !edit) return; edit.geometry = g; edit.steps=[]; edit.dist = cumulative(g).at(-1)||0; edit.snapped=false; drawEdit(); updateInfo(); renderTerms(); return; }
     if(ctrl) ctrl.abort(); ctrl = new AbortController(); const my = ++seq;
     updateInfo('Ajustando às ruas…');
     try{
@@ -1549,10 +1682,11 @@ function recompute(){
       { const last = pts.length-1, lg = r.legs[last]; edit.longLeg = lg && lg.straight>=25 && lg.routed>2.2*lg.straight && lg.routed-lg.straight>120 ? last : null; }
     }catch(err){
       if(err.name==='AbortError' || my!==seq || !edit) return;
-      edit.geometry = pts.map(p=>p.slice()); edit.steps=[]; edit.dist=cumulative(pts).at(-1)||0; edit.snapped=false;
+      const g = await reta(); if(my!==seq || !edit) return;
+      edit.geometry = g; edit.steps=[]; edit.dist=cumulative(g).at(-1)||0; edit.snapped=false;
       toast('Sem conexão com o serviço de ruas. Desenhei linhas retas.');
     }
-    drawEdit(); updateInfo();
+    drawEdit(); updateInfo(); renderTerms();
   }, 350);
 }
 function saveEdit(){
@@ -1561,7 +1695,7 @@ function saveEdit(){
   const label = (edit.label||'').trim();
   const rec = {
     id: edit.id || uid(), line, type: edit.type, label, name: routeName(line, edit.type, label), color: edit.color, icon: edit.icon || 'bus', snap: edit.snap,
-    points: edit.points, free: edit.free, turns: edit.turns, sel: edit.sel, nameA: (edit.nameA||'').trim(), nameB: (edit.nameB||'').trim(), checks: edit.checks.map(c => ({...c, name:(c.name||'').trim() || 'Controle'})), geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
+    points: edit.points.map(p => [p[0], p[1]]), terms: termsOut(edit.points), free: edit.free, turns: edit.turns, sel: edit.sel, nameA: (edit.nameA||'').trim(), nameB: (edit.nameB||'').trim(), checks: edit.checks.map(c => ({...c, name:(c.name||'').trim() || 'Controle'})), geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
     detours: (routes.find(x => x.id===edit.id) || {}).detours || []
   };
   const i = routes.findIndex(x => x.id===rec.id);
@@ -2599,7 +2733,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '195';
+const APP_VER = '196';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
