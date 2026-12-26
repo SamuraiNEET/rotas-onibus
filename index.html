@@ -268,7 +268,8 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 body.m3d.farol .dk{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
 #bLogin.av{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:var(--accent)}
 #bLogin.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
-#bLogin[hidden],body[data-view=nav] #bLogin{display:none}
+#bLogin[hidden]{display:none}
+body[data-view=nav] #hud{right:64px}
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
 #authModal[hidden]{display:none}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
@@ -1141,7 +1142,7 @@ function variantsHtml(g){
     </div>`).join('');
 }
 /* linhas na visão geral: cada trajeto desenhado do meio da rua até o meio-fio, à direita do sentido; ida e volta ficam lado a lado dentro da via, nunca uma em cima da outra */
-const OV_W = 3, ovThick = [];
+const OV_W = 3, ovThick = [], editThick = [];
 const ovW = () => { const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom()); return Math.max(4, Math.min(34, OV_W/mpp)); };
 function drawThick(r, op, tip){
   const og = offsetRight(r.geometry, OV_W/2), w = Math.round(ovW());
@@ -1149,7 +1150,7 @@ function drawThick(r, op, tip){
   const pl = L.polyline(og, {color:r.color, weight:w, opacity:op, lineCap:'butt', lineJoin:'round'}).addTo(overview); if(tip) pl.bindTooltip(esc(tip), {sticky:true});
   ovThick.push({cs, pl});
 }
-map.on('zoomend', () => { if(!ovThick.length) return; const w = Math.round(ovW()); ovThick.forEach(t => { t.cs.setStyle({weight:w+3}); t.pl.setStyle({weight:w}); }); });
+map.on('zoomend', () => { const w = Math.round(ovW()), we = Math.max(6, w); ovThick.forEach(t => { t.cs.setStyle({weight:w+3}); t.pl.setStyle({weight:w}); }); editThick.forEach(t => { t.cs.setStyle({weight:we+3}); t.pl.setStyle({weight:we}); }); });
 function drawLine(key){
   overview.clearLayers(); ovThick.length = 0; setArrows(routes.filter(r => lineKey(r)===key).map(r => ({g:offsetRight(r.geometry, OV_W/2)})));
   routes.filter(r => lineKey(r)===key).forEach(r => drawThick(r, .92, r.name));
@@ -1248,8 +1249,8 @@ sheet.addEventListener('click', e => {
   }
 });
 function drawOverview(focusId){
-  overview.clearLayers(); const r = routes.find(x => x.id===focusId); setArrows(r ? [{g:r.geometry}] : []); stopFocus = r ? [r] : []; drawStopsLayer(); if(!r) return;
-  caseLine(r.geometry).addTo(overview); L.polyline(r.geometry, {color:r.color, weight:6, opacity:1, lineCap:'round', lineJoin:'round'}).bindTooltip(esc(r.name), {sticky:true}).addTo(overview);
+  overview.clearLayers(); ovThick.length = 0; const r = routes.find(x => x.id===focusId); setArrows(r ? [{g:offsetRight(r.geometry, OV_W/2)}] : []); stopFocus = r ? [r] : []; drawStopsLayer(); if(!r) return;
+  ovThick.length = 0; drawThick(r, 1, r.name);
   (r.checks||[]).forEach(c => L.marker([c.lat,c.lng], {icon:checkIcon(), interactive:false}).bindTooltip(esc(c.name), {direction:'top', offset:[0,-34]}).addTo(overview));
 }
 const caseLine = g => L.polyline(g, {color:'#000', weight:9, opacity:.6, lineCap:'round', lineJoin:'round', interactive:false});
@@ -1452,11 +1453,13 @@ function drawEdit(){
   editLayer.clearLayers(); if(!edit) return;
   const line = edit.geometry.length ? edit.geometry : edit.points;
   if(line.length>1){
-    L.polyline(line, {color:'#000', weight:11, opacity:.7, lineCap:'round', lineJoin:'round', interactive:false}).addTo(editLayer);
-    L.polyline(line, {color:edit.color, weight:7, opacity:1, lineCap:'round', lineJoin:'round', interactive:false}).addTo(editLayer);
-  }
+    const og = offsetRight(line, OV_W/2), w = Math.max(6, Math.round(ovW()));   /* o mesmo traço da navegação: faixa na cor da linha, à direita da rua */
+    const cs = L.polyline(og, {color:'#000', weight:w+3, opacity:.55, lineCap:'butt', lineJoin:'round', interactive:false}).addTo(editLayer);
+    const pl = L.polyline(og, {color:edit.color, weight:w, opacity:.95, lineCap:'butt', lineJoin:'round', interactive:false}).addTo(editLayer);
+    editThick.length = 0; editThick.push({cs, pl});
+  } else editThick.length = 0;
   if(edit.snap) edit.points.forEach((p,i) => { if(i>0 && edit.free[i]) L.polyline([edit.points[i-1], p], {color:'#fff', weight:3, dashArray:'2 9', opacity:.95, interactive:false}).addTo(editLayer); });
-  setArrows([{g: line}]); drawStopsLayer();
+  setArrows([{g: line.length>1 ? offsetRight(line, OV_W/2) : line}]); drawStopsLayer();
   edit.turns.forEach((t,i) => {
     const tm = L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:edit.mode==='turns', zIndexOffset:400}).addTo(editLayer);
     tm.on('click', () => {
@@ -2596,7 +2599,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '193';
+const APP_VER = '194';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
