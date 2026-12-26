@@ -21,7 +21,7 @@ function em(d, ms){
   const a = d.p[i], b = d.p[i-1] || a, k = (a.t - s)/PASSO, n = nivel(a.mm, a.cod), prox = d.p.slice(i+1, i+9), falta = q => Math.max(5, Math.round((q.t - PASSO - s)/300)*5);
   const o = {nivel:n, cod:a.cod, temp:Math.round(a.temp + (b.temp - a.temp)*k), nuvens:d.nuvens, depois:''};
   const niv = prox.map(q => nivel(q.mm, q.cod)), quando = (txt, j) => { o.depois = txt + ' em ' + falta(prox[j]) + ' min'; };
-  if(!n){ const j = niv.findIndex(v => v > 0); if(j >= 0) quando(niv[j] === 2 ? 'Chuva forte' : 'Chuva', j); else if(prox.length >= 8) o.depois = 'Sem chuva nas próximas 2 horas'; }
+  if(!n){ const j = niv.findIndex(v => v > 0); if(j >= 0) quando(niv[j] === 2 ? 'Chuva forte' : 'Chuva', j); else if(prox.length >= 8) o.depois = 'Sem chuva por 2 horas'; }
   else { const f = n === 1 ? niv.indexOf(2) : -1, j = niv.findIndex((v, q) => !v && !niv[q+1]); if(f >= 0 && (j < 0 || f < j)) quando('Chuva forte', f); else if(j >= 0) quando('A chuva para', j); }
   return o;
 }
