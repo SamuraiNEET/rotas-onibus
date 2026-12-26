@@ -1529,7 +1529,7 @@ map.on('click', e => {
     push(); edit.turns.push({id:uid(), lat:a[0]+(b[0]-a[0])*t, lng:a[1]+(b[1]-a[1])*t, k:edit.turnKind}); drawEdit(); updateInfo(); return;
   }
   push();
-  let cp = [e.latlng.lat, e.latlng.lng]; { const tm = nearTerminal(cp, 120); if(tm){ cp = [tm.lat, tm.lng]; toast('Terminal '+tm.n+': ponto no centro.'); } }
+  let cp = [e.latlng.lat, e.latlng.lng]; { const tm = nearTerminal(cp); if(tm){ cp = [tm.lat, tm.lng]; toast('Terminal '+tm.n+': ponto no centro.'); } }
   edit.points.push(cp); edit.free.push(edit.points.length>1 && edit.nextFree); recompute();
 });
 function abortRoute(){ if(ctrl) ctrl.abort(); clearTimeout(debounce); seq++; }
@@ -2599,7 +2599,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '194';
+const APP_VER = '195';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
