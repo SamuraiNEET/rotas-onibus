@@ -203,7 +203,7 @@ function rotulos(t, noite, ocultar, semPontos){
   a.push({dataLayer:'ruas', minzoom:8, filter:(z, f) => !!f.props.r && (z >= 11 || ['motorway','trunk'].includes(f.props.k)), symbolizer:new Rodovia(t)});
   a.push({dataLayer:'onibus', minzoom:14, filter:(z, f) => f.props.k === 'terminal' && !(ocultar || []).includes(f.props.n), symbolizer:new Local(t, noite, {r:10, nome:() => true})});
   if(!semPontos) a.push({dataLayer:'onibus', minzoom:16, filter:(z, f) => f.props.k === 'ponto', symbolizer:new Local(t, noite, {r:8.5, nome:z => z >= 19})});
-  const rua = (ks, min, px) => a.push({dataLayer:'ruas', minzoom:min, filter:(z, f) => ks.includes(TIPO[f.props.k]) && !!f.props.n, symbolizer:new X.LineLabelSymbolizer({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3, position:X.LineLabelPlacement ? X.LineLabelPlacement.Center : 2, font:z => '500 ' + (z >= 18 ? px + 2 : z >= 17 ? px + 1 : px) + 'px ' + FONTE, repeatDistance:320})});
+  const rua = (ks, min, px) => a.push({dataLayer:'ruas', minzoom:min, filter:(z, f) => ks.includes(TIPO[f.props.k]) && !!f.props.n && f.props.k !== 'busway', symbolizer:new X.LineLabelSymbolizer({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3, position:X.LineLabelPlacement ? X.LineLabelPlacement.Center : 2, font:z => '500 ' + (z >= 18 ? px + 2 : z >= 17 ? px + 1 : px) + 'px ' + FONTE, repeatDistance:320})});
   rua(['auto','trunk','prim'], 13, 12); rua(['sec','terc'], 14, 12); 
   nome('bairro', 13, 16, '600 12px ' + FONTE, t.bairro);
   a.push({dataSource:'locais', dataLayer:'locais', minzoom:15, filter:(z, f) => f.props.g === 1, symbolizer:new Local(t, noite, {r:9, nome:z => z >= 16})});

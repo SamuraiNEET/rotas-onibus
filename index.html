@@ -195,14 +195,11 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .me.v img{filter:drop-shadow(1px 0 0 rgba(255,255,255,.8)) drop-shadow(-1px 0 0 rgba(255,255,255,.8)) drop-shadow(0 1px 0 rgba(255,255,255,.8)) drop-shadow(0 -1px 0 rgba(255,255,255,.8))}
 body.sun .me.v img{filter:drop-shadow(1px 0 0 rgba(255,255,255,.8)) drop-shadow(-1px 0 0 rgba(255,255,255,.8)) drop-shadow(0 1px 0 rgba(255,255,255,.8)) drop-shadow(0 -1px 0 rgba(255,255,255,.8)) drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--wy,0px)*sin(var(--a))) calc(var(--wy,0px)*cos(var(--a)) - var(--wx,0px)*sin(var(--a))) var(--shb,1.5px) rgba(0,0,0,var(--sha,.4)))}
 body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--wy,0px)*sin(var(--a))) calc(var(--wy,0px)*cos(var(--a)) - var(--wx,0px)*sin(var(--a))) var(--shb,1.5px) rgba(0,0,0,var(--sha,.4)))}
-.me i{position:absolute;inset:3px;border-radius:50%;background:var(--vc,#2f7bff);border:3px solid #fff;box-shadow:0 0 0 2px #2f7bff55,0 2px 8px #0009}
-.me b{position:absolute;left:50%;top:-12px;margin-left:-7px;border:7px solid transparent;border-bottom:12px solid var(--vc,#2f7bff);display:none}
 .ic-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .ic-grid button{display:flex;align-items:center;justify-content:center;min-height:76px;padding:8px 4px}
 .ic-grid button.on{outline:2px solid var(--accent);background:#2a3447}
 .ic-box{height:56px;display:grid;place-items:center}
 .ic-box img{max-height:56px;max-width:100%;object-fit:contain}
-.ic-dot{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0008}
 .swatches{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .swatches button{width:31px;height:31px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
 .swatches button.on{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
@@ -221,7 +218,7 @@ body.sun .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--w
 .swatches.vcol .cx{position:relative;width:38px;height:38px;max-width:none;flex:none;margin:0;border-radius:10px;border:2px dashed #fff8;overflow:hidden;display:grid;place-items:center;cursor:pointer}.swatches.vcol .cx b{position:relative;pointer-events:none;color:#fff;font-size:20px;line-height:1;text-shadow:0 0 3px #000,0 0 3px #000}
 .swatches.vcol .cx input[type=color]{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);padding:0;border:0}.swatches.vcol .cx.on{border:2px solid #fff;box-shadow:0 0 0 3px var(--accent)}
 #colPop .swatches{margin:0;gap:5px}
-.me.dir b{display:block}
+.me .bico{display:none}.me.dir .bico{display:block}
 .leaflet-container{font-family:var(--font)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
 .leaflet-popup-content{margin:8px;display:flex;flex-direction:column;gap:6px}
@@ -270,9 +267,6 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 .lanes .lb{position:relative;display:flex;align-items:center;width:clamp(54px,17vw,70px);height:clamp(48px,14vw,60px);padding:0 6px;border-radius:10px;background:var(--panel2);border:2px solid transparent;overflow:hidden}
 .lanes .lb .ln{position:absolute;top:0;bottom:0;width:3px;background:#8190a3;border-radius:2px;display:block}
 .lanes .lb .ln:first-child{left:7px}.lanes .lb .ln:last-child{right:7px}
-.ldot{display:flex;flex-direction:column;align-items:center;gap:2px}
-.ldot .dt{width:0;height:0;border:6px solid transparent;border-top:0;border-bottom:10px solid #2f7bff}
-.ldot .ic-dot{display:block;width:16px;height:16px;box-sizing:border-box;border-width:2.5px}
 .lanes .lb .ar{position:relative;display:flex;width:100%;justify-content:center}
 .lanes .lb.l .ar{justify-content:flex-start;padding-left:9px}.lanes .lb.r .ar{justify-content:flex-end;padding-right:9px}
 .lanes .lb.on{border-color:#ffb020;background:#2a3348}
@@ -436,7 +430,9 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 'use strict';
 /* ========== utilidades ========== */
 const $ = s => document.querySelector(s);
-const COLORS = ['#2f6fe0','#ffc928','#b5472e','#2fb457','#e0202a','#f6a69c','#9aa3ad','#d6248a','#7fd0f7'];   /* azul, amarelo, vermelho-tijolo, verde, vermelho, salmão, cinza, magenta, azul-claro */
+const COLORS = ['#118dff','#f9f51f','#e12c1b','#2f7a00','#ff0000','#f5c4af','#999999','#da44aa','#8fe8fa'];   /* azul, amarelo, vermelho-tijolo, verde, vermelho-puro, salmão, cinza, rosa-magenta, azul-claro */
+/* linhas salvas com a paleta antiga passam para a cor nova de mesmo nome */
+const CORES_ANTIGAS = ['#2f6fe0','#ffc928','#b5472e','#2fb457','#e0202a','#f6a69c','#9aa3ad','#d6248a','#7fd0f7'];
 const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
@@ -547,6 +543,7 @@ function migrateRoutes(){
       r.line = m ? m[1] : String(r.name||'Linha').trim(); r.label = m ? m[2].trim() : ''; ch = true;
     }
     if(r.label===undefined){ r.label=''; ch = true; }
+    const antiga = CORES_ANTIGAS.indexOf(String(r.color).toLowerCase()); if(antiga >= 0){ r.color = COLORS[antiga]; ch = true; }
   });
   routes.forEach(r => {
     if(r.type!==undefined) return;
@@ -685,7 +682,7 @@ function motorCria(op){
 }
 function motorRota(){
   if(!motor || !nav) return; const r = nav.route; motorVer = -1; nav.passos0 = nav.steps;
-  motor.rota(r.geometry, {pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:nav.targets.filter(t => !t.final).map(t => ({lat:t.lat, lng:t.lng, nome:t.name})), desvios:(r.detours||[]).map(d => detFull(r, d))});
+  motor.rota(r.geometry, {cor:r.color, pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:nav.targets.filter(t => !t.final).map(t => ({lat:t.lat, lng:t.lng, nome:t.name})), desvios:(r.detours||[]).map(d => detFull(r, d))});
 }
 /* "Minha posição" fora da navegação: o mesmo desenho e os mesmos ângulos, seguindo o GPS */
 function motorLivre(primeira){
@@ -701,8 +698,8 @@ function motorLiga(on){
 }
 /* a cada quadro: veículo escolhido no Perfil no lugar certo da tela, e curvas novas no aviso de cima */
 function motorQuadro(e){
-  const box = $('#navVeh'), k = vehKind(), dom = k!=='dot' && k!=='arrow', el = meMarker && meMarker._icon && meMarker._icon.firstElementChild;
-  const cr = vehColor(); if(nav && nav.sigOk) SIG = sinalEm(e.d/e.total*nav.total); motor.opcoes({veiculo:!dom, pisca:performance.now()%1400 < 700 ? SIG : 0, meia:dom && V3SPEC[k] ? V3SPEC[k].w/2*vehPxm(k, e.zoom) : 0, alto:dom && V3SPEC[k] ? V3SPEC[k].alt*vehPxm(k, e.zoom) : 0, cor:cr ? [cr, k==='arrow' ? setaCor2(cr, vehColor2()) : cr] : null, faixa:+pref.get('lane','3') || 0}); if(el){ if(dom) box.replaceChildren(el); else el.id = ''; } if(!dom && box.firstChild) box.replaceChildren();
+  const box = $('#navVeh'), k = vehKind(), dom = !simples(k), el = meMarker && meMarker._icon && meMarker._icon.firstElementChild;
+  const cr = vehColor(); if(nav && nav.sigOk) SIG = sinalEm(e.d/e.total*nav.total); motor.opcoes({veiculo:!dom, bolinha:k==='dot', pisca:performance.now()%1400 < 700 ? SIG : 0, meia:dom && V3SPEC[k] ? V3SPEC[k].w/2*vehPxm(k, e.zoom) : 0, alto:dom && V3SPEC[k] ? V3SPEC[k].alt*vehPxm(k, e.zoom) : 0, cor:cr ? [cr, simples(k) ? setaCor2(cr, vehColor2()) : cr] : null, faixa:+pref.get('lane','3') || 0}); if(el){ if(dom) box.replaceChildren(el); else el.id = ''; } if(!dom && box.firstChild) box.replaceChildren();
   if(dom){ const st = box.style, g = e.tela.giro.toFixed(1); st.left = e.tela.x + 'px'; st.top = e.tela.y + 'px'; st.setProperty('--hd', 0); st.setProperty('--isy', 1); st.setProperty('--mh', g); const zv = zvOf(e.zoom).toFixed(4); [st, $('#map').style].forEach(q => q.setProperty('--zv', zv)); $('#map').style.setProperty('--mh', g); }
   if(nav) nav.userZoom = Math.max(17.5, Math.min(22, motor.zoomAlvo));
   if(e.versao !== motorVer){ motorVer = e.versao; motorPassos(e); }
@@ -753,12 +750,12 @@ function applyTiles(){
 applyTiles(); setInterval(applyTiles, 60000); setInterval(() => { if(!document.hidden && Math.abs(dnNow() - DN) > .002) applyTiles(); }, 5000);   /* no anoitecer e no amanhecer, em passos pequenos */
 $('#bTiles').onclick = () => { tmode = tmode==='auto' ? 'day' : tmode==='day' ? 'night' : 'auto'; applyTiles(); toast('Mapa: ' + (tmode==='auto' ? 'automático (' + (DN >= .5 ? 'noite' : 'dia') + ')' : tmode==='day' ? 'sempre dia' : 'sempre noite')); };
 function fabState(){
-  const cl = pref.get('clima','1')==='1', k = vehKind(), fOk = !(k==='dot' || k==='arrow'), fo = fOk && pref.get('farol','1')==='1';
+  const cl = pref.get('clima','1')==='1', k = vehKind(), fOk = !simples(k), fo = fOk && pref.get('farol','1')==='1';
   $('#bClima').classList.toggle('off', !cl); $('#bFarol').classList.toggle('off', !fo);
   $('#bClima').title = 'Clima: ' + (cl ? 'ligado' : 'desligado'); $('#bFarol').title = fOk ? 'Farol: ' + (fo ? 'ligado' : 'desligado') : 'Farol indisponível para este ícone';
 }
 $('#bClima').onclick = () => { const on = pref.get('clima','1')!=='1'; pref.set('clima', on ? '1' : '0'); try{ wxCheck(true); }catch(e){} fabState(); toast(on ? 'Clima ligado.' : 'Clima desligado.'); };
-$('#bFarol').onclick = () => { const k = vehKind(); if(k==='dot' || k==='arrow'){ toast('Este ícone não tem farol. Escolha um veículo em Perfil, Ícone.'); return; } const on = pref.get('farol','1')!=='1'; pref.set('farol', on ? '1' : '0'); applyFarol(); fabState(); toast(on ? 'Farol ligado.' : 'Farol desligado.'); };
+$('#bFarol').onclick = () => { const k = vehKind(); if(simples(k)){ toast('Este ícone não tem farol. Escolha um veículo em Perfil, Ícone.'); return; } const on = pref.get('farol','1')!=='1'; pref.set('farol', on ? '1' : '0'); applyFarol(); fabState(); toast(on ? 'Farol ligado.' : 'Farol desligado.'); };
 setTimeout(fabState, 0); setInterval(fabState, 1500);
 /* os botões do canto nunca passam do ícone do perfil: se não couberem na vertical, vão para uma segunda coluna */
 function fabFit(){
@@ -981,15 +978,40 @@ function maneuverInfo(m){
   if(mod.startsWith('sharp')) return {text:`Faça curva fechada ${side}`, icon: L?'↰':'↱'};
   return {text:`Vire ${side}`, icon: L?'↰':'↱'};
 }
-async function snapRoute(points, signal){
+/* conversões que o OpenStreetMap proíbe, mas que os ônibus fazem. vem: rumo de chegada ao primeiro ponto de via; via: do ponto de entrada até logo depois da conversão */
+const LIBERADAS = [{nome:'Avenida das Bandeiras', vem:174, mod:'slight right', via:[[-20.472788,-54.617451],[-20.4734,-54.617365],[-20.47352,-54.617442]]}];   /* da Calógeras, pelo meio da rotatória */
+async function osrmRoute(points, signal){
   const coords = points.map(p => p[1].toFixed(6)+','+p[0].toFixed(6)).join(';');
   const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
   const res = await fetch(url, {signal});
   if(!res.ok) throw new Error('osrm '+res.status);
   const j = await res.json();
   if(j.code!=='Ok' || !j.routes[0]) throw new Error('osrm '+j.code);
-  const r = j.routes[0];
-  const geometry = r.geometry.coordinates.map(c => [c[1], c[0]]);
+  return j.routes[0];
+}
+/* troca o fim do trecho pela conversão liberada, se assim o caminho fica mais curto */
+async function liberaLeg(leg, fim, signal){
+  for(const x of LIBERADAS){
+    let acc = 0;
+    for(let i=0; i<leg.steps.length; i++){
+      const st = leg.steps[i], g = st.geometry.coordinates.map(c => [c[1], c[0]]), cum = cumulative(g), prev = i ? leg.steps[i-1].geometry.coordinates.map(c => [c[1], c[0]]) : [];
+      const k = g.findIndex((p,n) => { const de = n ? g[n-1] : prev.at(-2); return de && hav(p, x.via[0]) < 6 && Math.abs(((bearing(de, p) - x.vem)%360+540)%360 - 180) < 35; });
+      if(k < 0){ acc += st.distance; continue; }
+      const ate = acc + cum[k], l2 = (await osrmRoute([x.via.at(-1), fim], signal)).legs[0], reto = cumulative(x.via).at(-2), salto = cumulative(x.via).at(-1) - reto;
+      const total = ate + reto + salto + l2.distance; if(total > leg.distance - 8) break;
+      const ll = p => [p[1], p[0]];
+      const s1 = {...(k ? st : leg.steps[Math.max(0, i-1)]), maneuver:k ? st.maneuver : {type:'continue', modifier:'straight'}, distance:cum[k] + reto, geometry:{coordinates:st.geometry.coordinates.slice(0, k+1).concat(x.via.slice(1, -1).map(ll))}};
+      const [d0, ...resto] = l2.steps, s2 = {...d0, name:x.nome, distance:salto + d0.distance, maneuver:{type:'turn', modifier:x.mod}, geometry:{coordinates:x.via.slice(-2).map(ll).concat(d0.geometry.coordinates)}};
+      return {...leg, distance:total, steps:leg.steps.slice(0, i).concat([s1, s2], resto)};
+    }
+  }
+  return leg;
+}
+async function snapRoute(points, signal){
+  const r = await osrmRoute(points, signal), antes = r.distance;
+  r.legs = await Promise.all(r.legs.map((l, i) => liberaLeg(l, points[i+1], signal).catch(e => { if(e.name==='AbortError') throw e; return l; })));
+  r.distance = r.legs.reduce((t, l) => t + l.distance, 0);
+  const geometry = (r.distance === antes || Math.abs(r.distance - antes) < 1 ? r.geometry.coordinates : r.legs.flatMap(l => l.steps.flatMap(s => s.geometry.coordinates))).map(c => [c[1], c[0]]).filter((p, i, a) => !i || p[0] !== a[i-1][0] || p[1] !== a[i-1][1]);
   const glen = cumulative(geometry).at(-1);
   const k = r.distance ? glen/r.distance : 1;
   const steps = []; let acc = 0;
@@ -1587,14 +1609,15 @@ const vehColor = () => hex(pref.get('vehColor',''), '');        // '' = cores or
 const vehColor2 = () => hex(pref.get('vehColor2',''), '#ffffff');
 const hexRgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
 const TOP = {
+  dot:   {n:'Ponto', w:30, h:30, svg:(c,d) => `<g stroke="none"><circle cx="15" cy="15" r="14.2" fill="#fff"/><path class="bico" d="M15 1.9L12.5 4.9H17.5z" fill="${c}"/><path d="M15 6.4a8.6 8.6 0 0 0 0 17.2z" fill="${c}"/><path d="M15 6.4a8.6 8.6 0 0 1 0 17.2z" fill="${d}"/></g>`},   /* a mesma bolinha da navegação do mapa */
   arrow: {n:'Seta', w:30, h:30, svg:(c,d) => `<g stroke="none"><circle cx="15" cy="15" r="14.2" fill="#fff"/><path d="M15 3.5L6.8 23.4 15 19.3z" fill="${c}"/><path d="M15 3.5L23.2 23.4 15 19.3z" fill="${d}"/></g>`},   /* a mesma seta da navegação do mapa */
   bus:   {n:'Ônibus',   w:17, h:62, img:1},
   truck: {n:'Caminhão', w:28, h:55, img:1},
   moto:  {n:'Moto',     w:13, h:40, img:1},
   sport: {n:'Carro',    w:19, h:42, img:1}
 };
-const ORIG = {arrow:['#3f86ff','#1257cc']};
-/* segunda metade da seta: a cor do detalhe; branco sumiria no disco branco, então vira um tom mais escuro do corpo */
+const ORIG = {dot:['#3f86ff','#1257cc'], arrow:['#3f86ff','#1257cc']}, simples = k => k==='dot' || k==='arrow';
+/* segunda metade da seta e da bolinha: a cor do detalhe; branco sumiria no disco branco, então vira um tom mais escuro do corpo */
 const setaCor2 = (c, d) => Math.min(...hexRgb(d)) > 225 ? '#' + hexRgb(c).map(v => Math.round(v*.7).toString(16).padStart(2,'0')).join('') : d;
 function vehSvg(kind, c, d, sc){
   const v = TOP[kind], k = sc || 1;
@@ -1635,8 +1658,7 @@ function vehSrc(kind, c1, c2){
 }
 function meIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), v = VEH[k], vc = c || '#2f7bff';
-  if(k==='dot') return L.divIcon({className:'', iconSize:[22,22], iconAnchor:[11,11], html:`<div class="me" id="meEl" style="--vc:${vc}"><b></b><i></i></div>`});
-  if(TOP[k]){ const o = ORIG[k] || []; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl">${vehSvg(k, c||o[0], c ? (k==='arrow' ? setaCor2(c, d) : d) : o[1], k==='arrow' ? 1.3 : 1.0)}</div>`}); }
+  if(TOP[k]){ const o = ORIG[k] || []; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl">${vehSvg(k, c||o[0], c ? (simples(k) ? setaCor2(c, d) : d) : o[1], simples(k) ? 1.3 : 1.0)}</div>`}); }
   return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx}"><i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
 }
 /* o 3D fica em pé; só vira para a esquerda ou a direita conforme o lado para onde anda */
@@ -2377,7 +2399,7 @@ function updLogin(){ const b=$('#bLogin'); if(!b) return; b.hidden = !sync.on; b
 function laneVal(){ const v = pref.get('lane','3'); return v==='5' ? '3' : v; }
 function laneBtns(){
   const k = vehKind(), c = vehColor(), d = vehColor2();
-  const ic = k==='dot' ? `<span class="ldot"><span class="dt" style="border-bottom-color:${c||'#2f7bff'}"></span><span class="ic-dot" style="background:${c||'#2f7bff'}"></span></span>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], .85) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:34px;width:auto">`;
+  const ic = simples(k) ? vehSvg(k, c||ORIG[k][0], c ? setaCor2(c, d) : ORIG[k][1], .85) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:34px;width:auto">`;
   const ar = `<span class="ar">${ic}</span>`;
   return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><b class="ln"></b>${ar}<b class="ln"></b></button>`).join('');
 }
@@ -2565,7 +2587,7 @@ function placeBub(anchor, txt){
   document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest('button'); if(elig(b)) e.preventDefault(); }, true);
 })();
 
-function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return k==='dot' ? `<i class="ic-dot" style="background:${c||'#2f7bff'};width:22px;height:22px;display:block"></i>` : k==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? d : ORIG.arrow[1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
+function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return simples(k) ? vehSvg(k, c||ORIG[k][0], c ? setaCor2(c, d) : ORIG[k][1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
 function openIcons(){
   $('#amT').textContent = 'Ícone'; setAv(false);
   $('#amBody').innerHTML = `<div id="icBox">${iconPickerHtml()}<div class="row" style="margin-top:14px"><button class="primary" id="icOk">Pronto</button></div></div>`;
@@ -2617,7 +2639,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '189';
+const APP_VER = '190';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2690,7 +2712,7 @@ async function syncInit(){
 const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
 const ADMIN_EMAIL = 'renatobr07@gmail.com';   // só controla os botões; quem manda de verdade são as regras do Firebase
 const isAdmin = () => !!(sync.user && String(sync.user.email).toLowerCase()===ADMIN_EMAIL);
-const icGrid = (k, c, d) => Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${id==='dot' ? `<div class="ic-dot" style="background:${c||'#2f7bff'}"></div>` : TOP[id] && id==='arrow' ? vehSvg('arrow', c||ORIG.arrow[0], c ? setaCor2(c, d) : ORIG.arrow[1], 2) : `<img src="${vehSrc(id, c, d)}" alt="" class="ic-top">`}</div></button>`).join('');
+const icGrid = (k, c, d) => Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${simples(id) ? vehSvg(id, c||ORIG[id][0], c ? setaCor2(c, d) : ORIG[id][1], 2) : `<img src="${vehSrc(id, c, d)}" alt="" class="ic-top">`}</div></button>`).join('');
 function iconPickerHtml(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), same = (a,b) => a.toLowerCase()===b.toLowerCase();
   const sw = (cs, at, on) => cs.map(([n, x]) => `<button data-${at}="${x}" class="${on&&same(x,on)?'on':''}" style="background:${x}" aria-label="${n}" title="${n}"></button>`).join('');
