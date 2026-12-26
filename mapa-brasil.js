@@ -84,8 +84,8 @@ const larg = st => { const f = P().exp(1.6, st); return z => f(z); };
 /* largura das vias em metros, usada do zoom 18 para cima e na navegação. gerador/pontos.py usa a mesma tabela para pôr os pontos na calçada */
 const LARGURA = {auto:11, trunk:10.5, prim:10, sec:9.5, terc:9, local:8, serv:4.5};
 const L_ = {   /* largura das vias por zoom */
-  auto:[[4,.6],[8,1.4],[12,3],[15,8]], trunk:[[5,.5],[8,1.2],[12,2.6],[15,7.5]], prim:[[7,.5],[10,1.2],[12,2.2],[15,7]],
-  sec:[[9,.5],[12,1.8],[15,6]], terc:[[11,.5],[13,1.8],[15,5]], local:[[13,.7],[14,1.6],[15,3.4]], serv:[[14,.6],[15,1.6]]};
+  auto:[[4,.6],[6,1.1],[8,1.6],[12,3],[15,8]], trunk:[[5,.5],[6,1],[8,1.4],[12,2.6],[15,7.5]], prim:[[6,.7],[8,1],[10,1.3],[12,2.2],[15,7]],
+  sec:[[8,.6],[10,1],[12,1.8],[15,6]], terc:[[11,.5],[13,1.8],[15,5]], local:[[13,.7],[14,1.6],[15,3.4]], serv:[[14,.6],[15,1.6]]};
 for(const k in L_) for(let z = 18; z <= 22; z++) L_[k].push([z, LARGURA[k]*256*2**z/(40075016.7*.94)]);   /* .94: cosseno da latitude média */
 const TIPO = {motorway:'auto', trunk:'trunk', primary:'prim', secondary:'sec', tertiary:'terc', unclassified:'local', residential:'local', living_street:'local', unknown:'local', busway:'local', service:'serv', pedestrian:'serv'};
 const TRILHA = new Set(['track']), PE = new Set(['footway','cycleway','path','steps','bridleway']);
@@ -182,23 +182,23 @@ function pintura(t, noite){
     a.push({dataLayer:'ruas', minzoom:16, filter:(z, f) => PE.has(f.props.k) && cond(f), symbolizer:new Via({c:t.pe, cap:'butt', w:larg([[15,.8],[18,2.5]]), dash:() => [4,3]})});
     const ord = [['serv'],['local'],['terc','sec'],['prim'],['trunk'],['auto']];
     const corB = {prim:t.primB, trunk:t.trunkB, auto:t.autoB}, cor = {serv:t.via, local:t.via, terc:t.terc, sec:t.terc, prim:t.prim, trunk:t.trunk, auto:t.auto};
-    ord.forEach(g => a.push({dataLayer:'ruas', filter:(z, f) => g.includes(TIPO[f.props.k]) && (z >= 12 || !noite) && cond(f), symbolizer:new Via({c:corB[g[0]] || t.borda, cap:'butt', w:(z, f) => { const v = wf(z, f); return v + (z < 12 ? .6 : z < 16 ? 1.4 : 2.4); }})}));
-    ord.forEach(g => a.push({dataLayer:'ruas', filter:(z, f) => g.includes(TIPO[f.props.k]) && cond(f), symbolizer:new Via({c:(z, f) => f.props.x && g[0] !== 'auto' ? t.privada : z < 11 && g[0] === 'terc' ? t.borda : cor[g[0]], w:wf})}));
+    ord.forEach(g => a.push({dataLayer:'ruas', minzoom:6, filter:(z, f) => g.includes(TIPO[f.props.k]) && (z >= 12 || !noite) && cond(f), symbolizer:new Via({c:corB[g[0]] || t.borda, cap:'butt', w:(z, f) => { const v = wf(z, f); return v + (z < 12 ? .6 : z < 16 ? 1.4 : 2.4); }})}));
+    ord.forEach(g => a.push({dataLayer:'ruas', minzoom:6, filter:(z, f) => g.includes(TIPO[f.props.k]) && cond(f), symbolizer:new Via({c:(z, f) => f.props.x && g[0] !== 'auto' ? t.privada : z < 11 && g[0] === 'terc' ? t.borda : cor[g[0]], w:wf})}));
   };
   vias(f => !f.props.b); 
   a.push({dataLayer:'trilhos', minzoom:12, symbolizer:new Via({c:t.trilho, cap:'butt', w:larg([[11,.6],[15,1.6],[18,3]])})});
   a.push({dataLayer:'trilhos', minzoom:15, symbolizer:new Via({c:t.trilho, cap:'butt', w:larg([[15,5],[18,9]]), dash:() => [1.5,8]})});
   term('plataforma', t.plat, t.platB); term('predio', t.predio, t.patioB);
   vias(f => !!f.props.b);
-  a.push({dataLayer:'limites', symbolizer:new Via({c:t.limite, cap:'butt', w:larg([[3,.8],[10,1.6],[16,2.5]]), dash:() => [7,4]})});
+  /* de longe (até o zoom 8) o contorno e as divisas são de mapa-longe.js */
+  a.push({dataLayer:'limites', minzoom:9, symbolizer:new Via({c:t.limite, cap:'butt', w:larg([[3,.8],[10,1.6],[16,2.5]]), dash:() => [7,4]})});
   a.push({dataLayer:'ruas', minzoom:16, filter:(z, f) => !!f.props.o && !!TIPO[f.props.k] && (z >= 17 || TIPO[f.props.k] !== 'serv'), symbolizer:new Setas(t.seta)});
   return a;
 }
 function rotulos(t, noite, ocultar, semPontos){
   const X = P(), a = [], tx = (o, s) => Object.assign({labelProps:['n'], fill:t.texto, stroke:t.halo, width:3}, o, s && {font:s});
   const nome = (kk, min, max, font, fill, filt) => a.push({dataLayer:'nomes', minzoom:min, maxzoom:max, filter:(z, f) => f.props.k === kk && (!filt || filt(z, f)), symbolizer:new X.CenteredTextSymbolizer(tx({fill}, font))});
-  nome('estado', 3, 7, '600 12px ' + FONTE, t.bairro);
-  nome('cidade', 4, 14, (z, f) => ((f.props.p || 0) > 300000 ? '700 ' + (z > 9 ? 17 : 13) : '600 ' + (z > 10 ? 14 : 12)) + 'px ' + FONTE, t.cidade);
+  nome('cidade', 7, 14, (z, f) => ((f.props.p || 0) > 300000 ? '700 ' + (z > 9 ? 17 : 13) : '600 ' + (z > 10 ? 14 : 12)) + 'px ' + FONTE, t.cidade);
   nome('vila', 11, 16, '600 12px ' + FONTE, t.texto);
   a.push({dataLayer:'ruas', minzoom:8, filter:(z, f) => !!f.props.r && (z >= 11 || ['motorway','trunk'].includes(f.props.k)), symbolizer:new Rodovia(t)});
   a.push({dataLayer:'onibus', minzoom:14, filter:(z, f) => f.props.k === 'terminal' && !(ocultar || []).includes(f.props.n), symbolizer:new Local(t, noite, {r:10, nome:() => true})});
@@ -231,7 +231,10 @@ async function abrir(url){
   if(d) net.catch(() => {});   /* já usado antes: abre na hora, mesmo sem internet; a versão nova entra na próxima abertura */
   else { try{ d = await net; }catch(e){ return false; } }
   const f = n => new Blocos(n, d.versao, new Partes(new URL(d[n].arquivo, new URL(u, location.href)).href, d.parte, d[n].bytes), d[n].zmin || 0);
-  fontes = {base:f('base'), locais:f('locais')}; return true;
+  fontes = {base:f('base'), locais:f('locais')};
+  /* zoom 0 a 9 num arquivo à parte, com as estradas inteiras; mapas antigos não têm esse arquivo */
+  if(d.longe){ const perto = fontes.base, longe = f('longe'), get = perto.getZxy.bind(perto); perto.getZxy = (z, x, y) => z <= d.longe.zmax ? longe.getZxy(z, x, y) : get(z, x, y); }
+  return true;
 }
 function camada(noite, o){
   const t = noite ? NOITE : DIA;
