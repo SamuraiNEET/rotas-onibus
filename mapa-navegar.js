@@ -9,6 +9,8 @@ const ORDEM = ['serv','local','terc','sec','prim','trunk','auto'];
 const COR_VIA = {serv:'via', local:'via', terc:'terc', sec:'terc', prim:'prim', trunk:'trunk', auto:'auto'}, COR_BORDA = {prim:'primB', trunk:'trunkB', auto:'autoB'};
 const NEVOA = {dia:'#dfeaf2', noite:'#0c1523'};
 const ROTA = {dia:['#1a66e0','#0c3f99','#ffffff','#9aa6b6'], noite:['#4b93ff','#0b2c66','#ffffff','#5b6779']};   /* miolo, borda, setas, já percorrido */
+/* cor escolhida para a linha: borda mais escura e setas que contrastam (escuras sobre cor clara) */
+const corRota = (h, noite) => { if(!/^#[0-9a-f]{6}$/i.test(h || '')) return null; const v = [1, 3, 5].map(i => parseInt(h.slice(i, i+2), 16)), hx = f => '#' + v.map(k => Math.round(k*f).toString(16).padStart(2, '0')).join(''); return [h, hx(.5), .3*v[0] + .59*v[1] + .11*v[2] > 155 ? '#1b2430' : '#ffffff', noite ? '#5b6779' : '#9aa6b6']; };
 
 /* ângulos escolhidos pelo motorista, guardados no aparelho. Sem argumento, lê; com {reta, curva}, muda na hora e guarda. {} volta ao recomendado. */
 const PADRAO = {reta:52, curva:64}, CHAVE = 'navAngulos', vivos = new Set();
@@ -163,6 +165,8 @@ window.MapaNavegar = function(canvas, op){
       const dist = i => { let m = 99; for(let k = 0; k < a.length; k++){ const p = a[k], q = a[(k+1)%a.length], vx = q[0]-p[0], vy = q[1]-p[1], t = lim(((ro.x[i]-p[0])*vx+(ro.y[i]-p[1])*vy)/(vx*vx+vy*vy || 1), 0, 1); m = Math.min(m, Math.hypot(p[0]+vx*t-ro.x[i], p[1]+vy*t-ro.y[i])); } return m; };
       const cand = [...new Set(a.flatMap(p => perto(p, 12)))].sort((x, y) => x-y); let g = []; const grupos = []; for(const i of cand){ if(g.length && i - g[g.length-1] > 90){ grupos.push(g); g = []; } g.push(i); } if(g.length) grupos.push(g);
       for(const gr of grupos){ let de = -1, ate = -1; for(let i = Math.max(0, gr[0]-30); i <= Math.min(ro.n-1, gr[gr.length-1]+30); i++) if(dist(i) < 4.5){ if(de < 0) de = i; ate = i; } if(de < 0 || ate - de < 12) continue;
+        /* a avenida que corta a rotatória pelo meio não dá a volta: segue como rua comum */
+        if([...Array(ate-de).keys()].some(k => dist(de+k) > 10 && a.reduce((d, p, j) => { const q = a[(j+1)%a.length], y = ro.y[de+k]; return (p[1] > y) !== (q[1] > y) && ro.x[de+k] < (q[0]-p[0])*(y-p[1])/(q[1]-p[1]) + p[0] ? !d : d; }, false))) continue;
         const v = new Set(); for(const p of a){ const nb = nos.get(chave(p)); if(!nb) continue; if(!saidas(nb).some(x => x[0].tp !== 'serv' && !a.some(q => q === x[0].ls[x[1]+x[2]] || chave(q) === chave(x[0].ls[x[1]+x[2]])))) continue; const i = perto(p, 7).find(i => i > de+5 && i <= ate+9); if(i !== undefined) v.add(Math.round(i/7)); }
         novos.push({tipo:'rotatoria', de, ate, g:giro(ro.h[Math.max(0, de-22)], ro.h[Math.min(ro.n-1, ate+22)]), f:1, saida:Math.max(1, v.size)}); }
     }
@@ -376,7 +380,7 @@ window.MapaNavegar = function(canvas, op){
     for(const l of tracos){ ctx.beginPath(); for(const g of l.p) if(visivel(g, LONGE)) chao(g.p); pinta(l.cor, .92); }
     /* trajeto */
     if(!ro.livre){
-    const c = ROTA[noite ? 'noite' : 'dia'], min = lim(5/S, 0, 4), borda = lim(1.6/S, .15, .5), larg = d => Math.max(min, em(ro.fm, d)), fim = Math.min(ro.n-1.01, pos.d+LONGE), ini = Math.max(0, pos.d-Math.min(140, -PERTO));
+    const c = corRota(ex.cor, noite) || ROTA[noite ? 'noite' : 'dia'], min = lim(5/S, 0, 4), borda = lim(1.6/S, .15, .5), larg = d => Math.max(min, em(ro.fm, d)), fim = Math.min(ro.n-1.01, pos.d+LONGE), ini = Math.max(0, pos.d-Math.min(140, -PERTO));
     if(pos.d - ini > 1){ ctx.beginPath(); fitaRota(ini, pos.d, d => larg(d)*.9); pinta(c[3], .8); }
     ctx.beginPath(); fitaRota(pos.d, fim, d => larg(d) + borda); pinta(c[1]); ctx.beginPath(); fitaRota(pos.d, fim, larg); pinta(c[0]);
     const pas = S > 9 ? 12 : S > 4.5 ? 24 : 48, prox = ro.ev.find(q => q.ate > pos.d-4); ctx.beginPath();

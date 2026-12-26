@@ -505,7 +505,9 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 'use strict';
 /* ========== utilidades ========== */
 const $ = s => document.querySelector(s);
-const COLORS = ['#2f6fe0','#ffc928','#b5472e','#2fb457','#e0202a','#f6a69c','#9aa3ad','#d6248a','#7fd0f7'];   /* azul, amarelo, vermelho-tijolo, verde, vermelho, salmão, cinza, magenta, azul-claro */
+const COLORS = ['#118dff','#f9f51f','#e12c1b','#2f7a00','#ff0000','#f5c4af','#999999','#da44aa','#8fe8fa'];   /* azul, amarelo, vermelho-tijolo, verde, vermelho-puro, salmão, cinza, rosa-magenta, azul-claro */
+/* linhas salvas com a paleta antiga passam para a cor nova de mesmo nome */
+const CORES_ANTIGAS = ['#2f6fe0','#ffc928','#b5472e','#2fb457','#e0202a','#f6a69c','#9aa3ad','#d6248a','#7fd0f7'];
 const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
@@ -616,6 +618,7 @@ function migrateRoutes(){
       r.line = m ? m[1] : String(r.name||'Linha').trim(); r.label = m ? m[2].trim() : ''; ch = true;
     }
     if(r.label===undefined){ r.label=''; ch = true; }
+    const antiga = CORES_ANTIGAS.indexOf(String(r.color).toLowerCase()); if(antiga >= 0){ r.color = COLORS[antiga]; ch = true; }
   });
   routes.forEach(r => {
     if(r.type!==undefined) return;
@@ -737,7 +740,7 @@ function motorCria(op){
 }
 function motorRota(){
   if(!motor || !nav) return; const r = nav.route; motorVer = -1; nav.passos0 = nav.steps;
-  motor.rota(r.geometry, {pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:nav.targets.filter(t => !t.final).map(t => ({lat:t.lat, lng:t.lng, nome:t.name})), desvios:(r.detours||[]).map(d => detFull(r, d))});
+  motor.rota(r.geometry, {cor:r.color, pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:nav.targets.filter(t => !t.final).map(t => ({lat:t.lat, lng:t.lng, nome:t.name})), desvios:(r.detours||[]).map(d => detFull(r, d))});
 }
 /* "Minha posição" fora da navegação: o mesmo desenho e os mesmos ângulos, seguindo o GPS */
 function motorLivre(primeira){
@@ -1024,15 +1027,40 @@ function maneuverInfo(m){
   if(mod.startsWith('sharp')) return {text:`Faça curva fechada ${side}`, icon: L?'↰':'↱'};
   return {text:`Vire ${side}`, icon: L?'↰':'↱'};
 }
-async function snapRoute(points, signal){
+/* conversões que o OpenStreetMap proíbe, mas que os ônibus fazem. vem: rumo de chegada ao primeiro ponto de via; via: do ponto de entrada até logo depois da conversão */
+const LIBERADAS = [{nome:'Avenida das Bandeiras', vem:174, mod:'slight right', via:[[-20.472788,-54.617451],[-20.4734,-54.617365],[-20.47352,-54.617442]]}];   /* da Calógeras, pelo meio da rotatória */
+async function osrmRoute(points, signal){
   const coords = points.map(p => p[1].toFixed(6)+','+p[0].toFixed(6)).join(';');
   const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
   const res = await fetch(url, {signal});
   if(!res.ok) throw new Error('osrm '+res.status);
   const j = await res.json();
   if(j.code!=='Ok' || !j.routes[0]) throw new Error('osrm '+j.code);
-  const r = j.routes[0];
-  const geometry = r.geometry.coordinates.map(c => [c[1], c[0]]);
+  return j.routes[0];
+}
+/* troca o fim do trecho pela conversão liberada, se assim o caminho fica mais curto */
+async function liberaLeg(leg, fim, signal){
+  for(const x of LIBERADAS){
+    let acc = 0;
+    for(let i=0; i<leg.steps.length; i++){
+      const st = leg.steps[i], g = st.geometry.coordinates.map(c => [c[1], c[0]]), cum = cumulative(g), prev = i ? leg.steps[i-1].geometry.coordinates.map(c => [c[1], c[0]]) : [];
+      const k = g.findIndex((p,n) => { const de = n ? g[n-1] : prev.at(-2); return de && hav(p, x.via[0]) < 6 && Math.abs(((bearing(de, p) - x.vem)%360+540)%360 - 180) < 35; });
+      if(k < 0){ acc += st.distance; continue; }
+      const ate = acc + cum[k], l2 = (await osrmRoute([x.via.at(-1), fim], signal)).legs[0], reto = cumulative(x.via).at(-2), salto = cumulative(x.via).at(-1) - reto;
+      const total = ate + reto + salto + l2.distance; if(total > leg.distance - 8) break;
+      const ll = p => [p[1], p[0]];
+      const s1 = {...(k ? st : leg.steps[Math.max(0, i-1)]), maneuver:k ? st.maneuver : {type:'continue', modifier:'straight'}, distance:cum[k] + reto, geometry:{coordinates:st.geometry.coordinates.slice(0, k+1).concat(x.via.slice(1, -1).map(ll))}};
+      const [d0, ...resto] = l2.steps, s2 = {...d0, name:x.nome, distance:salto + d0.distance, maneuver:{type:'turn', modifier:x.mod}, geometry:{coordinates:x.via.slice(-2).map(ll).concat(d0.geometry.coordinates)}};
+      return {...leg, distance:total, steps:leg.steps.slice(0, i).concat([s1, s2], resto)};
+    }
+  }
+  return leg;
+}
+async function snapRoute(points, signal){
+  const r = await osrmRoute(points, signal), antes = r.distance;
+  r.legs = await Promise.all(r.legs.map((l, i) => liberaLeg(l, points[i+1], signal).catch(e => { if(e.name==='AbortError') throw e; return l; })));
+  r.distance = r.legs.reduce((t, l) => t + l.distance, 0);
+  const geometry = (r.distance === antes || Math.abs(r.distance - antes) < 1 ? r.geometry.coordinates : r.legs.flatMap(l => l.steps.flatMap(s => s.geometry.coordinates))).map(c => [c[1], c[0]]).filter((p, i, a) => !i || p[0] !== a[i-1][0] || p[1] !== a[i-1][1]);
   const glen = cumulative(geometry).at(-1);
   const k = r.distance ? glen/r.distance : 1;
   const steps = []; let acc = 0;
