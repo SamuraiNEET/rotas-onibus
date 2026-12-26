@@ -183,12 +183,6 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .pin{width:28px;height:38px;transform-origin:50% 100%;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zs,1));transition:transform .6s linear;filter:drop-shadow(0 2px 3px #0008)}.pin svg{display:block}
 #nLog{margin:4px 0 0;font-size:12px}#nLog:empty{display:none}.stats small{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt,.stp,.mvr{transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zs,1));transition:transform .6s linear}
-.me.p{width:72px;height:72px;display:grid;place-items:center;transform:rotate(calc(var(--hd,0)*1deg)) scaleY(var(--isy,1)) scale(var(--zv,var(--zs,1)))}
-.me.p img{position:relative;z-index:1;display:block;filter:drop-shadow(0 3px 3px #000a);transform:scaleX(var(--fx,1));transition:transform .25s}
-.me.p.rot img{transform:rotate(calc(var(--mh,0)*1deg));transition:transform .6s linear}
-.me.p .hdg{position:absolute;inset:0;display:none;transform:rotate(calc(var(--mh,0)*1deg));background:linear-gradient(to top,var(--vc) 0%,transparent 100%);clip-path:polygon(50% 50%,18% 0,82% 0);opacity:.8}
-.me.p.dir .hdg{display:block}
-.me.p.rot .hdg{display:none!important}
 .me.v{width:56px;height:56px;display:grid;place-items:center}
 .me.v{--a:calc((var(--hd,0) + var(--mh,0))*1deg)}
 .me.v svg,.me.v img{display:block;position:relative;z-index:1}
@@ -852,9 +846,9 @@ function vehPxm(k, z){
   return 2**(Y[i]*v*v*(1+2*u) + inc(i)*h*u*v*v + Y[i+1]*u*u*(3-2*u) - inc(i+1)*h*u*u*v);
 }
 const vehZoom = () => motorOn() ? motor.zoom : map.getZoom();
-/* escala do ícone e das luzes (--zv): no 3D, 11 px/m = escala 1; no 2D, 1 = tamanho do desenho. Ponto e seta seguem a regra antiga */
+/* escala do ícone e das luzes (--zv): no 3D, 11 px/m = escala 1; no 2D, 1 = tamanho do desenho. Bolinha e seta têm no mínimo 27 px, para não sumirem de longe */
 const zvOf = z => { const k = vehKind(), t = VEH_PX[k]; if(t) return document.body.classList.contains('v3d') ? vehPxm(k, z)/11 : vehPxm(k, z)*t.len/TOP[k].h;
-  const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); return Math.max(.42, Math.min(3, pxm/11 * (1 + Math.max(0, z-19)*.75))); };
+  const pxm = Math.pow(2, z) / (156543.03*Math.cos(map.getCenter().lat*Math.PI/180)); return Math.max(.7, Math.min(3, pxm/11 * (1 + Math.max(0, z-19)*.75))); };
 function zoomScale(){
   const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(vehZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(4));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
@@ -1195,7 +1189,7 @@ function renderList(){
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns"><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
-    <p class="ver">Versão 187</p>`;
+    <p class="ver">Versão ${APP_VER}</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
@@ -1624,7 +1618,7 @@ function vehSvg(kind, c, d, sc){
   if(v.img) return `<img class="veh" src="${vehSrc(kind, c, d)}" alt="" style="width:${Math.round(v.w*k)}px;height:${Math.round(v.h*k)}px">`;
   return `<svg class="veh" width="${Math.round(v.w*k)}" height="${Math.round(v.h*k)}" viewBox="0 0 ${v.w} ${v.h}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke" aria-hidden="true">${v.svg(c, d)}</svg>`;
 }
-const tinted = {}, rawImgs = {}; let faceFx = 1, refreshT = 0;
+const tinted = {}, rawImgs = {}; let refreshT = 0;
 function loadRaw(kind){
   if(!rawImgs[kind]) rawImgs[kind] = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = VEH[kind].cor || VEH[kind].src; });
   return rawImgs[kind];
@@ -1657,15 +1651,8 @@ function vehSrc(kind, c1, c2){
   return v.src;
 }
 function meIcon(){
-  const k = vehKind(), c = vehColor(), d = vehColor2(), v = VEH[k], vc = c || '#2f7bff';
-  if(TOP[k]){ const o = ORIG[k] || []; return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl">${vehSvg(k, c||o[0], c ? (simples(k) ? setaCor2(c, d) : d) : o[1], simples(k) ? 1.3 : 1.0)}</div>`}); }
-  return L.divIcon({className:'', iconSize:[72,72], iconAnchor:[36,36], html:`<div class="me p ${v.rot?'rot':''}" id="meEl" style="--vc:${vc};--fx:${faceFx}"><i class="hdg"></i><img src="${vehSrc(k,c,d)}" style="width:${v.w}px;height:auto" alt=""></div>`});
-}
-/* o 3D fica em pé; só vira para a esquerda ou a direita conforme o lado para onde anda */
-function faceUpdate(mh){
-  const v = VEH[vehKind()], el = $('#meEl'); if(!v || !v.face || !el || mh==null || isNaN(mh)) return;
-  const sn = Math.sin(mh*Math.PI/180); if(Math.abs(sn) < 0.2) return;
-  faceFx = (v.face==='l') === (sn>0) ? -1 : 1; el.style.setProperty('--fx', faceFx);
+  const k = vehKind(), c = vehColor(), d = vehColor2(), o = ORIG[k] || [];
+  return L.divIcon({className:'', iconSize:[56,56], iconAnchor:[28,28], html:`<div class="me v" id="meEl">${vehSvg(k, c||o[0], c ? (simples(k) ? setaCor2(c, d) : d) : o[1], simples(k) ? 1.3 : 1.0)}</div>`});
 }
 function applyMeIcon(){ if(meMarker) meMarker.setIcon(meIcon()); zoomScale(); }
 let gpsId=null, me=null, meMarker=null, meCircle=null, firstFix=false;
@@ -1771,7 +1758,7 @@ function onPos(pos){
   } else if(!nav){ meCircle.setRadius(me.acc); }
   if(!nav) freeFix();
   const el = $('#meEl');
-  if(el){ const dir = c.heading!=null && !isNaN(c.heading) && (c.speed||0)>1.2; el.classList.toggle('dir', dir); if(!nav && dir) $('#map').style.setProperty('--mh', c.heading); if(dir && !nav) faceUpdate(c.heading); }
+  if(el){ const dir = c.heading!=null && !isNaN(c.heading) && (c.speed||0)>1.2; el.classList.toggle('dir', dir); if(!nav && dir) $('#map').style.setProperty('--mh', c.heading); }
   if(!firstFix){ firstFix=true; if(view==='list' && !lastView) map.setView(ll, 15, {animate:false}); }
   if(nav) navUpdate();
   if(rc) recFix();
@@ -2191,7 +2178,7 @@ function skyUpdate(hd){
 function applyHeading(){
   if(!nav) return;
   const m = $('#map'), hd = nav.mode!=='3d' || nav.rotAcc==null ? 0 : nav.rotAcc;
-  if(!motorOn()){ m.style.setProperty('--rot', (-hd) + 'deg'); m.style.setProperty('--hd', hd); m.style.setProperty('--mh', (nav.hdg==null ? 0 : nav.hdg) - hd); } faceUpdate(nav.hdg==null ? null : nav.hdg - hd);
+  if(!motorOn()){ m.style.setProperty('--rot', (-hd) + 'deg'); m.style.setProperty('--hd', hd); m.style.setProperty('--mh', (nav.hdg==null ? 0 : nav.hdg) - hd); }
   skyUpdate(hd);
   const nn = nav.mode==='n3d'; $('#cNeedle').style.transform = `rotate(${-hd}deg)`; $('#cN').style.display = nn ? '' : 'none'; $('#cG').setAttribute('transform', nn ? 'translate(1.9,-1.2) scale(.84)' : '');
 }
