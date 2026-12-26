@@ -388,7 +388,9 @@ window.MapaNavegar = function(canvas, op){
     nomeXY = placas(dt); veiculo();
   }
   function veiculo(){   /* seta do motorista, deitada no chão */
-    if(!op.veiculo) return; const h = veic.h*RAD, ux = Math.sin(h), uy = Math.cos(h), e = 25/S, x = veic.x, y = veic.y, P = (a, b) => [x+ux*a*e-uy*b*e, y+uy*a*e+ux*b*e], pol = q => { ctx.beginPath(); chao(q.flatMap(([a, b]) => P(a, b))); }, roda = r => Array.from({length:36}, (_, i) => [Math.cos(i*Math.PI/18)*r, Math.sin(i*Math.PI/18)*r]);
+    const h = veic.h*RAD, ux = Math.sin(h), uy = Math.cos(h), e = 25/S, x = veic.x, y = veic.y, P = (a, b) => [x+ux*a*e-uy*b*e, y+uy*a*e+ux*b*e], pol = q => { ctx.beginPath(); chao(q.flatMap(([a, b]) => P(a, b))); }, roda = r => Array.from({length:36}, (_, i) => [Math.cos(i*Math.PI/18)*r, Math.sin(i*Math.PI/18)*r]);
+    if(op.pisca){ const q = -op.pisca, m = op.veiculo ? 1.62 : (op.meia || 0)/25 + .4, t = k => [[.5*k,(m-.1*(k-1))*q],[-.5*k,(m-.1*(k-1))*q],[0,(m+.62+.56*(k-1))*q]]; ctx.save(); ctx.translate(0, -(op.veiculo ? 0 : op.alto || 0)*se*Math.abs(Math.sin((veic.h-cam.rumo)*RAD))); pol(t(1.28)); pinta('#5a3200'); pol(t(1)); pinta('#ffab1a'); ctx.restore(); }   /* pisca para o lado da manobra, ao lado do veículo; de lado, sobe para a carroceria não esconder */
+    if(!op.veiculo) return;
     ctx.save(); ctx.shadowColor = '#0007'; ctx.shadowBlur = 9*dpr; ctx.shadowOffsetY = 4*dpr; pol(roda(1.38)); pinta(noite ? '#16243a' : '#ffffff'); ctx.restore();
     pol([[1.12,0],[-.82,-.8],[-.42,0]]); pinta(op.cor ? op.cor[0] : '#3f86ff'); pol([[1.12,0],[-.82,.8],[-.42,0]]); pinta(op.cor ? op.cor[1] : '#1257cc');
   }
@@ -401,7 +403,7 @@ window.MapaNavegar = function(canvas, op){
     const custo = performance.now()-t0; est.quadros++; est.soma += custo; est.pior = Math.max(est.pior, custo); est.media = (est.media || 8)*.97 + bruto*.03; if(est.quadros > 90 && est.media > 24 && dprMax > 1.3 && bruto < 200){ dprMax = Math.max(1.25, dprMax*.8); est.media = 12; est.quadros = 0; refaz(); }
     if(op.aviso) op.aviso(estado());
   }
-  function estado(){ const p = ro.ev.find(c => c.ate > pos.d-3); return {d:pos.d, total:ro.n-1, vel:pos.v, zoom:cam.z, ang:cam.ang, via:viaEm(pos.d+12), nome:nomeXY, curva:p ? {tipo:p.tipo, em:Math.max(0, p.de-pos.d), dentro:pos.d > p.de, sai:Math.max(0, p.ate-pos.d), giro:p.g, saida:p.saida, via:viaEm(Math.min(ro.n-1, p.ate+35))} : null, eventos:ro.ev, versao, fora:cam.fora, tela:{x:CX, y:CY, giro:veic.h-cam.rumo, px:S}, x:cam.x, y:cam.y, rumo:cam.rumo, est}; }
+  function estado(){ const p = ro.ev.find(c => c.ate > pos.d-3); return {d:pos.d, total:ro.n-1, vel:pos.v, zoom:cam.z, ang:cam.ang, via:viaEm(pos.d+12), nome:nomeXY, curva:p ? {tipo:p.tipo, em:Math.max(0, p.de-pos.d), dentro:pos.d > p.de, sai:Math.max(0, p.ate-pos.d), giro:p.g, saida:p.saida, via:viaEm(Math.min(ro.n-1, p.ate+35))} : null, eventos:ro.ev, versao, fora:cam.fora, tela:{x:CX, y:CY, giro:veic.h-cam.rumo, px:S, lente:F}, x:cam.x, y:cam.y, rumo:cam.rumo, est}; }
 
   /* gestos: pinça, roda do mouse e dois toques */
   const dedos = new Map(); let base = null; const abertura = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
