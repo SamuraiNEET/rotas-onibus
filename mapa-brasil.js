@@ -57,7 +57,8 @@ class Partes {
 /* ---------- blocos guardados: na memória (dia e noite usam o mesmo) e no aparelho (lugares já vistos funcionam sem internet) ---------- */
 const MAX_DISCO = 8000;
 class Blocos {
-  constructor(nome, versao, fonte, zmin){ this.nome = nome; this.pm = new pmtiles.PMTiles(fonte); this.mem = new Map(); this.zmin = zmin; this.cache = 'mapa-brasil-' + versao; this.n = 0; }
+  constructor(nome, versao, fonte, zmin, ajuste){ this.nome = nome; this.pm = new pmtiles.PMTiles(fonte); this.aj = ajuste && new pmtiles.PMTiles(ajuste);   /* blocos corrigidos depois do envio do mapa: valem no lugar dos do arquivo principal */
+    this.mem = new Map(); this.zmin = zmin; this.cache = 'mapa-brasil-' + versao; this.n = 0; }
   chave(z, x, y){ return 'https://mapa.local/' + this.nome + '/' + z + '/' + x + '/' + y; }
   getZxy(z, x, y){
     if(z < this.zmin || x < 0 || y < 0 || x >= 2**z || y >= 2**z) return Promise.resolve(undefined);
@@ -71,7 +72,7 @@ class Blocos {
   async busca(z, x, y){
     let c = null; const k = this.chave(z, x, y);
     try{ c = await caches.open(this.cache); const h = await c.match(k); if(h){ const b = await h.arrayBuffer(); return b.byteLength ? {data:b} : undefined; } }catch(e){}
-    let r; for(let i = 0; ; i++){ try{ r = await this.pm.getZxy(z, x, y); break; }catch(e){ if(i > 2) throw e; await new Promise(ok => setTimeout(ok, 400*2**i)); } }   /* internet falhou: tenta de novo */
+    let r; for(let i = 0; ; i++){ try{ r = this.aj && await this.aj.getZxy(z, x, y) || await this.pm.getZxy(z, x, y); break; }catch(e){ if(i > 2) throw e; await new Promise(ok => setTimeout(ok, 400*2**i)); } }   /* internet falhou: tenta de novo */
     if(c){ c.put(k, new Response(r ? r.data.slice(0) : new ArrayBuffer(0))).catch(() => {}); if(++this.n % 200 === 0) this.poda(c); }
     return r;
   }
@@ -230,7 +231,9 @@ async function abrir(url){
   }).finally(() => clearTimeout(tm));
   if(d) net.catch(() => {});   /* já usado antes: abre na hora, mesmo sem internet; a versão nova entra na próxima abertura */
   else { try{ d = await net; }catch(e){ return false; } }
-  const f = n => new Blocos(n, d.versao, new Partes(new URL(d[n].arquivo, new URL(u, location.href)).href, d.parte, d[n].bytes), d[n].zmin || 0);
+  const aj = d.base.ajuste;
+  try{ if(aj && localStorage.getItem('mapaAjuste') !== aj.edicao){ const c = await caches.open('mapa-brasil-' + d.versao); await Promise.all(aj.blocos.map(k => c.delete('https://mapa.local/base/' + k))); localStorage.setItem('mapaAjuste', aj.edicao); } }catch(e){}   /* tira do aparelho a versão antiga dos blocos corrigidos */
+  const arq = a => new Partes(new URL(a.arquivo, new URL(u, location.href)).href, d.parte, a.bytes), f = n => new Blocos(n, d.versao, arq(d[n]), d[n].zmin || 0, d[n].ajuste && arq(d[n].ajuste));
   fontes = {base:f('base'), locais:f('locais')};
   /* zoom 0 a 9 num arquivo à parte, com as estradas inteiras; mapas antigos não têm esse arquivo */
   if(d.longe){ const perto = fontes.base, longe = f('longe'), get = perto.getZxy.bind(perto); perto.getZxy = (z, x, y) => z <= d.longe.zmax ? longe.getZxy(z, x, y) : get(z, x, y); }
