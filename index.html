@@ -36,7 +36,8 @@ button.primary{background:var(--accent);color:#1a1200;font-weight:700}
 .ibtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ibtn.on{background:var(--accent);color:#1a1200}
 body[data-view=nav] #sheet{max-height:38%;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-body[data-view=nav] #sheet header{margin-bottom:6px}
+body[data-view=nav] #sheet header{margin-bottom:6px;gap:10px}body[data-view=nav] #sheet header h1{flex:1 1 auto;min-width:0}
+body[data-view=nav] .nsw{flex:none;width:44px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px}
 body[data-view=nav] #grab{margin-bottom:6px}
 body[data-view=nav] .stats{gap:12px;margin-bottom:0}
 body[data-view=nav] .stats b{font-size:19px}
@@ -1884,14 +1885,11 @@ function navBtns(){
 function renderNav(){
   const r = nav.route;
   sheet.innerHTML = `
-    <header><h1 style="display:flex;gap:10px;align-items:center">${lineBadge(r)}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px">${esc(r.label || r.name)}</span></h1></header>
+    <header><h1 style="display:flex;gap:10px;align-items:center">${lineBadge(r)}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px">${esc(r.label || r.name)}</span></h1>${comboOther(nav) ? `<button id="nSwap" class="ibtn nsw" aria-label="Trocar de rota (ir para ${esc(comboOther(nav).label || 'a outra rota')})" title="Trocar de rota">${ICON.swap}</button>` : ''}</header>
     <div class="stats"><div><b id="nRest">--</b><small>restante</small></div><div><b id="nEta">--</b><small id="nEtaS">chegada B</small></div><div><b id="nSpeed">--</b><small>km/h</small></div><div><b id="nGps">--</b><small>precisão GPS</small></div><button id="nStop" class="stopsign" aria-label="Parar a navegação" title="Parar a navegação"><svg viewBox="0 0 48 48"><polygon points="14,2 34,2 46,14 46,34 34,46 14,46 2,34 2,14" fill="#d62828" stroke="#fff" stroke-width="3"/><text x="24" y="29" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">PARE</text></svg></button></div>
     <p class="info" id="nLog"></p>
     <p class="info" id="nInfo">Aguardando sinal de GPS…</p>
-    <div class="row">
-      ${comboOther(nav) ? `<button id="nSwap" class="ibtn" aria-label="Trocar de rota (ir para ${esc(comboOther(nav).label || 'a outra rota')})" title="Trocar de rota">${ICON.swap}</button>` : ''}
-      
-    </div>`;
+`;
   navBtns();
   $('#bVoice').onclick = () => { voiceOn=!voiceOn; pref.set('voz', voiceOn?'1':'0'); navBtns(); if(voiceOn) say('Voz ligada'); else try{speechSynthesis.cancel();}catch(e){} };
   navLocate = () => {
@@ -2598,7 +2596,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '192';
+const APP_VER = '193';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
