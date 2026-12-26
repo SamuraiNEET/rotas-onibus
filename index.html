@@ -1525,17 +1525,10 @@ function renderTerms(){
     if(p.term){
       const role = termRole(i, n), tj = termList(p.term.t).find(x => x.n===p.term.n);
       h += `<div class="trm"><div><b>Terminal ${esc(p.term.t)}</b>: ${tj ? `<span>trajeto ${tj.n}</span>, ${tjTxt(tj, role)}` : '…'}${p.term.auto ? ' <small>(automático)</small>' : ''}${role!=='passa' && tj && tj.paradas.length>1 ? ` <small>· plataforma ${(p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' ? tj.paradas.length-1 : 0)+1}</small>` : ''}</div><button type="button" data-tpick="${i}">Trocar</button></div>`;
-    } else {
-      const tm = nearTerminal(p, TERM_OFERTA);
-      if(tm && termList(tm.n).length) h += `<div class="trm"><div>Ponto ${i===0 ? 'A' : i===n-1 ? 'B' : i+1} perto do <b>Terminal ${esc(tm.n)}</b>.</div><button type="button" data-toffer="${i}">Usar o trajeto do terminal</button></div>`;
     }
   });
   el.innerHTML = h;
   el.querySelectorAll('[data-tpick]').forEach(b => b.onclick = () => openTermPick(+b.dataset.tpick));
-  el.querySelectorAll('[data-toffer]').forEach(b => b.onclick = () => {
-    const i = +b.dataset.toffer, tm = nearTerminal(edit.points[i], TERM_OFERTA); if(!tm) return;
-    push(); const q = [tm.lat, tm.lng]; q.term = {t:tm.n, n:null, par:null, auto:true}; edit.points[i] = q; recompute();
-  });
 }
 function termShow(tr){ termPrev.clearLayers(); if(!tr || !tr.pontos.length) return; L.polyline(tr.pontos, {color:'#ffd400', weight:9, opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(termPrev); L.polyline(tr.pontos, {color:'#111', weight:3, opacity:.9, interactive:false}).addTo(termPrev); map.fitBounds(L.latLngBounds(tr.pontos), {padding:[30,30], paddingBottomRight:[30, sheet.offsetHeight+10], maxZoom:18}); }
 function openTermPick(i){
@@ -1625,6 +1618,9 @@ function drawEdit(){
         let q = P[i+1]; if(!q){ const o = i>0 ? P[i-1] : null; q = o ? [2*from[0]-o[0], 2*from[1]-o[1]] : [from[0]+.0001, from[1]+.0001]; }
         const k = Math.cos(from[0]*Math.PI/180), dy = (q[0]-from[0])*111320, dx = (q[1]-from[1])*111320*k, dm = Math.hypot(dx, dy) || 1, t = Math.min(12, dm/2)/dm;
         P.splice(i+1, 0, [from[0] + dy*t/111320, from[1] + dx*t/(111320*k)]); edit.free.splice(i+1, 0, !!edit.free[i+1]); });
+      { const pi = edit.points[i], tm = !pi.term && nearTerminal(pi);
+        if(pi.term) mk('Tirar do terminal (trajeto de rua)', () => { delete edit.points[i].term; });
+        else if(tm && termList(tm.n).length) mk('Usar o trajeto do terminal ' + tm.n, () => { const q = [tm.lat, tm.lng]; q.term = {t:tm.n, n:null, par:null, auto:true}; edit.points[i] = q; }); }
       mk('Remover ponto', () => { edit.points.splice(i,1); edit.free.splice(i,1); });
       L.popup({closeButton:false, offset:[0,-6]}).setLatLng(m.getLatLng()).setContent(box).openOn(map);
     });
@@ -1660,7 +1656,7 @@ map.on('click', e => {
     push(); edit.turns.push({id:uid(), lat:a[0]+(b[0]-a[0])*t, lng:a[1]+(b[1]-a[1])*t, k:edit.turnKind}); drawEdit(); updateInfo(); return;
   }
   push();
-  let cp = [e.latlng.lat, e.latlng.lng]; { const tm = nearTerminal(cp); if(tm){ cp = [tm.lat, tm.lng]; if(termList(tm.n).length) cp.term = {t:tm.n, n:null, par:null, auto:true}; toast('Terminal '+tm.n+': ponto no centro.'); } }
+  let cp = [e.latlng.lat, e.latlng.lng]; { const tm = nearTerminal(cp); if(tm){ cp = [tm.lat, tm.lng]; toast('Terminal '+tm.n+': ponto no centro.'); } }
   edit.points.push(cp); edit.free.push(edit.points.length>1 && edit.nextFree); recompute();
 });
 function abortRoute(){ if(ctrl) ctrl.abort(); clearTimeout(debounce); seq++; }
@@ -2733,7 +2729,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '196';
+const APP_VER = '197';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
