@@ -388,7 +388,9 @@ window.MapaNavegar = function(canvas, op){
     nomeXY = placas(dt); veiculo();
   }
   function veiculo(){   /* seta do motorista, deitada no chão */
-    if(!op.veiculo) return; const h = veic.h*RAD, ux = Math.sin(h), uy = Math.cos(h), e = 25/S, x = veic.x, y = veic.y, P = (a, b) => [x+ux*a*e-uy*b*e, y+uy*a*e+ux*b*e], pol = q => { ctx.beginPath(); chao(q.flatMap(([a, b]) => P(a, b))); }, roda = r => Array.from({length:36}, (_, i) => [Math.cos(i*Math.PI/18)*r, Math.sin(i*Math.PI/18)*r]);
+    const h = veic.h*RAD, ux = Math.sin(h), uy = Math.cos(h), e = 25/S, x = veic.x, y = veic.y, P = (a, b) => [x+ux*a*e-uy*b*e, y+uy*a*e+ux*b*e], pol = q => { ctx.beginPath(); chao(q.flatMap(([a, b]) => P(a, b))); }, roda = r => Array.from({length:36}, (_, i) => [Math.cos(i*Math.PI/18)*r, Math.sin(i*Math.PI/18)*r]);
+    if(op.pisca){ const q = -op.pisca, m = op.veiculo ? 1.62 : (op.meia || 0)/25 + .4, t = k => [[.5*k,(m-.1*(k-1))*q],[-.5*k,(m-.1*(k-1))*q],[0,(m+.62+.56*(k-1))*q]]; ctx.save(); ctx.translate(0, -(op.veiculo ? 0 : op.alto || 0)*se*Math.abs(Math.sin((veic.h-cam.rumo)*RAD))); pol(t(1.28)); pinta('#5a3200'); pol(t(1)); pinta('#ffab1a'); ctx.restore(); }   /* pisca para o lado da manobra, ao lado do veículo; de lado, sobe para a carroceria não esconder */
+    if(!op.veiculo) return;
     ctx.save(); ctx.shadowColor = '#0007'; ctx.shadowBlur = 9*dpr; ctx.shadowOffsetY = 4*dpr; pol(roda(1.38)); pinta(noite ? '#16243a' : '#ffffff'); ctx.restore();
     pol([[1.12,0],[-.82,-.8],[-.42,0]]); pinta(op.cor ? op.cor[0] : '#3f86ff'); pol([[1.12,0],[-.82,.8],[-.42,0]]); pinta(op.cor ? op.cor[1] : '#1257cc');
   }
