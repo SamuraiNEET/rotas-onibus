@@ -3,7 +3,7 @@
   const LANGS = [{id:'pt', s:'PT-BR', n:'Português (Brasil)', tag:'pt-BR'}, {id:'es', s:'ES', n:'Español', tag:'es-ES'}];
   const ES = {
     'Rotas de ônibus':'Rutas de autobús',
-    '⚠️ Via molhada':'⚠️ Vía mojada', '⚠️ Via molhada e pouca visualização.':'⚠️ Vía mojada y poca visibilidad.', 'Redobrar a ATENÇÃO':'Redoblar la ATENCIÓN', 'Via molhada. Redobre a atenção.':'Vía mojada. Redoble la atención.', 'Clima':'Clima',
+    '⚠️ Pista molhada':'⚠️ Calzada mojada', 'Clima:':'Clima:', 'Temporal':'Tormenta', 'Chuva forte':'Lluvia fuerte', 'Chuva fraca':'Lluvia débil', 'Garoa':'Llovizna', 'Neblina':'Niebla', 'Nublado':'Nublado', 'Parcialmente nublado':'Parcialmente nublado', 'Poucas nuvens':'Pocas nubes', 'Céu limpo':'Cielo despejado', 'Sem chuva por 2 horas':'Sin lluvia por 2 horas', '⚠️ Via molhada':'⚠️ Vía mojada', '⚠️ Via molhada e pouca visualização.':'⚠️ Vía mojada y poca visibilidad.', 'Redobrar a ATENÇÃO':'Redoblar la ATENCIÓN', 'Via molhada. Redobre a atenção.':'Vía mojada. Redoble la atención.', 'Clima':'Clima',
     'Minhas linhas':'Mis líneas', 'Linhas':'Líneas', 'Linha':'Línea', 'Gravar':'Grabar', '+ Nova':'+ Nueva', 'Nova linha':'Nueva línea',
     'Seguir':'Seguir', 'Voltar':'Volver', 'Cancelar':'Cancelar', 'Salvar':'Guardar', 'Editar':'Editar', 'Editar linha':'Editar línea',
     'Duplicar':'Duplicar', 'Excluir':'Eliminar', 'Apagar':'Borrar', 'Apagar?':'¿Borrar?', 'Limpar':'Limpiar', 'Desfazer':'Deshacer',
@@ -104,6 +104,7 @@
   };
   const RULES = [
     [/^Versão (\d+)$/, 'Versión $1'],
+    [/^Chuva em (\d+) min$/, 'Lluvia en $1 min'], [/^Chuva forte em (\d+) min$/, 'Lluvia fuerte en $1 min'], [/^A chuva para em (\d+) min$/, 'La lluvia para en $1 min'],
     [/^Linha (.+)$/, 'Línea $1'],
     [/^Seguir (.+)$/, 'Seguir $1'],
     [/^(\d+) trajeto\(s\) · (\d+) ponto\(s\)$/, '$1 trayecto(s) · $2 punto(s)'],

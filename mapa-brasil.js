@@ -319,5 +319,16 @@ function placas(map, o){
   return {ligar(v){ v = !!v; if(v === on) return; on = v; ult = null; if(on){ grupo.addTo(map); pede(); } else { seq++; grupo.clearLayers(); vivos = new Map(); map.removeLayer(grupo); } }};
 }
 const vs = {}; function visoes(f){ return vs[f] || (vs[f] = P().sourcesToViews({url:fontes[f], maxDataZoom:f === 'base' ? 14 : 15}).get('')); }
-window.MapaBrasil = {abrir, camada, placas, interno:{visoes, TIPO, DIA, NOITE, FONTE, LARGURA, icone, texto26}};
+/* velocidade máxima da via em que se está, em km/h: a rua mais perto que combina com o rumo e com a mão.
+   Devolve {v, nome}; v é null quando a via não tem o limite no mapa. null: fora de qualquer via, ou mapa fora do ar. */
+async function velocidade(lat, lng, rumo, raio = 20){
+  if(!fontes) return null; const RAD = Math.PI/180, n = 2**14, fx = (lng+180)/360*n, fy = (1 - Math.asinh(Math.tan(lat*RAD))/Math.PI)/2*n, m = 40075016.7*Math.cos(lat*RAD)/n, x0 = Math.floor(fx), y0 = Math.floor(fy);
+  const d = await visoes('base').tileCache.get({z:14, x:x0, y:y0}), k = m/512, px = (fx-x0)*512, py = (fy-y0)*512, hx = Math.sin(rumo*RAD), hy = -Math.cos(rumo*RAD), sabe = Number.isFinite(rumo); let melhor = raio, a = null;
+  for(const f of d.get('ruas') || []){ const tp = TIPO[f.props.k]; if(!tp) continue; const o = f.props.o || 0;
+    for(const ls of f.geom) for(let i = 1; i < ls.length; i++){ const u = ls[i-1], vx = ls[i].x-u.x, vy = ls[i].y-u.y, L = Math.hypot(vx, vy); if(!L) continue;
+      const al = sabe ? (vx*hx + vy*hy)/L : 0; if(sabe && (Math.abs(al) < .8 || o && al*o < 0)) continue;
+      const t = Math.max(0, Math.min(1, ((px-u.x)*vx + (py-u.y)*vy)/(L*L))), s = Math.hypot(u.x+vx*t-px, u.y+vy*t-py)*k + (tp === 'serv' ? 4 : 0); if(s < melhor){ melhor = s; a = {p:f.props, volta:al < 0}; } } }
+  if(!a) return null; const p = a.p, v = a.volta && p.vb ? p.vb : p.v || (p.o === -1 ? p.vb : 0); return {v:v >= 10 && v <= 130 ? v : null, nome:p.n || ''};
+}
+window.MapaBrasil = {abrir, camada, placas, velocidade, interno:{visoes, TIPO, DIA, NOITE, FONTE, LARGURA, icone, texto26}};
 })();
