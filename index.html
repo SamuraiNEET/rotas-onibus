@@ -1541,6 +1541,7 @@ function termShow(tr){ termPrev.clearLayers(); if(!tr || !tr.pontos.length) retu
 function openTermPick(i){
   const p = edit.points[i]; if(!p || !p.term) return;
   const n = edit.points.length, role = termRole(i, n), antes = {...p.term}; push(); edit.picking = true;
+  const vista = {c:map.getCenter(), z:map.getZoom()};   /* ao fechar, volta para onde estava (sem afastar o mapa de uma vez, que travava o desenho dos blocos) */
   const lista = termList(p.term.t);
   const draw = () => {
     const sel = p.term.auto ? null : p.term.n, tj = lista.find(x => x.n===p.term.n), tr = termTrecho(p, i, n);
@@ -1560,7 +1561,7 @@ function openTermPick(i){
     $('#tOk').onclick = () => fim();
     if(tr && !draw.once){ draw.once = 1; termShow(tr); }
   };
-  const fim = () => { edit.picking = false; termPrev.clearLayers(); renderEdit(); recompute(); if(edit.points.length>=2) map.fitBounds(L.latLngBounds(edit.points), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); };
+  const fim = () => { edit.picking = false; termPrev.clearLayers(); renderEdit(); recompute(); map.invalidateSize({animate:false}); map.setView(vista.c, vista.z, {animate:false}); };
   map.fitBounds(L.latLngBounds([[p[0]-.002, p[1]-.002], [p[0]+.002, p[1]+.002]]), {paddingBottomRight:[0, 260]});
   draw();
 }
@@ -1672,7 +1673,9 @@ function recompute(){
   if(!edit) return;
   drawEdit(); updateInfo();
   clearTimeout(debounce);
-  debounce = setTimeout(async () => {
+  const rid = ++recId; edit.dirty = true;   /* desenho desatualizado até o recálculo terminar: o Salvar espera */
+  debounce = setTimeout(() => recBody().finally(() => { if(rid===recId && edit) edit.dirty = false; }), 350);
+  const recBody = async () => {
     if(!edit) return;
     const pts = edit.points;
     /* sem ruas (ou sem internet): linha reta, mas o trajeto dentro do terminal continua exato */
@@ -1691,9 +1694,20 @@ function recompute(){
       toast('Sem conexão com o serviço de ruas. Desenhei linhas retas.');
     }
     drawEdit(); updateInfo(); renderTerms();
-  }, 350);
+  };
 }
-function saveEdit(){
+let recId = 0, saving = false;
+/* o desenho gravado tem de ser o da tela: se o recálculo das ruas ainda está rodando, espera ele terminar antes de salvar */
+async function saveEdit(){
+  if(saving || !edit) return;
+  if(edit.dirty && edit.points.length>=2){
+    saving = true; toast('Ajustando às ruas antes de salvar…');
+    const t0 = Date.now(); while(edit && edit.dirty && Date.now()-t0 < 30000) await new Promise(r => setTimeout(r, 150));
+    saving = false; if(!edit) return;
+  }
+  saveEditNow();
+}
+function saveEditNow(){
   if(edit.points.length<2){ toast('Marque pelo menos 2 pontos.'); return; }
   const line = (edit.line||'').trim(); if(!line){ toast('Digite o número ou nome da linha.'); return; }
   const label = (edit.label||'').trim();
@@ -2743,7 +2757,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '211';
+const APP_VER = '213';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
