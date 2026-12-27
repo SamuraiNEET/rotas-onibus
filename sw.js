@@ -1,11 +1,12 @@
-const APP='rotas-app-v221';
+const APP='rotas-app-v222';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'i18n.js', 'terminais-trajetos.js', 'mapa-brasil.js', 'mapa-navegar.js', 'clima.js', 'mapa-longe.js', 'lib/brasil.json', 'lib/brasil-bandeiras.webp', 'lib/brasil-nevoa.webp', 'sombra-veiculo.js', 'luzes-veiculo.js', 'lib/pmtiles.js', 'lib/protomaps-leaflet.js', 'icon-192.png', 'icon-512.png'];
 const LIBS = ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(APP);
-    await c.addAll(SHELL);
+    /* 'reload': ignora o cache do navegador, senão uma cópia velha (ex.: terminais-trajetos.js) entra na versão nova */
+    await c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})));
     for (const u of LIBS) { try { const r = await fetch(u, {mode: 'cors'}); if (r.ok) await c.put(u, r); } catch (_) {} }
     await self.skipWaiting();
   })());
@@ -22,7 +23,7 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin || LIBS.includes(req.url) || req.url.startsWith('https://unpkg.com/three@0.160.0/')) {
     e.respondWith((async () => {
       const c = await caches.open(APP), hit = await c.match(req, {ignoreSearch: true});
-      const net = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => hit);
+      const net = fetch(req, u.origin === location.origin ? {cache: 'no-cache'} : undefined).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => hit);
       return hit || net;
     })());
   }
