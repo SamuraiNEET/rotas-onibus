@@ -131,7 +131,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .info b{color:var(--text)}
 .trm{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel2);font-size:13px;line-height:1.35}.trm .tn{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:10px;background:#e1251b;color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}.trm .tx{flex:1;min-width:0}.trm small{color:var(--muted)}.trm button{flex:none;border:0;border-radius:10px;padding:8px 10px;background:var(--accent);color:#111;font-weight:700;font-size:13px}
 #sheet .arow{display:flex;gap:10px;margin-top:8px}#sheet .arow button{flex:1;min-height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px}#sheet .arow .ghost{background:var(--panel2);color:var(--text)}#sheet .arow .primary{background:var(--accent);color:#111}
-.tpk{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0;max-height:34vh;overflow:auto}.tpk button,.tpl button{border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:9px 10px;text-align:left;font-size:14px}.tpk button.on,.tpl button.on{border-color:var(--accent)}.tpk b{display:inline-block;min-width:26px}.tpl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tpl button{min-width:44px;text-align:center}
+.tpk{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0;max-height:42vh;overflow:auto;padding-bottom:30px;-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}.tpk button,.tpl button{border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:9px 10px;text-align:left;font-size:14px}.tpk button.on,.tpl button.on{border-color:var(--accent)}.tpk b{display:inline-block;min-width:26px}.tpl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tpl button{min-width:44px;text-align:center}
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
 .stats div{display:flex;flex-direction:column}
 .stats b{font-size:22px;font-variant-numeric:tabular-nums}
@@ -1546,10 +1546,11 @@ function openTermPick(i){
     const sel = p.term.auto ? null : p.term.n, tj = lista.find(x => x.n===p.term.n), tr = termTrecho(p, i, n);
     const par = tj && p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' && tj ? tj.paradas.length-1 : 0;
     sheet.innerHTML = `<header class="ehd"><h1>Terminal ${esc(p.term.t)}</h1></header>
-      <p class="info">Toque em um trajeto para ver no mapa. Os números são os das imagens.</p>
+      <p class="info">Toque em um trajeto para ver no mapa. Os números são os das imagens. <b>${lista.length} trajetos</b>: role a lista até o fim.</p>
       <div class="tpk"><button type="button" data-tj="auto" class="${p.term.auto ? 'on' : ''}">Automático (o mais curto)</button>${lista.map(t => `<button type="button" data-tj="${t.n}" class="${sel===t.n ? 'on' : ''}"><b>${t.n}</b> ${tjTxt(t, role) || ''}</button>`).join('')}</div>
       ${role!=='passa' && tj && tj.paradas.length>1 ? `<p class="info">Plataforma</p><div class="tpl">${tj.paradas.map((_, k) => `<button type="button" data-par="${k}" class="${par===k ? 'on' : ''}">${k+1}</button>`).join('')}</div>` : ''}
       <div class="arow"><button type="button" class="ghost" id="tBack">Voltar</button><button type="button" class="primary" id="tOk">Confirmar</button></div>`;
+    { const on = sheet.querySelector('.tpk .on'), box = sheet.querySelector('.tpk'); if(on && box && on.dataset.tj!=='auto') box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 40); }
     sheet.querySelectorAll('[data-tj]').forEach(b => b.onclick = () => {
       if(b.dataset.tj==='auto'){ p.term.auto = true; p.term.n = null; p.term.par = null; recompute(); draw(); }
       else { p.term.n = +b.dataset.tj; p.term.auto = false; if(p.term.par!=null && p.term.par>=lista.find(x => x.n===p.term.n).paradas.length) p.term.par = null; recompute(); draw(); termShow(termTrecho(p, i, n)); }
@@ -2742,7 +2743,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '209';
+const APP_VER = '210';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
