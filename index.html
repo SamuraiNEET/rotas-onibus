@@ -338,6 +338,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .vtop{display:flex;align-items:center;gap:8px}
 .vl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vtop small{color:var(--muted)}
+.rnum{display:flex;align-items:center;gap:8px;margin-top:8px}.rnum input{flex:1;min-width:0}.rnum .badge{flex:none;font-size:15px;min-width:30px;text-align:center;padding:6px 9px}
 .badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:#25405f;color:#9cc8ff}
 .badge.volta{background:#4a3a1c;color:#ffd48a}
 .sinfo{font-size:13px;color:var(--muted);text-align:center}
@@ -1455,6 +1456,12 @@ const EB = (() => { const w = d => '<svg viewBox="0 0 24 24" width="22" height="
   undo: w('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), redo: w('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),
   clear: w('<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>'), x: w('<path d="M6 6l12 12M18 6 6 18"/>'),
   save: w('<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/>') }; })();
+/* número da rota na lista da linha (o mesmo da bolinha em Minhas linhas): ordem pelo nome da rota */
+function rotaNum(){
+  const k = lineKey({line:edit.line||''}), outros = routes.filter(r => r.id!==edit.id && lineKey(r)===k).map(r => String(r.label||''));
+  const me = String(edit.label||''); outros.push(me); outros.sort((a,b) => a.localeCompare(b, 'pt'));
+  return outros.indexOf(me) + 1;
+}
 function renderEdit(){
   sheet.innerHTML = `
     <header class="ehd"><h1>${edit.id?'Editar linha':'Nova linha'}</h1><div class="ebar" role="toolbar" aria-label="Ações do desenho">
@@ -1462,7 +1469,7 @@ function renderEdit(){
     <label class="lbl" for="eLine">Linha</label>
     <div class="lrow"><div class="icsel" role="radiogroup" aria-label="Ícone">${[['home','Casa'],['bus','Ônibus'],['pin','Alfinete']].map(([k,n]) => `<button type="button" class="${(edit.icon||'bus')===k?'on':''}" data-lic="${k}" role="radio" aria-checked="${(edit.icon||'bus')===k}" aria-label="${n}" title="${n}">${LICONS[k]}</button>`).join('')}</div><input type="text" id="eLine" list="lineList" placeholder="Título" aria-label="Título" value="${esc(edit.line)}" maxlength="40"></div>
     <datalist id="lineList">${groupLines().map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>
-    <input type="text" id="eLabel" placeholder="Rota (ex.: T. Aero Rancho - T. General Osório)" value="${esc(edit.label)}" maxlength="60" aria-label="Rota" style="margin-top:8px">
+    <div class="rnum"><span class="badge" id="eNum" title="Número da rota na lista da linha">${rotaNum()}</span><input type="text" id="eLabel" placeholder="Rota (ex.: T. Aero Rancho - T. General Osório)" value="${esc(edit.label)}" maxlength="60" aria-label="Rota"></div>
     <div class="stoprow"><input type="text" id="eNA" placeholder="Início (ex.: Terminal)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Início"><input type="text" id="eNB" placeholder="Fim (ex.: Bairro)" value="${esc(edit.nameB)}" maxlength="40" aria-label="Fim"></div>
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <div class="sw2"><label><span>Ajustar o desenho às ruas</span><input type="checkbox" role="switch" id="eSnap" ${edit.snap?'checked':''}><i></i></label><button type="button" id="eSnapInfo" class="eb inf" aria-label="Como funciona" title="Como funciona">ℹ</button></div>
@@ -1471,9 +1478,9 @@ function renderEdit(){
     <div id="turnPal" class="pal" hidden><label class="lbl" for="turnSel">Tipo de curva (como no GPS)</label><div class="tsel"><b id="turnIco" class="trn"></b><select id="turnSel" aria-label="Tipo de curva">${TURN_GROUPS.map(g => `<optgroup label="${g}">${Object.entries(TURN).filter(([k,t]) => t.g===g).map(([k,t]) => `<option value="${k}" ${k===edit.turnKind?'selected':''}>${t.label}</option>`).join('')}</optgroup>`).join('')}</select></div></div>
     <p class="info" id="eInfo"></p>
 `;
-  $('#eLine').oninput = e => edit.line = e.target.value;
+  $('#eLine').oninput = e => { edit.line = e.target.value; $('#eNum').textContent = rotaNum(); };
   sheet.querySelectorAll('[data-lic]').forEach(b => b.onclick = () => { edit.icon = b.dataset.lic; sheet.querySelectorAll('[data-lic]').forEach(x => { x.classList.toggle('on', x===b); x.setAttribute('aria-checked', x===b); }); });
-  $('#eLabel').oninput = e => edit.label = e.target.value;
+  $('#eLabel').oninput = e => { edit.label = e.target.value; $('#eNum').textContent = rotaNum(); };
   $('#eNA').oninput = e => { edit.nameA = e.target.value; drawEdit(); }; $('#eNB').oninput = e => { edit.nameB = e.target.value; drawEdit(); };
   sheet.querySelectorAll('input[name=col]').forEach(i => i.onchange = () => { edit.color=i.value; drawEdit(); });
   $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); syncRows(); recompute(); };
@@ -2735,7 +2742,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '202';
+const APP_VER = '203';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
