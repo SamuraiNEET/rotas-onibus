@@ -131,6 +131,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .info b{color:var(--text)}
 .trm{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel2);font-size:13px;line-height:1.35}.trm .tn{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:10px;background:#e1251b;color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}.trm .tx{flex:1;min-width:0}.trm small{color:var(--muted)}.trm button{flex:none;border:0;border-radius:10px;padding:8px 10px;background:var(--accent);color:#111;font-weight:700;font-size:13px}
 #sheet .arow{display:flex;gap:10px;margin-top:8px}#sheet .arow button{flex:1;min-height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px}#sheet .arow .ghost{background:var(--panel2);color:var(--text)}#sheet .arow .primary{background:var(--accent);color:#111}
+.tpk .gh{font-size:11px;font-weight:700;color:var(--muted);margin:8px 2px 0}
 .tpk{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0;max-height:42vh;overflow:auto;padding-bottom:30px;-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}.tpk button,.tpl button{border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:9px 10px;text-align:left;font-size:14px}.tpk button.on,.tpl button.on{border-color:var(--accent)}.tpk b{display:inline-block;min-width:26px}.tpl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tpl button{min-width:44px;text-align:center}
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
 .stats div{display:flex;flex-direction:column}
@@ -1525,6 +1526,15 @@ function updateInfo(msg){
 const termPrev = L.layerGroup().addTo(map);
 const TERM_OFERTA = 120;
 const tjTxt = (tj, role) => (role!=='comeca' && tj.entra ? `<span>entra por ${esc(tj.entra)}</span>` : '') + (role==='passa' ? ', ' : '') + (role!=='termina' && tj.sai ? `<span>sai por ${esc(tj.sai)}</span>` : '');
+/* lista do Trocar em ordem: agrupada por entrada/saída, e o par inverso (entra A sai B / entra B sai A) logo depois */
+function tjAgrupa(lista, role){
+  const k = t => role==='comeca' ? (t.sai||'') : role==='termina' ? (t.entra||'') : (t.entra||'') + '\u0001' + (t.sai||'');
+  const m = new Map(); lista.forEach(t => { const c = k(t); if(!m.has(c)) m.set(c, {e:t.entra, s:t.sai, ts:[]}); m.get(c).ts.push(t); });
+  let gs = [...m.values()];
+  if(role==='passa'){ const out = [], vis = new Set(); gs.forEach(a => { if(vis.has(a)) return; vis.add(a); out.push(a); const inv = m.get((a.s||'') + '\u0001' + (a.e||'')); if(inv && !vis.has(inv)){ vis.add(inv); out.push(inv); } }); gs = out; }
+  return gs;
+}
+const tjCab = (g, role) => role==='comeca' ? `sai por ${g.s||'?'}` : role==='termina' ? `entra por ${g.e||'?'}` : `entra por ${g.e||'?'} → sai por ${g.s||'?'}`;
 function renderTerms(){
   const el = $('#eTerms'); if(!el || !edit || edit.picking) return;
   const n = edit.points.length; let h = '';
@@ -1548,7 +1558,7 @@ function openTermPick(i){
     const par = tj && p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' && tj ? tj.paradas.length-1 : 0;
     sheet.innerHTML = `<header class="ehd"><h1>Terminal ${esc(p.term.t)}</h1></header>
       <p class="info">Toque em um trajeto para ver no mapa. Os números são os das imagens. <b>${lista.length} trajetos</b>: role a lista até o fim.</p>
-      <div class="tpk"><button type="button" data-tj="auto" class="${p.term.auto ? 'on' : ''}">Automático (o mais curto)</button>${lista.map(t => `<button type="button" data-tj="${t.n}" class="${sel===t.n ? 'on' : ''}"><b>${t.n}</b> ${tjTxt(t, role) || ''}</button>`).join('')}</div>
+      <div class="tpk"><button type="button" data-tj="auto" class="${p.term.auto ? 'on' : ''}">Automático (o mais curto)</button>${tjAgrupa(lista, role).map(g => `<div class="gh">${esc(tjCab(g, role))}</div>` + g.ts.map(t => `<button type="button" data-tj="${t.n}" class="${sel===t.n ? 'on' : ''}"><b>${t.n}</b> ${tjTxt(t, role) || ''}</button>`).join('')).join('')}</div>
       ${role!=='passa' && tj && tj.paradas.length>1 ? `<p class="info">Plataforma</p><div class="tpl">${tj.paradas.map((_, k) => `<button type="button" data-par="${k}" class="${par===k ? 'on' : ''}">${k+1}</button>`).join('')}</div>` : ''}
       <div class="arow"><button type="button" class="ghost" id="tBack">Voltar</button><button type="button" class="primary" id="tOk">Confirmar</button></div>`;
     { const on = sheet.querySelector('.tpk .on'), box = sheet.querySelector('.tpk'); if(on && box && on.dataset.tj!=='auto') box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 40); }
@@ -2757,7 +2767,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '213';
+const APP_VER = '214';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
