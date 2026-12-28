@@ -131,7 +131,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 .info b{color:var(--text)}
 .trm{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel2);font-size:13px;line-height:1.35}.trm .tn{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:10px;background:#e1251b;color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}.trm .tx{flex:1;min-width:0}.trm small{color:var(--muted)}.trm button{flex:none;border:0;border-radius:10px;padding:8px 10px;background:var(--accent);color:#111;font-weight:700;font-size:13px}
 #sheet .arow{display:flex;gap:10px;margin-top:8px}#sheet .arow button{flex:1;min-height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px}#sheet .arow .ghost{background:var(--panel2);color:var(--text)}#sheet .arow .primary{background:var(--accent);color:#111}
-.tpk .tjr{display:flex;gap:6px;align-items:stretch}.tpk .tjr>button{flex:1;min-width:0}.tpk .tjr>select{flex:0 0 auto;max-width:42%;background:var(--panel2);color:var(--text);border:1px solid var(--line,#2a3a52);border-radius:12px;padding:0 8px;font:inherit;font-size:13px}
+.tpk .tjr{display:flex;gap:6px;align-items:stretch}.tpk .tjr>button{flex:1;min-width:0}.tpk .tjr>select{flex:0 0 auto;width:5.3em;background:var(--panel2);color:var(--text);border:1px solid var(--line,#2a3a52);border-radius:12px;padding:0 2px 0 8px;font:inherit;font-size:13px}
 .tpk .gh{font-size:11px;font-weight:700;color:var(--muted);margin:8px 2px 0}
 .tpk{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0;max-height:42vh;overflow:auto;padding-bottom:30px;-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}.tpk button,.tpl button{border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:9px 10px;text-align:left;font-size:14px}.tpk button.on,.tpl button.on{border-color:var(--accent)}.tpk b{display:inline-block;min-width:26px}.tpl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tpl button{min-width:44px;text-align:center}
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
@@ -163,6 +163,10 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #fabs #bFit{display:grid}.stats .stopsign{margin-left:auto;align-self:center;background:none;width:50px;height:50px;padding:0;display:grid;place-items:center}
 #fabs button.pill{width:auto;border-radius:22px;padding:0 14px 0 10px;grid-auto-flow:column;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}#fabs button.pill svg{width:20px;height:20px}
 #fabs button[hidden]{display:none}
+#ajBubble{position:fixed;left:64px;z-index:930;width:min(calc(100vw - 76px),330px);padding:6px 14px 10px;border-radius:18px;background:#0f1722;box-shadow:0 8px 26px rgba(0,0,0,.65);border:1px solid var(--line)}#ajBubble[hidden]{display:none}
+#ajBubble::after{content:'';position:absolute;left:-9px;bottom:13px;width:16px;height:16px;background:#0f1722;border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
+#ajBubble .sets{margin:0;padding:0;border:0;max-height:70vh;overflow:auto}
+#bAdj svg{width:22px;height:22px;stroke-width:2.6}
 #fabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #toast{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:990;background:#000c;color:#fff;
   padding:10px 14px;border-radius:12px;max-width:86%;text-align:center;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -387,6 +391,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <button id="bLogin" hidden>Login</button>
 <div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><button type="button" id="amUp" class="upb" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.4L4 8.5"/><path d="M4 3.5v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.4L20 15.5"/><path d="M20 20.5v-5h-5"/></svg></button><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
 <div id="fabs"><div class="fcol">
+  <button id="bAdj" hidden aria-label="Ajustar posição, ícone e ângulo" title="Posição, ícone e ângulo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <button id="bVoice" class="pill" hidden aria-label="Voz"></button>
     
 </div><div class="fcol">
@@ -400,6 +405,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   </div>
   <button id="bOpts" aria-label="Opções" title="Opções"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>
 </div></div>
+<div id="ajBubble" hidden></div>
 <section id="sheet" aria-live="polite"></section>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
@@ -1559,7 +1565,7 @@ function openTermPick(i){
     const par = tj && p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' && tj ? tj.paradas.length-1 : 0;
     sheet.innerHTML = `<header class="ehd"><h1>Terminal ${esc(p.term.t)}</h1></header>
       <p class="info">Toque em um trajeto para ver no mapa. Os números são os das imagens. <b>${lista.length} trajetos</b>: role a lista até o fim.</p>
-      <div class="tpk"><button type="button" data-tj="auto" class="${p.term.auto ? 'on' : ''}">Automático (o mais curto)</button>${tjAgrupa(lista, role).map(g => `<div class="gh">${esc(tjCab(g, role))}</div>` + g.ts.map(t => `<div class="tjr ${sel===t.n ? 'on' : ''}"><button type="button" data-tj="${t.n}" class="${sel===t.n ? 'on' : ''}"><b>${t.n}</b> ${tjTxt(t, role) || ''}</button>${role!=='passa' && t.paradas.length>1 ? `<select data-pj="${t.n}" aria-label="Plataforma">${t.paradas.map((_, k) => `<option value="${k}" ${(sel===t.n ? par : (role==='comeca' ? t.paradas.length-1 : 0))===k ? 'selected' : ''}>Plataforma ${k+1}</option>`).join('')}</select>` : ''}</div>`).join('')).join('')}</div>
+      <div class="tpk"><button type="button" data-tj="auto" class="${p.term.auto ? 'on' : ''}">Automático (o mais curto)</button>${tjAgrupa(lista, role).map(g => `<div class="gh">${esc(tjCab(g, role))}</div>` + g.ts.map(t => `<div class="tjr ${sel===t.n ? 'on' : ''}"><button type="button" data-tj="${t.n}" class="${sel===t.n ? 'on' : ''}"><b>${t.n}</b> ${tjTxt(t, role) || ''}</button>${role!=='passa' && t.paradas.length>1 ? `<select data-pj="${t.n}" aria-label="Plataforma">${t.paradas.map((_, k) => `<option value="${k}" ${(sel===t.n ? par : (role==='comeca' ? t.paradas.length-1 : 0))===k ? 'selected' : ''}>Plat. ${k+1}</option>`).join('')}</select>` : ''}</div>`).join('')).join('')}</div>
       <div class="arow"><button type="button" class="ghost" id="tBack">Voltar</button><button type="button" class="primary" id="tOk">Confirmar</button></div>`;
     { const on = sheet.querySelector('.tpk .on'), box = sheet.querySelector('.tpk'); if(on && box && on.dataset.tj!=='auto') box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 40); }
     sheet.querySelectorAll('[data-tj]').forEach(b => b.onclick = () => {
@@ -2013,7 +2019,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdMud = {v:null, n:0}; spdShow(); wxUi(); map.setMinZoom(zoomMin);
+  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; ajFecha(); $('#bAdj').hidden = true; $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdMud = {v:null, n:0}; spdShow(); wxUi(); map.setMinZoom(zoomMin);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -2042,6 +2048,7 @@ map.on('zoomend', () => { if(typeof nav!=='undefined' && nav && nav.follow && !n
 function navBtns(){
   if(!nav) return;
   const v = $('#bVoice'), f = $('#bLocate'); if(!v) return;
+  { const aj = $('#bAdj'); if(aj) aj.hidden = false; }
   v.hidden = false; v.innerHTML = (voiceOn ? ICON.on : ICON.off) + ''; v.setAttribute('aria-label', voiceOn ? 'Voz ligada. Toque para silenciar' : 'Voz desligada. Toque para ligar');
   const back = !nav.follow;
   f.innerHTML = back ? LOC_SVG : FIT_LOC; f.classList.toggle('on', !back);
@@ -2531,11 +2538,13 @@ function laneBtns(){
   const ar = `<span class="ar">${ic}</span>`;
   return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><b class="ln"></b>${ar}<b class="ln"></b></button>`).join('');
 }
-function setsHtml(){
-  return `<div class="sets"><h3>Mapa</h3>
-    <div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
+function ajusteHtml(){
+  return `<div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button>
-    <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div></div>
+    <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div>`;
+}
+function setsHtml(){
+  return `<div class="sets"><h3>Mapa</h3>${ajusteHtml()}</div>
     <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
 /* ===== animação 2D / 3D ===== */
@@ -2719,11 +2728,26 @@ function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); retu
 function openIcons(){
   $('#amT').textContent = 'Ícone'; setAv(false);
   $('#amBody').innerHTML = `<div id="icBox">${iconPickerHtml()}<div class="row" style="margin-top:14px"><button class="primary" id="icOk">Pronto</button></div></div>`;
-  bindIconPicker($('#amBody'), openIcons); $('#icOk').onclick = openAuth;
+  bindIconPicker($('#amBody'), openIcons); $('#icOk').onclick = () => { const vm = iconDeBalao; if(vm){ closeAuth(); ajAbre(); } else openAuth(); };
 }
 function bindSets(){
-  const oi = $('#oIcon'); if(oi) oi.onclick = openIcons;
+  bindAjuste(openIcons);
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
+}
+/* balão de ajustes na navegação: posição, ícone e ângulo, sobe do botão ">" acima da voz */
+let iconDeBalao = false;
+function ajFecha(){ const b = $('#ajBubble'); if(!b) return; b.hidden = true; b.innerHTML = ''; const a = $('#bAdj'); if(a) a.classList.remove('on'); }
+function ajAbre(){
+  const b = $('#ajBubble'), a = $('#bAdj'); if(!b || !a) return;
+  b.innerHTML = `<div class="sets">${ajusteHtml()}</div>`; b.hidden = false; a.classList.add('on');
+  const r = a.getBoundingClientRect(); b.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px';
+  bindAjuste(() => { ajFecha(); iconDeBalao = true; $('#authModal').hidden = false; openIcons(); });
+}
+$('#bAdj').onclick = e => { e.stopPropagation(); if($('#ajBubble').hidden) ajAbre(); else ajFecha(); };
+document.addEventListener('pointerdown', e => { if(!$('#ajBubble').hidden && !e.target.closest('#ajBubble,#bAdj')) ajFecha(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape') ajFecha(); });
+function bindAjuste(onIcon){
+  const oi = $('#oIcon'); if(oi) oi.onclick = onIcon;
   { const R = $('#aReta'), C = $('#aCurva'), ver = a => { R.value = a.reta; C.value = a.curva; $('#oReta').textContent = a.reta + '°'; $('#oCurva').textContent = a.curva + '°'; };
     R.oninput = () => ver(MapaNavegar.angulos({reta:R.value, curva:C.value})); C.oninput = () => ver(MapaNavegar.angulos({reta:Math.min(R.value, C.value), curva:C.value})); $('#aRec').onclick = () => ver(MapaNavegar.angulos({})); ver(MapaNavegar.angulos()); }
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; pref.set('lane', b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
@@ -2767,7 +2791,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '215';
+const APP_VER = '216';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2778,7 +2802,7 @@ async function updateApp(){
 }
 $('#amUp').onclick = updateApp;
 function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
-function closeAuth(){ $('#authModal').hidden = true; }
+function closeAuth(){ $('#authModal').hidden = true; iconDeBalao = false; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && !$('#authModal').hidden) closeAuth(); });
