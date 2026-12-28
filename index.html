@@ -343,7 +343,10 @@ body.rain1 #wxL{background:#a8dcff;color:#06304f}body.rain2 #wxL{background:#2a6
 .sync input{margin-top:8px}
 .sync .row{margin-top:8px}
 #detBar{position:absolute;left:10px;right:10px;top:calc(128px + env(safe-area-inset-top));z-index:960;background:#0c1420;border:1px solid #ff9f43;border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:15px;line-height:1.4}
-#detBar[hidden]{display:none}#detBar.man{border-color:#9aa7b8}
+#detBar[hidden]{display:none}
+#detAviso{position:absolute;left:10px;right:10px;top:calc(128px + env(safe-area-inset-top));z-index:955;background:#0c1420;border:1px solid #ffb020;border-radius:16px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.6)}#detAviso[hidden]{display:none}
+body:has(#hud[hidden]) #detAviso{top:calc(10px + env(safe-area-inset-top))}
+#detAviso .dvt{font-size:15px;margin-bottom:8px}#detAviso .dvt b{margin-right:6px}#detAviso .row{display:flex;flex-wrap:wrap;gap:8px}#detAviso .row button{flex:1 1 auto;min-height:40px}#detAviso .row button.on{background:#ffb020;color:#111;border-color:#ffb020}#detBar.man{border-color:#9aa7b8}
 .optlab{background:#0c1420;color:#e8eef6;border:1px solid #9aa7b8;font-weight:700;font-size:12px;padding:2px 7px}.optlab::before{display:none}
 body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 #cNeedle{transition:transform .6s linear}
@@ -388,6 +391,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <body>
 <div id="stage"><canvas id="nav3d" aria-hidden="true"></canvas><div id="navVeh" aria-hidden="true"></div><div id="map"></div></div>
 <div id="detBar" hidden></div>
+<div id="detAviso" hidden></div>
 <div id="hud" hidden>
   <div class="arrow" id="hArrow">↑</div>
   <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div></div>
@@ -1155,6 +1159,39 @@ function detFull(r, d){
 function drawDetours(r, layer, focusId){
   (r.detours||[]).forEach(d => L.polyline(detFull(r, d), {color:d.manual ? '#9aa7b8' : '#ff9f43', weight: focusId===d.id?7:5, opacity: focusId && focusId!==d.id ? .4 : .95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer));
 }
+/* aviso de desvio à frente: perto da entrada de um desvio (opção) aparece o cartão com a rota normal e as opções */
+function detGrupos(){
+  const r = nav.route, g = r.geometry, cum = nav.cum, it = [];
+  (r.detours||[]).forEach(d => { if(!d.geometry || d.geometry.length<2) return; const pr = project(g, cum, d.geometry[0], 0, g.length-1); if(pr.d <= 90) it.push({d, along:pr.along}); });
+  it.sort((a,b) => a.along - b.along); const gr = [];
+  it.forEach(x => { const l = gr.at(-1); if(l && x.along - l.along <= 60) l.ds.push(x.d); else gr.push({along:x.along, ds:[x.d], key:'g'+Math.round(x.along)}); });
+  return gr;
+}
+function detAvisoHide(){ const b = $('#detAviso'); if(b){ b.hidden = true; b.innerHTML = ''; } if(nav) nav.detAtivo = null; }
+function detAvisoCheck(){
+  if(!nav || !nav.route) return; if(!nav.detGr) nav.detGr = detGrupos(); if(!nav.detSeen) nav.detSeen = new Set();
+  const bar = $('#detAviso');
+  if(nav.detAtivo){
+    const dist = nav.detAtivo.along - nav.along;
+    if(dist < -40 || dist > 320){ detAvisoHide(); return; }
+    const el = $('#dvDist'); if(el) el.textContent = 'em ' + fmtDist(Math.max(0, dist)); return;
+  }
+  if(pendingDets.length) return;
+  const gr = nav.detGr.find(x => { const d = x.along - nav.along; return d > 0 && d <= 220 && !nav.detSeen.has(x.key); }); if(!gr) return;
+  nav.detSeen.add(gr.key); nav.detAtivo = gr; const sel = nav.detEsc && nav.detEsc.key===gr.key ? nav.detEsc.id : undefined;
+  bar.hidden = false;
+  bar.innerHTML = `<div class="dvt"><b>Desvio à frente</b> <span id="dvDist">em ${fmtDist(Math.max(0, gr.along - nav.along))}</span></div><div class="row"><button type="button" data-dv="" class="${sel==='' ? 'on' : ''}">Rota normal</button>${gr.ds.map(d => `<button type="button" data-dv="${d.id}" class="${sel===d.id ? 'on' : ''}">${esc(d.name)}</button>`).join('')}</div>`;
+  say('Desvio à frente');
+}
+$('#detAviso').addEventListener('click', e => {
+  const b = e.target.closest('button[data-dv]'); if(!b || !nav || !nav.detAtivo) return;
+  const gr = nav.detAtivo, id = b.dataset.dv, r = nav.route, d = (r.detours||[]).find(x => x.id===id);
+  if(nav.detHi){ navLayer.removeLayer(nav.detHi); nav.detHi = null; }
+  nav.detEsc = {key:gr.key, id};
+  if(d){ nav.detHi = L.polyline(detFull(r, d), {color:'#ffb020', weight:9, opacity:.85, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer); toast(d.name + ': siga pelo trecho destacado.'); }
+  else toast('Rota normal.');
+  detAvisoHide();
+});
 function finalizeDet(){
   const d = nav && nav.det; if(!nav) return; nav.det = null; if(!d || d.pts.length<3) return;
   const len = cumulative(d.pts).at(-1); if(len<80) return;
@@ -2078,7 +2115,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; ajFecha(); $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdMud = {v:null, n:0}; spdShow(); wxUi(); map.setMinZoom(zoomMin);
+  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; $('#bVoice').hidden = true; ajFecha(); { const da = $('#detAviso'); if(da){ da.hidden = true; da.innerHTML = ''; } } $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdMud = {v:null, n:0}; spdShow(); wxUi(); map.setMinZoom(zoomMin);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -2278,6 +2315,7 @@ function navUpdate(){
     }
   }
   const remaining = Math.max(0, nav.total - nav.along);
+  detAvisoCheck();
   const knownDet = pr.d > 60 ? onKnownDet(r, p) : null;
   const offRoute = pr.d > 60 && !nearTerminal(p) && !knownDet;
   glideFix(pr);
@@ -2850,7 +2888,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '223';
+const APP_VER = '224';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
