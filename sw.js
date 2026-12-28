@@ -1,4 +1,4 @@
-const APP='rotas-app-v237';
+const APP='rotas-app-v238';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'i18n.js', 'terminais-trajetos.js', 'mapa-brasil.js', 'mapa-navegar.js', 'clima.js', 'mapa-longe.js', 'lib/brasil.json', 'lib/brasil-bandeiras.webp', 'lib/brasil-nevoa.webp', 'sombra-veiculo.js', 'luzes-veiculo.js', 'lib/pmtiles.js', 'lib/protomaps-leaflet.js', 'icon-192.png', 'icon-512.png'];
 const LIBS = ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'];
 

@@ -1606,7 +1606,14 @@ function updateInfo(msg){
 /* ---- escolha do trajeto dentro do terminal ---- */
 const termPrev = L.layerGroup().addTo(map);
 const TERM_OFERTA = 120;
-const tjTxt = (tj, role) => (role!=='comeca' && tj.entra ? `<span>entra por ${esc(tj.entra)}</span>` : '') + (role==='passa' ? ', ' : '') + (role!=='termina' && tj.sai ? `<span>sai por ${esc(tj.sai)}</span>` : '');
+/* lado por onde entra e para onde sai, pelo rumo gravado no trajeto (rumo de quem anda: 342° = indo para o norte, ou seja, entra pelo sul) */
+const RUMO8 = ['norte','nordeste','leste','sudeste','sul','sudoeste','oeste','noroeste'];
+const rumoNome = b => RUMO8[Math.round((((b % 360) + 360) % 360) / 45) % 8];
+const tjTxt = (tj, role) => {
+  const en = role!=='comeca' && tj.entra, sa = role!=='termina' && tj.sai;
+  const de = tj.rumoEntra!=null ? ` <small>· pelo ${rumoNome(tj.rumoEntra + 180)}</small>` : '', pa = tj.rumoSai!=null ? ` <small>· rumo ao ${rumoNome(tj.rumoSai)}</small>` : '';
+  return (en ? `<span>entra por ${esc(tj.entra)}${de}</span>` : '') + (role==='passa' ? ', ' : '') + (sa ? `<span>sai por ${esc(tj.sai)}${pa}</span>` : '');
+};
 /* lista do Trocar em ordem: agrupada por entrada/saída, e o par inverso (entra A sai B / entra B sai A) logo depois */
 function tjAgrupa(lista, role){
   const k = t => role==='comeca' ? (t.sai||'') : role==='termina' ? (t.entra||'') : (t.entra||'') + '\u0001' + (t.sai||'');
@@ -2914,7 +2921,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '226';
+const APP_VER = '227';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
