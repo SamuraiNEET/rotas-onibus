@@ -1963,7 +1963,7 @@ let navLocate = () => {};
 let nav=null, wake=null, voiceOn = pref.get('voz','1')==='1';
 function say(t){
   if(!voiceOn || !('speechSynthesis' in window)) return;
-  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(tr(t)); u.lang=i18n.tag; speechSynthesis.speak(u); }catch(e){}
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(tr(t)); u.lang=i18n.vozTag; speechSynthesis.speak(u); }catch(e){}
 }
 async function lockScreen(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange', () => { if(nav && document.visibilityState==='visible') lockScreen(); });
@@ -2800,7 +2800,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '218';
+const APP_VER = '219';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
