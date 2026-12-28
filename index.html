@@ -346,7 +346,7 @@ body.rain1 #wxL{background:#a8dcff;color:#06304f}body.rain2 #wxL{background:#2a6
 #detBar[hidden]{display:none}
 #detAviso{position:absolute;left:10px;right:10px;top:calc(128px + env(safe-area-inset-top));z-index:955;background:#0c1420;border:1px solid #ffb020;border-radius:16px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.6)}#detAviso[hidden]{display:none}
 body:has(#hud[hidden]) #detAviso{top:calc(10px + env(safe-area-inset-top))}
-#detAviso .dvt{font-size:15px;margin-bottom:8px}#detAviso .dvt b{margin-right:6px}#detAviso .row{display:flex;flex-wrap:wrap;gap:8px}#detAviso .row button{flex:1 1 auto;min-height:40px}#detAviso .row button.on{background:#ffb020;color:#111;border-color:#ffb020}#detBar.man{border-color:#9aa7b8}
+#detAviso .dvt{font-size:15px;margin-bottom:8px}#detAviso .dvt b{margin-right:6px}#detAviso .row{display:flex;flex-wrap:wrap;gap:8px}#detAviso .row span{flex:1 1 auto;text-align:center;padding:8px 10px;border-radius:12px;background:#1c2738;font-size:14px}#detAviso .row span.pref{background:#ffb020;color:#111;font-weight:700}#detAviso .dvh{margin-top:6px;font-size:12px;color:var(--muted)}#detBar.man{border-color:#9aa7b8}
 .optlab{background:#0c1420;color:#e8eef6;border:1px solid #9aa7b8;font-weight:700;font-size:12px;padding:2px 7px}.optlab::before{display:none}
 body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 #cNeedle{transition:transform .6s linear}
@@ -1156,12 +1156,18 @@ function detFull(r, d){
   const a = snap(g[0]), b = snap(g.at(-1));
   return (a ? [a] : []).concat(g, b ? [b] : []);
 }
+function detPreferida(r){   /* entradas com 2 ou mais opções: a última usada fica em destaque nas próximas voltas */
+  const ids = new Set(); if(!r.detUsed || !r.geometry || r.geometry.length<2) return ids;
+  try{ detGrupos(r, cumulative(r.geometry)).forEach(gr => { if(gr.ds.length>1 && r.detUsed[gr.key] && gr.ds.some(d => d.id===r.detUsed[gr.key])) ids.add(r.detUsed[gr.key]); }); }catch(e){}
+  return ids;
+}
 function drawDetours(r, layer, focusId){
-  (r.detours||[]).forEach(d => L.polyline(detFull(r, d), {color:d.manual ? '#9aa7b8' : '#ff9f43', weight: focusId===d.id?7:5, opacity: focusId && focusId!==d.id ? .4 : .95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer));
+  const pref = detPreferida(r);
+  (r.detours||[]).forEach(d => L.polyline(detFull(r, d), {color:pref.has(d.id) ? '#ffb020' : d.manual ? '#9aa7b8' : '#ff9f43', weight: focusId===d.id || pref.has(d.id) ? 7 : 5, opacity: focusId && focusId!==d.id ? .4 : .95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(layer));
 }
 /* aviso de desvio à frente: perto da entrada de um desvio (opção) aparece o cartão com a rota normal e as opções */
-function detGrupos(){
-  const r = nav.route, g = r.geometry, cum = nav.cum, it = [];
+function detGrupos(r0, cum0){
+  const r = r0 || nav.route, g = r.geometry, cum = cum0 || nav.cum, it = [];
   (r.detours||[]).forEach(d => { if(!d.geometry || d.geometry.length<2) return; const pr = project(g, cum, d.geometry[0], 0, g.length-1); if(pr.d <= 90) it.push({d, along:pr.along}); });
   it.sort((a,b) => a.along - b.along); const gr = [];
   it.forEach(x => { const l = gr.at(-1); if(l && x.along - l.along <= 60) l.ds.push(x.d); else gr.push({along:x.along, ds:[x.d], key:'g'+Math.round(x.along)}); });
@@ -1178,20 +1184,40 @@ function detAvisoCheck(){
   }
   if(pendingDets.length) return;
   const gr = nav.detGr.find(x => { const d = x.along - nav.along; return d > 0 && d <= 220 && !nav.detSeen.has(x.key); }); if(!gr) return;
-  nav.detSeen.add(gr.key); nav.detAtivo = gr; const sel = nav.detEsc && nav.detEsc.key===gr.key ? nav.detEsc.id : undefined;
+  nav.detSeen.add(gr.key); nav.detAtivo = gr;
   bar.hidden = false;
-  bar.innerHTML = `<div class="dvt"><b>Desvio à frente</b> <span id="dvDist">em ${fmtDist(Math.max(0, gr.along - nav.along))}</span></div><div class="row"><button type="button" data-dv="" class="${sel==='' ? 'on' : ''}">Rota normal</button>${gr.ds.map(d => `<button type="button" data-dv="${d.id}" class="${sel===d.id ? 'on' : ''}">${esc(d.name)}</button>`).join('')}</div>`;
+  bar.innerHTML = `<div class="dvt"><b>Desvio à frente</b> <span id="dvDist">em ${fmtDist(Math.max(0, gr.along - nav.along))}</span></div><div class="row"><span>Rota normal</span>${gr.ds.map(d => `<span class="${gr.ds.length>1 && nav.route.detUsed && nav.route.detUsed[gr.key]===d.id ? 'pref' : ''}">${esc(d.name)}</span>`).join('')}</div><div class="dvh">O app troca sozinho quando você entrar no desvio.</div>`;
   say('Desvio à frente');
 }
-$('#detAviso').addEventListener('click', e => {
-  const b = e.target.closest('button[data-dv]'); if(!b || !nav || !nav.detAtivo) return;
-  const gr = nav.detAtivo, id = b.dataset.dv, r = nav.route, d = (r.detours||[]).find(x => x.id===id);
-  if(nav.detHi){ navLayer.removeLayer(nav.detHi); nav.detHi = null; }
-  nav.detEsc = {key:gr.key, id};
-  if(d){ nav.detHi = L.polyline(detFull(r, d), {color:'#ffb020', weight:9, opacity:.85, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer); toast(d.name + ': siga pelo trecho destacado.'); }
-  else toast('Rota normal.');
-  detAvisoHide();
-});
+/* troca automática: entrou numa via de desvio (opção) → destaca e avisa; voltou para a rota → volta ao normal */
+function navDrawDets(){
+  if(!nav) return; if(nav.detLayer) navLayer.removeLayer(nav.detLayer);
+  nav.detLayer = L.layerGroup().addTo(navLayer); drawDetours(nav.route, nav.detLayer);
+  if(nav.detHi) nav.detHi.bringToFront();
+}
+function detAuto(r, p, pr){
+  const cur = nav.detOn, ds = r.detours||[]; let det = null;
+  const dist = d => detDist(d, p);
+  if(cur && pr.d > 12 && dist(cur) <= 45){
+    det = cur;
+    const o = ds.filter(d => d!==cur && dist(d) <= 20).sort((a,b) => dist(a) - dist(b))[0];   /* bifurcação: virou para a outra opção */
+    if(o && dist(o) + 8 < dist(cur)) det = o;
+  } else if(!cur){
+    det = ds.filter(d => dist(d) <= 20).sort((a,b) => dist(a) - dist(b))[0] || null;
+    if(det && pr.d < 20) det = null;
+  }
+  if(det !== (cur||null)){
+    if(nav.detHi){ navLayer.removeLayer(nav.detHi); nav.detHi = null; }
+    nav.detOn = det;
+    if(det){
+      nav.detHi = L.polyline(detFull(r, det), {color:'#ffb020', weight:9, opacity:.9, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
+      detAvisoHide(); say('Seguindo o desvio'); toast((cur ? 'Mudou para: ' : 'Seguindo o desvio: ') + (det.name||''));
+      const gr = (nav.detGr || []).find(x => x.ds.some(d => d.id===det.id));   /* guarda a opção usada nesta entrada */
+      if(gr && gr.ds.length>1){ r.detUsed = r.detUsed || {}; if(r.detUsed[gr.key]!==det.id){ r.detUsed[gr.key] = det.id; saveRoutes(); navDrawDets(); } }
+    } else toast('De volta à rota normal.');
+  }
+  return det;
+}
 function finalizeDet(){
   const d = nav && nav.det; if(!nav) return; nav.det = null; if(!d || d.pts.length<3) return;
   const len = cumulative(d.pts).at(-1); if(len<80) return;
@@ -1211,7 +1237,7 @@ function showDetBar(){
     const t = new Date();
     r.detours = (r.detours||[]).concat([{id:p.id, name:`Desvio ${pad2(t.getDate())}/${pad2(t.getMonth()+1)} ${pad2(t.getHours())}:${pad2(t.getMinutes())}`, geometry:p.geometry, d:p.d, savedAt:Date.now()}]);
     saveRoutes(); pendingDets.shift(); toast('Desvio gravado.');
-    if(nav && nav.route.id===r.id) drawDetours(r, navLayer);
+    if(nav && nav.route.id===r.id) navDrawDets();
     showDetBar(); if(view==='list') renderList();
   };
   $('#dDrop').onclick = () => { pendingDets.shift(); showDetBar(); };
@@ -1826,7 +1852,7 @@ function saveEditNow(){
   const rec = {
     id: edit.id || uid(), line, type: edit.type, label, name: routeName(line, edit.type, label), color: edit.color, icon: edit.icon || 'bus', snap: edit.snap,
     points: edit.points.map(p => [p[0], p[1]]), terms: termsOut(edit.points), free: edit.free, turns: edit.turns, sel: edit.sel, nameA: (edit.nameA||'').trim(), nameB: (edit.nameB||'').trim(), checks: edit.checks.map(c => ({...c, name:(c.name||'').trim() || 'Controle'})), geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
-    detours: edit.detours || []
+    detours: edit.detours || [], detUsed: (routes.find(x => x.id===edit.id) || {}).detUsed
   };
   const i = routes.findIndex(x => x.id===rec.id);
   if(i>=0) routes[i]=rec; else routes.push(rec);
@@ -2091,7 +2117,7 @@ function startNav(r, quiet, combo){
   view='nav'; overview.clearLayers(); editLayer.clearLayers(); setArrows([{g:nav.og}]); drawStopsLayer();
   nav.base = null;
   nav.rest = L.polyline(nav.og, {color:r.color, weight:Math.round(navLineW()), opacity:.95, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
-  drawDetours(r, navLayer);
+  navDrawDets();
   nav.done = L.polyline([], {color:'#8190a3', weight:6, opacity:.8, lineCap:'round', lineJoin:'round', interactive:false}).addTo(navLayer);
   const mk = (p, t) => L.marker(p, {interactive:false, icon:L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,13], html:`<div class="pt ${t==='B'?'end':''}" style="--c:${r.color}">${t}</div>`})}).addTo(navLayer);
   mk(g[0],'A'); mk(g.at(-1),'B');
@@ -2316,7 +2342,7 @@ function navUpdate(){
   }
   const remaining = Math.max(0, nav.total - nav.along);
   detAvisoCheck();
-  const knownDet = pr.d > 60 ? onKnownDet(r, p) : null;
+  const knownDet = detAuto(r, p, pr);
   const offRoute = pr.d > 60 && !nearTerminal(p) && !knownDet;
   glideFix(pr);
   nav.off = offRoute ? nav.off+1 : 0;
@@ -2888,7 +2914,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '224';
+const APP_VER = '226';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
