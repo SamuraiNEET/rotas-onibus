@@ -1616,13 +1616,14 @@ const tjTxt = (tj, role) => {
 };
 /* lista do Trocar em ordem: agrupada por entrada/saída, e o par inverso (entra A sai B / entra B sai A) logo depois */
 function tjAgrupa(lista, role){
-  const k = t => role==='comeca' ? (t.sai||'') : role==='termina' ? (t.entra||'') : (t.entra||'') + '\u0001' + (t.sai||'');
-  const m = new Map(); lista.forEach(t => { const c = k(t); if(!m.has(c)) m.set(c, {e:t.entra, s:t.sai, ts:[]}); m.get(c).ts.push(t); });
+  const lado = t => t.rumoEntra!=null ? rumoNome(t.rumoEntra + 180) : '';
+  const k = t => role==='comeca' ? (t.sai||'') : role==='termina' ? (t.entra||'') + '\u0001' + lado(t) : (t.entra||'') + '\u0001' + lado(t) + '\u0001' + (t.sai||'');
+  const m = new Map(); lista.forEach(t => { const c = k(t); if(!m.has(c)) m.set(c, {e:t.entra, s:t.sai, l:role==='comeca' ? '' : lado(t), ts:[]}); m.get(c).ts.push(t); });
   let gs = [...m.values()];
-  if(role==='passa'){ const out = [], vis = new Set(); gs.forEach(a => { if(vis.has(a)) return; vis.add(a); out.push(a); const inv = m.get((a.s||'') + '\u0001' + (a.e||'')); if(inv && !vis.has(inv)){ vis.add(inv); out.push(inv); } }); gs = out; }
+  if(role==='passa'){ const out = [], vis = new Set(); gs.forEach(a => { if(vis.has(a)) return; vis.add(a); out.push(a); gs.forEach(x => { if(!vis.has(x) && x.e===a.s && x.s===a.e){ vis.add(x); out.push(x); } }); }); gs = out; }   /* o par inverso (entra A sai B / entra B sai A) vem logo depois */
   return gs;
 }
-const tjCab = (g, role) => role==='comeca' ? `sai por ${g.s||'?'}` : role==='termina' ? `entra por ${g.e||'?'}` : `entra por ${g.e||'?'} → sai por ${g.s||'?'}`;
+const tjCab = (g, role) => { const en = `entra por ${g.e||'?'}` + (g.l ? ` · pelo ${g.l}` : ''); return role==='comeca' ? `sai por ${g.s||'?'}` : role==='termina' ? en : `${en} → sai por ${g.s||'?'}`; };
 function renderTerms(){
   const el = $('#eTerms'); if(!el || !edit || edit.picking) return;
   const n = edit.points.length; let h = '';
@@ -2921,7 +2922,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '227';
+const APP_VER = '228';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
