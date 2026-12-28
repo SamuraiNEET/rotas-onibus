@@ -117,7 +117,7 @@
     [/^Na bifurcação, mantenha-se à esquerda$/, 'En la bifurcación, manténgase a la izquierda'], [/^Na bifurcação, mantenha-se à direita$/, 'En la bifurcación, manténgase a la derecha'],
     [/^Ponto de ônibus: (.+)$/, 'Parada de autobús: $1'], [/^Ponto: (.+)$/, 'Parada: $1'],
     [/^Ponto (\d+)$/, 'Punto $1'], [/^Controle (\d+)$/, 'Control $1'], [/^Trajeto (.+)$/, 'Trayecto $1'],
-    [/^Terminal (.+)$/, 'Terminal $1'], [/^trajeto (\d+)$/, 'trayecto $1'], [/^(\d+) trajetos$/, '$1 trayectos'], [/^entra por (.+)$/, 'entra por $1'], [/^sai por (.+)$/, 'sale por $1'], [/^· plataforma (\d+)$/, '· plataforma $1'], [/^Ponto (A|B|\d+) perto do$/, 'Punto $1 cerca del'], [/^Mapa: (.+)$/, 'Mapa: $1'],
+    [/^Terminal (.+)$/, 'Terminal $1'], [/^trajeto (\d+)$/, 'trayecto $1'], [/^Plataforma (\d+)$/, 'Andén $1'], [/^(\d+) trajetos$/, '$1 trayectos'], [/^entra por (.+)$/, 'entra por $1'], [/^sai por (.+)$/, 'sale por $1'], [/^· plataforma (\d+)$/, '· plataforma $1'], [/^Ponto (A|B|\d+) perto do$/, 'Punto $1 cerca del'], [/^Mapa: (.+)$/, 'Mapa: $1'],
     [/^(\d+) curva\(s\) marcada\(s\)\.?$/, '$1 curva(s) marcada(s).'],
     [/^Trajeto (ajustado às ruas|suavizado)\. (.+)$/, 'Trayecto $1. $2'],
     [/^Adicionei a linha (.+)$/, 'Agregué la línea $1'],
