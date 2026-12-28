@@ -165,7 +165,14 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #fabs button[hidden]{display:none}
 #ajBubble{position:fixed;left:64px;z-index:930;width:min(calc(100vw - 76px),330px);padding:6px 14px 10px;border-radius:18px;background:#0f1722;box-shadow:0 8px 26px rgba(0,0,0,.65);border:1px solid var(--line)}#ajBubble[hidden]{display:none}
 #ajBubble::after{content:'';position:absolute;left:-9px;bottom:13px;width:16px;height:16px;background:#0f1722;border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
-#ajBubble .sets{margin:0;padding:0;border:0;max-height:70vh;overflow:auto}
+#ajBubble .sets{margin:0;padding:0;border:0;max-height:78vh;overflow-y:auto;overflow-x:hidden}
+#ajBubble .opt{padding:6px 0;font-size:15px}
+#ajBubble .opt.lane{gap:6px}#ajBubble .opt.lane>span{flex:0 0 auto}
+#ajBubble .lanes{flex:1;min-width:0;gap:6px;justify-content:flex-end}
+#ajBubble .lanes .lb{flex:1 1 0;min-width:0;max-width:62px;width:auto;height:46px}
+#ajBubble .ang{grid-template-columns:auto minmax(0,1fr) 40px;gap:2px 8px;font-size:14px;padding:2px 0 4px}
+#ajBubble .ang input{min-width:0;height:34px}#ajBubble .ang output{text-align:right;font-variant-numeric:tabular-nums}
+#ajBubble .ang .ghost{grid-column:1/-1;min-height:34px;padding:4px}
 #bAdj svg{width:22px;height:22px;stroke-width:2.6}
 #fabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #toast{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:990;background:#000c;color:#fff;
@@ -2544,8 +2551,7 @@ function ajusteHtml(){
     <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div>`;
 }
 function setsHtml(){
-  return `<div class="sets"><h3>Mapa</h3>${ajusteHtml()}</div>
-    <div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
+  return `<div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
 /* ===== animação 2D / 3D ===== */
 function animMode(){ return pref.get('anim','3d')==='2d' ? '2d' : '3d'; }   /* 2D ou 3D: a bússola troca a visão */
@@ -2731,7 +2737,6 @@ function openIcons(){
   bindIconPicker($('#amBody'), openIcons); $('#icOk').onclick = () => { const vm = iconDeBalao; if(vm){ closeAuth(); ajAbre(); } else openAuth(); };
 }
 function bindSets(){
-  bindAjuste(openIcons);
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
 }
 /* balão de ajustes na navegação: posição, ícone e ângulo, sobe do botão ">" acima da voz */
@@ -2791,7 +2796,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '216';
+const APP_VER = '217';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
