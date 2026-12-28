@@ -1670,27 +1670,39 @@ const detDrawLayer = L.layerGroup().addTo(map);
 function detDrawLimpa(){ detDrawLayer.clearLayers(); const b = $('#detBar'); if(b && b.classList.contains('man')){ b.hidden = true; b.className = ''; b.innerHTML = ''; } }
 function iniciarDesvio(i){
   const P = edit.points[i], nums = (edit.detours||[]).map(d => /^Opção (\d+)$/.exec(d.name||'')).filter(Boolean).map(m => +m[1]);
-  edit.detDraw = {from:i, name:'Opção ' + ((nums.length ? Math.max(...nums) : 0) + 1), pts:[[P[0], P[1]]]}; detDrawUi();
+  edit.detDraw = {from:i, name:'Opção ' + ((nums.length ? Math.max(...nums) : 0) + 1), start:[P[0], P[1]], segs:[], snap:edit.snap!==false, busy:false}; detDrawUi();
 }
+const detPts = D => [D.start].concat(...D.segs.map(sg => sg.g.slice(1)));   /* linha toda do desvio até agora */
 function detDrawUi(){
   const D = edit && edit.detDraw; detDrawLayer.clearLayers(); const bar = $('#detBar');
   if(!D){ detDrawLimpa(); return; }
-  L.polyline(D.pts, {color:'#9aa7b8', weight:6, opacity:.95, dashArray:'2 9', lineCap:'round', interactive:false}).addTo(detDrawLayer);
-  D.pts.forEach((q, k) => L.circleMarker(q, {radius:k ? 5 : 7, color:'#fff', weight:2, fillColor:'#9aa7b8', fillOpacity:1, interactive:false}).addTo(detDrawLayer));
+  const pts = detPts(D);
+  L.polyline(pts, {color:'#9aa7b8', weight:6, opacity:.95, dashArray:D.snap ? null : '2 9', lineCap:'round', interactive:false}).addTo(detDrawLayer);
+  [D.start].concat(D.segs.map(sg => sg.to)).forEach((q, k) => L.circleMarker(q, {radius:k ? 5 : 7, color:'#fff', weight:2, fillColor:'#9aa7b8', fillOpacity:1, interactive:false}).addTo(detDrawLayer));
   bar.className = 'man'; bar.hidden = false;
-  bar.innerHTML = `<div><b>${esc(D.name)}</b> <span>Toque no mapa para desenhar o desvio. Termine perto da rota.</span></div><div class="row"><button id="dvUndo">Desfazer ponto</button><button class="primary" id="dvOk">Concluir</button><button id="dvNo">Cancelar</button></div>`;
-  $('#dvUndo').onclick = () => { if(D.pts.length>1){ D.pts.pop(); detDrawUi(); } };
+  bar.innerHTML = `<div><b>${esc(D.name)}</b> <span>Toque no mapa para desenhar o desvio. Termine perto da rota.</span></div><div class="row"><button id="dvMode" class="${D.snap ? 'on' : ''}">${D.snap ? 'Seguir rua' : 'Linha reta'}</button><button id="dvUndo">Desfazer ponto</button></div><div class="row"><button class="primary" id="dvOk">Concluir</button><button id="dvNo">Cancelar</button></div>`;
+  $('#dvMode').onclick = () => { D.snap = !D.snap; detDrawUi(); toast(D.snap ? 'Os próximos pontos seguem a rua.' : 'Os próximos pontos ligam em linha reta.'); };
+  $('#dvUndo').onclick = () => { if(!D.busy && D.segs.length){ D.segs.pop(); detDrawUi(); } };
   $('#dvNo').onclick = () => { edit.detDraw = null; detDrawUi(); };
   $('#dvOk').onclick = () => {
-    if(D.pts.length<2){ toast('Marque pelo menos 1 ponto no mapa.'); return; }
-    edit.detours.push({id:uid(), name:D.name, geometry:D.pts.map(q => [+q[0].toFixed(6), +q[1].toFixed(6)]), d:cumulative(D.pts).at(-1), manual:true, savedAt:Date.now()});
+    if(D.busy) return;
+    if(!D.segs.length){ toast('Marque pelo menos 1 ponto no mapa.'); return; }
+    const g = detPts(D).map(q => [+q[0].toFixed(6), +q[1].toFixed(6)]);
+    edit.detours.push({id:uid(), name:D.name, geometry:g, d:cumulative(g).at(-1), manual:true, savedAt:Date.now()});
     edit.detDraw = null; detDrawUi(); drawEdit(); renderDets(); toast(D.name + ' criada. Salve a linha para guardar.');
   };
 }
-function addDetPt(ll){
-  const D = edit.detDraw; let q = [ll.lat, ll.lng]; const base = edit.geometry.length>1 ? edit.geometry : edit.points;
+async function addDetPt(ll){
+  const D = edit.detDraw; if(D.busy) return; let q = [ll.lat, ll.lng]; const base = edit.geometry.length>1 ? edit.geometry : edit.points;
   if(base.length>1){ const cum = cumulative(base), pr = project(base, cum, q, 0, base.length-1); if(pr.d <= 22) q = pointAtLine(base, cum, pr.along); }   /* perto da rota: gruda nela */
-  D.pts.push(q); detDrawUi();
+  const from = D.segs.length ? D.segs.at(-1).to : D.start; let g = [from, q], reta = !D.snap;
+  if(D.snap){
+    D.busy = true; updateInfo('Ajustando às ruas…');
+    try{ const r = await snapRoute([from, q]); if(r.geometry.length>1) g = [from].concat(r.geometry.slice(1)); else reta = true; }
+    catch(e){ reta = true; toast('Sem conexão com o serviço de ruas. Liguei em linha reta.'); }
+    D.busy = false; updateInfo(); if(edit.detDraw!==D) return;
+  }
+  D.segs.push({to:q, g, reta}); detDrawUi();
 }
 function renderDets(){
   const el = $('#eDets'); if(!el || !edit) return; const L2 = (edit.detours||[]).filter(d => d.manual);
@@ -2838,7 +2850,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '222';
+const APP_VER = '223';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
