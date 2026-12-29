@@ -1567,7 +1567,9 @@ function renderEdit(){
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos</button><button id="mTurns">Curvas</button><button id="mChecks">Controle</button></div>
     <div id="turnPal" class="pal" hidden><label class="lbl" for="turnSel">Tipo de curva (como no GPS)</label><div class="tsel"><b id="turnIco" class="trn"></b><select id="turnSel" aria-label="Tipo de curva">${TURN_GROUPS.map(g => `<optgroup label="${g}">${Object.entries(TURN).filter(([k,t]) => t.g===g).map(([k,t]) => `<option value="${k}" ${k===edit.turnKind?'selected':''}>${t.label}</option>`).join('')}</optgroup>`).join('')}</select></div></div>
     <p class="info" id="eInfo"></p>
+    <button type="button" class="ghost" id="ePcg" style="width:100%;min-height:46px">Pontos do mapa: corrigir e marcar onde a linha para</button>
 `;
+  $('#ePcg').onclick = () => PontosCG.corrigir();
   $('#eLine').oninput = e => { edit.line = e.target.value; $('#eNum').textContent = rotaNum(); };
   sheet.querySelectorAll('[data-lic]').forEach(b => b.onclick = () => { edit.icon = b.dataset.lic; sheet.querySelectorAll('[data-lic]').forEach(x => { x.classList.toggle('on', x===b); x.setAttribute('aria-checked', x===b); }); });
   $('#eLabel').oninput = e => { edit.label = e.target.value; $('#eNum').textContent = rotaNum(); };
@@ -1790,7 +1792,7 @@ function renderDets(){
 }
 let lastPopupClose=0; map.on('popupclose', () => { lastPopupClose=Date.now(); hideKnob(); });
 map.on('click', e => {
-  if(view!=='edit' || !edit || edit.picking) return;
+  if(view!=='edit' || !edit || edit.picking || PontosCG.editando) return;
   if(Date.now()-lastPopupClose<400) return;
   if(edit.detDraw){ addDetPt(e.latlng); return; }
   if(edit.mode==='stops'){
@@ -2115,6 +2117,16 @@ const navLineW = () => { const mpp = 156543.03*Math.cos(map.getCenter().lat*Math
 function navLineStyle(){ if(!nav || !nav.rest) return; const w = Math.round(navLineW()); nav.rest.setStyle({weight:w}); nav.done.setStyle({weight:w}); }
 map.on('zoomend', navLineStyle);
 
+/* pontos da linha na navegação: os do mapa em que ela está registrada (pontos-cg.js) e os salvos no app.
+   Vale primeiro a escolha manual (sel), depois o registro do ponto do mapa, depois a regra automática */
+function navStops(r, g, cum, sel){
+  const na = (l, s) => { const q = stopAlong(s, g, cum, l, 35); return q ? {...s, along:q.along, d:q.d, rb:q.rb} : null; };
+  const meus = stopsLib.map(s => na(sel, s)).filter(Boolean), {tem, pontos} = PontosCG.daLinha(r.line);
+  if(!tem) return meus.sort((a,b) => a.along-b.along);
+  const reg = pontos.map(s => na({}, s)).filter(Boolean), perto = (a, b) => hav([a.lat,a.lng], [b.lat,b.lng]) < 25 && angDiff(a.rb, b.rb) < 75;
+  const fixos = meus.filter(m => sel[m.id]===1 || !reg.some(p => perto(m, p)));   /* sem dobrar o mesmo ponto; o automático sai se ali está registrado que a linha não para */
+  return fixos.concat(reg.filter(p => p.para && !fixos.some(m => perto(m, p)) && !stopsLib.some(m => sel[m.id]===0 && hav([m.lat,m.lng],[p.lat,p.lng]) < 25 && (m.b===undefined || angDiff(m.b, p.rb) < 75)))).sort((a,b) => a.along-b.along);
+}
 function startNav(r, quiet, combo){
   if(fg.f3){ fg.f3 = false; fg.rot = null; map.off('dragstart', free3dOff); resetStage(); }
   stopNav(true); startGPS(); lockScreen();
@@ -2124,7 +2136,7 @@ function startNav(r, quiet, combo){
   nav.targets = (r.checks||[]).map(c => { const pr = project(g, nav.cum, [c.lat,c.lng], 0, g.length-1); return pr.d<=60 ? {name:c.name, at:pr.along, lat:c.lat, lng:c.lng} : null; }).filter(Boolean).sort((a,b) => a.at-b.at);
   nav.targets.push({name:r.nameB || 'B', at:nav.total, final:true}); nav.nameA = r.nameA || 'A'; nav.log = [];
   const sel = r.sel || {};
-  nav.stops = stopsLib.map(s => { const q = stopAlong(s, g, nav.cum, sel, 35); return q ? {...s, along:q.along, d:q.d, rb:q.rb} : null; }).filter(Boolean).sort((a,b) => a.along-b.along); nav.stopSaid = {};
+  nav.stops = navStops(r, g, nav.cum, sel); nav.stopSaid = {};
   nav.steps = (r.steps||[]).concat((r.turns||[]).map(t => {
     const pr = project(g, nav.cum, [t.lat,t.lng], 0, g.length-1), T = TURN[t.k] || TURN.straight;
     return pr.d<=60 ? {at:pr.along, text:T.text, icon:T.icon, name:''} : null;
@@ -2641,8 +2653,9 @@ function showNextStop(){
   const s = nav.stops.find(x => x.along > nav.along + 10);
   if(!s){ $('#hStop').textContent=''; return; }
   const d = s.along - nav.along;
-  $('#hStop').textContent = 'Ponto: ' + s.name + ' · ' + fmtDist(d);
-  if(d<=150 && !nav.stopSaid[s.id]){ nav.stopSaid[s.id]=true; say('Ponto de ônibus: ' + s.name); }
+  /* sem nome nem número do ponto, na tela e na voz */
+  $('#hStop').textContent = 'Próximo ponto de ônibus: ' + fmtDist(d);
+  if(d<=150 && !nav.stopSaid[s.id]){ nav.stopSaid[s.id]=true; say('Próximo ponto de ônibus, ' + Math.max(10, Math.round(d/10)*10) + ' metros'); }
 }
 
 /* ========== sincronização entre aparelhos (Firebase) ========== */
@@ -2930,7 +2943,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '230';
+const APP_VER = '231';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3422,7 +3435,7 @@ document.addEventListener('scroll', e => { const t = e.target; if(t === sheet){ 
 /* ========== início ========== */
 renderList();
 $('#bPerto').onclick = () => { $('#optsPanel').hidden = true; $('#bOpts').classList.remove('on'); PontosCG.mostra(); };
-PontosCG.ligar({map, toast, view:() => view, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:motorPontosLivre});
+PontosCG.ligar({map, toast, view:() => view, linha:() => view==='edit' && edit ? edit.line : '', desenhando:() => view==='edit' && !!edit && !edit.picking && !edit.detDraw, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:motorPontosLivre});
 syncInit();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
