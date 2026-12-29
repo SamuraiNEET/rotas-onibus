@@ -2117,6 +2117,16 @@ const navLineW = () => { const mpp = 156543.03*Math.cos(map.getCenter().lat*Math
 function navLineStyle(){ if(!nav || !nav.rest) return; const w = Math.round(navLineW()); nav.rest.setStyle({weight:w}); nav.done.setStyle({weight:w}); }
 map.on('zoomend', navLineStyle);
 
+/* pontos da linha na navegação: os do mapa em que ela está registrada (pontos-cg.js) e os salvos no app.
+   Vale primeiro a escolha manual (sel), depois o registro do ponto do mapa, depois a regra automática */
+function navStops(r, g, cum, sel){
+  const na = (l, s) => { const q = stopAlong(s, g, cum, l, 35); return q ? {...s, along:q.along, d:q.d, rb:q.rb} : null; };
+  const meus = stopsLib.map(s => na(sel, s)).filter(Boolean), {tem, pontos} = PontosCG.daLinha(r.line);
+  if(!tem) return meus.sort((a,b) => a.along-b.along);
+  const reg = pontos.map(s => na({}, s)).filter(Boolean), perto = (a, b) => hav([a.lat,a.lng], [b.lat,b.lng]) < 25 && angDiff(a.rb, b.rb) < 75;
+  const fixos = meus.filter(m => sel[m.id]===1 || !reg.some(p => perto(m, p)));   /* sem dobrar o mesmo ponto; o automático sai se ali está registrado que a linha não para */
+  return fixos.concat(reg.filter(p => p.para && !fixos.some(m => perto(m, p)) && !stopsLib.some(m => sel[m.id]===0 && hav([m.lat,m.lng],[p.lat,p.lng]) < 25 && (m.b===undefined || angDiff(m.b, p.rb) < 75)))).sort((a,b) => a.along-b.along);
+}
 function startNav(r, quiet, combo){
   if(fg.f3){ fg.f3 = false; fg.rot = null; map.off('dragstart', free3dOff); resetStage(); }
   stopNav(true); startGPS(); lockScreen();
@@ -2126,7 +2136,7 @@ function startNav(r, quiet, combo){
   nav.targets = (r.checks||[]).map(c => { const pr = project(g, nav.cum, [c.lat,c.lng], 0, g.length-1); return pr.d<=60 ? {name:c.name, at:pr.along, lat:c.lat, lng:c.lng} : null; }).filter(Boolean).sort((a,b) => a.at-b.at);
   nav.targets.push({name:r.nameB || 'B', at:nav.total, final:true}); nav.nameA = r.nameA || 'A'; nav.log = [];
   const sel = r.sel || {};
-  nav.stops = stopsLib.map(s => { const q = stopAlong(s, g, nav.cum, sel, 35); return q ? {...s, along:q.along, d:q.d, rb:q.rb} : null; }).filter(Boolean).sort((a,b) => a.along-b.along); nav.stopSaid = {};
+  nav.stops = navStops(r, g, nav.cum, sel); nav.stopSaid = {};
   nav.steps = (r.steps||[]).concat((r.turns||[]).map(t => {
     const pr = project(g, nav.cum, [t.lat,t.lng], 0, g.length-1), T = TURN[t.k] || TURN.straight;
     return pr.d<=60 ? {at:pr.along, text:T.text, icon:T.icon, name:''} : null;
@@ -2643,8 +2653,9 @@ function showNextStop(){
   const s = nav.stops.find(x => x.along > nav.along + 10);
   if(!s){ $('#hStop').textContent=''; return; }
   const d = s.along - nav.along;
-  $('#hStop').textContent = 'Ponto: ' + s.name + ' · ' + fmtDist(d);
-  if(d<=150 && !nav.stopSaid[s.id]){ nav.stopSaid[s.id]=true; say('Ponto de ônibus: ' + s.name); }
+  /* sem nome nem número do ponto, na tela e na voz */
+  $('#hStop').textContent = 'Próximo ponto de ônibus: ' + fmtDist(d);
+  if(d<=150 && !nav.stopSaid[s.id]){ nav.stopSaid[s.id]=true; say('Próximo ponto de ônibus, ' + Math.max(10, Math.round(d/10)*10) + ' metros'); }
 }
 
 /* ========== sincronização entre aparelhos (Firebase) ========== */

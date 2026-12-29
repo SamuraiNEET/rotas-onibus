@@ -171,6 +171,8 @@ window.PontosCG = {
   /* pontos já mostrados pela linha aberta: o ponto novo ao lado deles não aparece, para não ficar dobrado */
   esconder(l){ escondidos = l; },
   perto(lat, lng, raio){ return [...pontos.values()].filter(p => metros(lat, lng, p.lat, p.lng) < raio && !escondidos.some(k => metros(k.lat, k.lng, p.lat, p.lng) < 25)).map(p => ({lat:p.lat, lng:p.lng, nome:nome(p)})); },
+  /* para a navegação. tem: a linha está registrada em algum ponto; pontos: todos, com para = ela para ali */
+  daLinha(linha){ const l = limpa(linha), r = l ? [...pontos.values()].map(p => ({id:'pcg' + p.id, name:'', lat:p.lat, lng:p.lng, b:p.b, para:p.linhas.includes(l)})) : []; return {tem:r.some(p => p.para), pontos:r}; },
   definirLinhas(id, l){ if(!pontos.has(id) || !Array.isArray(l)) return false; poeLinhas(id, l); return true; }
 };
 })();
