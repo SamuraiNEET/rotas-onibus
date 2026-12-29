@@ -1,8 +1,8 @@
 /* Pontos de ônibus de Campo Grande: mostrar, agrupar, achar os mais próximos, corrigir e exportar.
    Independente das linhas e dos pontos salvos no app (rotas.stops.v1), que este arquivo não altera.
-   Dados: lib/pontos-cg.json -> [número, lat, lng, sentido da via em graus, 1 = conferir].
+   Dados: lib/pontos-cg.json -> [número, lat, lng, sentido da via em graus, 1 = conferir, linhas que param ali (da lista antiga)].
    Correções: localStorage 'pontosCG.v1' = {mov:{id:[lat,lng,b]}, del:[id], novos:[[id,lat,lng,b]], ok:[id], linhas:{id:['061']}, prox}.
-   Linhas de ônibus (para depois): PontosCG.definirLinhas(id, ['061','080']); elas saem no arquivo exportado. */
+   Linhas que param no ponto: ed.linhas[id] vale no lugar das do arquivo ([] = nenhuma); saem no arquivo exportado. Por código: PontosCG.definirLinhas(id, ['061','080']). */
 (() => {
 'use strict';
 const CHAVE = 'pontosCG.v1', ZOOM_SOLTO = 16, CELULA = 76, RAD = Math.PI/180, FOLGA = 1;
@@ -20,27 +20,33 @@ const dist = m => m < 1000 ? Math.round(m) + ' m' : (m/1000).toFixed(1).replace(
 function grava(){ try{ localStorage.setItem(CHAVE, JSON.stringify(ed)); return true; }catch(e){ o.toast('Não consegui salvar a correção: a memória do app está cheia.'); return false; } }
 function monta(){
   pontos = new Map(); const fora = new Set(ed.del);
-  const poe = (id, lat, lng, b, conf) => { if(!fora.has(id)) pontos.set(id, {id, lat, lng, b, conferir:!!conf, linhas:ed.linhas[id] || []}); };
-  base.forEach(([id, lat, lng, b, c]) => { const m = ed.mov[id]; m ? poe(id, m[0], m[1], m[2], 0) : poe(id, lat, lng, b === null ? undefined : b, c && !ed.ok.includes(id)); });
+  const poe = (id, lat, lng, b, conf, ls) => { if(!fora.has(id)) pontos.set(id, {id, lat, lng, b, conferir:!!conf, linhas:ed.linhas[id] || ls || []}); };
+  base.forEach(([id, lat, lng, b, c, ls]) => { const m = ed.mov[id]; m ? poe(id, m[0], m[1], m[2], 0, ls) : poe(id, lat, lng, b === null ? undefined : b, c && !ed.ok.includes(id), ls); });
   ed.novos.forEach(([id, lat, lng, b]) => { const m = ed.mov[id]; poe(id, ...(m || [lat, lng, b]), 0); });
 }
 /* toda correção passa por aqui: guarda o estado anterior para o "Desfazer" */
 function muda(f){ const antes = JSON.stringify(ed); f(); if(!grava()){ ed = JSON.parse(antes); return; } desfaz.push(antes); if(desfaz.length > 50) desfaz.shift(); monta(); atualiza(); pintaBarra(); pintaPainel(); }
 function volta(){ if(!desfaz.length) return; ed = JSON.parse(desfaz.pop()); grava(); o.map.closePopup(); monta(); atualiza(); pintaBarra(); pintaPainel(); o.toast('Desfeito.'); }
 
+/* ---------- linhas que param no ponto ---------- */
+const limpa = t => { t = String(t || '').trim().toUpperCase().slice(0, 12); const n = t.match(/^\d{1,3}(?!\d)/); return n ? n[0].padStart(3, '0') + (t.slice(n[0].length).match(/^[A-Z]\b/) || [''])[0] : t; };   /* "61 - Moreninhas" = 061 */
+const daVez = () => editando ? limpa(o.linha()) : '';   /* linha que está sendo desenhada */
+function poeLinhas(id, l){ muda(() => { ed.linhas[id] = [...new Set(l.map(limpa).filter(Boolean))].sort(); }); }
+function troca(p, l){ poeLinhas(p.id, p.linhas.includes(l) ? p.linhas.filter(x => x !== l) : p.linhas.concat(l)); }
+
 /* ---------- desenho ---------- */
 const SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="15" rx="3" fill="#fff"/><rect x="7" y="6" width="10" height="5.5" rx="1" fill="#1565c0"/><circle cx="8.6" cy="15" r="1.3" fill="#1565c0"/><circle cx="15.4" cy="15" r="1.3" fill="#1565c0"/><path d="M7.5 18.5v2M16.5 18.5v2" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const podeCorrigir = () => o.view() === 'list' || o.desenhando();   /* Minhas linhas ou desenho de uma linha, que continua aberta por baixo */
-const icPonto = conf => L.divIcon({className:'pcgm', iconSize:[40,40], iconAnchor:[20,20], html:'<div class="pcg' + (conf ? ' conf' : '') + (editando ? ' ed' : '') + '">' + SVG + '</div>'});
+const icPonto = (conf, para) => L.divIcon({className:'pcgm', iconSize:[40,40], iconAnchor:[20,20], html:'<div class="pcg' + (conf ? ' conf' : '') + (para ? ' para' : '') + (editando ? ' ed' : '') + '">' + SVG + '</div>'});
 const icGrupo = n => { const t = n < 10 ? 34 : n < 100 ? 40 : 48; return L.divIcon({className:'pcgm', iconSize:[t,t], html:'<div class="pcgg" style="width:' + t + 'px;height:' + t + 'px">' + n + '</div>'}); };
 function atualiza(){
   if(!camada) return; const map = o.map; camada.clearLayers();
   const v = o.view(); if(editando && !podeCorrigir()) return edicao(false);
   if(!editando && !o.visiveis() || !['list','combo','edit','det'].includes(v) || !pontos.size) return;
-  const z = map.getZoom(), q = map.getBounds().pad(.15), s = q.getSouth(), n = q.getNorth(), w = q.getWest(), e = q.getEast(), toque = v === 'list' || editando;
+  const z = map.getZoom(), q = map.getBounds().pad(.15), s = q.getSouth(), n = q.getNorth(), w = q.getWest(), e = q.getEast(), lv = daVez(), toque = v === 'list' || editando;
   const vis = []; for(const p of pontos.values()) if(p.lat > s && p.lat < n && p.lng > w && p.lng < e && !(escondidos.length && !editando && escondidos.some(k => metros(k.lat, k.lng, p.lat, p.lng) < 25))) vis.push(p);
   const solto = p => {
-    const m = L.marker([p.lat, p.lng], {icon:icPonto(editando && p.conferir), interactive:toque, draggable:editando, keyboard:toque, title:nome(p), alt:nome(p), zIndexOffset:300}).addTo(camada);
+    const m = L.marker([p.lat, p.lng], {icon:icPonto(editando && p.conferir, lv && p.linhas.includes(lv)), interactive:toque, draggable:editando, keyboard:toque, title:nome(p), alt:nome(p), zIndexOffset:300}).addTo(camada);
     if(toque) m.on('click', () => abre(p.id));
     if(editando) m.on('dragstart', () => map.closePopup()).on('dragend', () => { const l = m.getLatLng(); solta(p.id, l.lat, l.lng); });
   };
@@ -54,8 +60,14 @@ function abre(id){
   const p = pontos.get(id); if(!p) return; const cx = cria('div'); cx.className = 'pcgp'; L.DomEvent.disableClickPropagation(cx);
   cx.append(cria('b', '', nome(p)), cria('div', 'sinfo', p.lat.toFixed(6) + ', ' + p.lng.toFixed(6)));
   const eu = o.eu(); if(eu) cx.append(cria('div', 'sinfo', dist(metros(eu.lat, eu.lng, p.lat, p.lng)) + ' de você, em linha reta'));
-  cx.append(cria('div', 'sinfo', p.linhas.length ? 'Linhas: ' + p.linhas.join(', ') : 'Linhas: ainda não informadas'));
+  if(!editando) cx.append(cria('div', 'sinfo', p.linhas.length ? 'Linhas que param aqui: ' + p.linhas.join(', ') : 'Nenhuma linha registrada'));
   if(editando){
+    const lv = daVez(), re = () => abre(p.id);
+    if(lv){ const sim = p.linhas.includes(lv); cx.append(cria('div', 'sinfo' + (sim ? ' sim' : ''), sim ? 'A linha ' + lv + ' para aqui' : 'A linha ' + lv + ' não para aqui'), botao(sim ? 'Marcar que não para' : 'Marcar que para aqui', () => { troca(p, lv); re(); }, sim ? '' : 'primary')); }
+    const fs = cria('div', 'fichas'); p.linhas.forEach(l => { const b = botao(l + ' ×', () => { troca(p, l); re(); }); b.setAttribute('aria-label', 'Tirar a linha ' + l + ' deste ponto'); fs.append(b); });
+    const f = cria('form', 'duo'), i = cria('input'); i.type = 'text'; i.maxLength = 12; i.placeholder = 'Linha (ex.: 061)'; i.setAttribute('aria-label', 'Linha que para neste ponto'); const ok = cria('button', '', 'Incluir'); ok.type = 'submit';
+    f.append(i, ok); f.onsubmit = e => { e.preventDefault(); const l = limpa(i.value); if(!l) return; if(!p.linhas.includes(l)) troca(p, l); re(); };
+    cx.append(cria('div', 'sinfo', p.linhas.length ? 'Linhas que param aqui (toque para tirar)' : 'Nenhuma linha registrada'), fs, f);
     if(p.conferir) cx.append(cria('div', 'sinfo av', 'Confira o lugar e o lado da rua'), botao('Está certo', () => { o.map.closePopup(); muda(() => ed.ok.push(p.id)); }, 'primary'));
     cx.append(botao('Apagar ponto', () => { o.map.closePopup(); muda(() => ed.del.push(p.id)); o.toast(nome(p) + ' apagado. Para voltar, toque em Desfazer.', 4000); }, 'danger'));
   }
@@ -108,7 +120,7 @@ function pintaBarra(){
   const conf = [...pontos.values()].filter(p => p.conferir), ln = cria('div', 'lin');
   const ad = botao(somando ? 'Cancelar' : 'Adicionar', () => { somando = !somando; o.map.closePopup(); pintaBarra(); }, somando ? '' : 'primary'), df = botao('Desfazer', volta); df.disabled = !desfaz.length;
   ln.append(ad, df, botao(o.view() === 'edit' ? 'Voltar à linha' : 'Pronto', () => edicao(false)));
-  barra.append(cria('div', 'tx', somando ? 'Toque no mapa, no lado certo da rua.' : 'Arraste um ponto para mover. Toque nele para apagar.'), ln);
+  const lv = daVez(); barra.append(cria('div', 'tx', somando ? 'Toque no mapa, no lado certo da rua.' : lv ? 'Verde: a linha ' + lv + ' para. Toque no ponto para mudar, ou arraste para mover.' : 'Toque num ponto para mudar as linhas ou apagar. Arraste para mover.'), ln);
   if(conf.length && !somando) barra.append(botao('Ver próximo a conferir (' + conf.length + ')', () => {
     const c = o.map.getCenter(), at = o.map._popup && o.map._popup.isOpen() ? o.map._popup.getLatLng() : null, l = conf.map(p => [metros(c.lat, c.lng, p.lat, p.lng), p]).filter(([, p]) => !(at && at.lat === p.lat && at.lng === p.lng)).sort((a, b) => a[0]-b[0]); if(l.length) vai(l[0][1]); }, 'larg'));
 }
@@ -139,9 +151,9 @@ function exporta(){
 }
 
 /* ---------- ligação com o app ---------- */
-const CSS = `.pcg{width:40px;height:40px;display:grid;place-items:center}.pcg svg{width:24px;height:24px;border-radius:50%;background:#1565c0;border:1.5px solid #fff;box-shadow:0 1px 4px #0007;padding:2px}.pcg.ed svg{width:30px;height:30px}.pcg.conf svg{background:#e65100}
+const CSS = `.pcg{width:40px;height:40px;display:grid;place-items:center}.pcg svg{width:24px;height:24px;border-radius:50%;background:#1565c0;border:1.5px solid #fff;box-shadow:0 1px 4px #0007;padding:2px}.pcg.ed svg{width:30px;height:30px}.pcg.conf svg{background:#e65100}.pcg.para svg{background:#1b8a4b}.pcg.para.conf svg{border-color:#ff9d3c;border-width:3px}
 .pcgg{border-radius:50%;background:#1565c0e6;color:#fff;border:2px solid #fff;box-shadow:0 1px 5px #0007;display:grid;place-items:center;font:700 13px/1 system-ui,sans-serif}
-.pcgp{display:flex;flex-direction:column;gap:6px;min-width:170px}.pcgp b{font-size:16px}.pcgp .av{color:var(--accent)}
+.pcgp{display:flex;flex-direction:column;gap:6px;min-width:170px}.pcgp b{font-size:16px}.pcgp .av{color:var(--accent)}.pcgp .sim{color:var(--ok)}.pcgp .sinfo{white-space:normal;max-width:230px}.pcgp .fichas{display:flex;flex-wrap:wrap;gap:5px;max-width:230px;max-height:140px;overflow:auto}.leaflet-popup-content .pcgp .fichas button{min-height:36px;padding:0 10px;font-size:14px}.pcgp .duo input{flex:1;min-width:0;width:110px;min-height:40px}.pcgp .duo button{flex:none!important}
 #pcgPainel,#pcgBarra{position:fixed;left:10px;right:10px;margin:0 auto;max-width:440px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 26px #000a;font-size:15px}
 #pcgPainel[hidden],#pcgBarra[hidden]{display:none}#pcgPainel{z-index:1200;bottom:calc(12px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}#pcgBarra{z-index:1100;bottom:calc(12px + env(safe-area-inset-bottom))}
 #pcgPainel .cab{display:flex;justify-content:space-between;align-items:center;font-size:17px}#pcgPainel .cab button{min-width:44px;font-size:22px}#pcgPainel p{margin:4px 0}#pcgPainel small{color:var(--muted)}
@@ -159,6 +171,6 @@ window.PontosCG = {
   /* pontos já mostrados pela linha aberta: o ponto novo ao lado deles não aparece, para não ficar dobrado */
   esconder(l){ escondidos = l; },
   perto(lat, lng, raio){ return [...pontos.values()].filter(p => metros(lat, lng, p.lat, p.lng) < raio && !escondidos.some(k => metros(k.lat, k.lng, p.lat, p.lng) < 25)).map(p => ({lat:p.lat, lng:p.lng, nome:nome(p)})); },
-  definirLinhas(id, l){ if(!pontos.has(id) || !Array.isArray(l)) return false; muda(() => { if(l.length) ed.linhas[id] = l.map(String); else delete ed.linhas[id]; }); return true; }
+  definirLinhas(id, l){ if(!pontos.has(id) || !Array.isArray(l)) return false; poeLinhas(id, l); return true; }
 };
 })();

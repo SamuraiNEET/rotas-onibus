@@ -1567,7 +1567,7 @@ function renderEdit(){
     <div class="seg"><button id="mRoute" class="on">Trajeto</button><button id="mStops">Pontos</button><button id="mTurns">Curvas</button><button id="mChecks">Controle</button></div>
     <div id="turnPal" class="pal" hidden><label class="lbl" for="turnSel">Tipo de curva (como no GPS)</label><div class="tsel"><b id="turnIco" class="trn"></b><select id="turnSel" aria-label="Tipo de curva">${TURN_GROUPS.map(g => `<optgroup label="${g}">${Object.entries(TURN).filter(([k,t]) => t.g===g).map(([k,t]) => `<option value="${k}" ${k===edit.turnKind?'selected':''}>${t.label}</option>`).join('')}</optgroup>`).join('')}</select></div></div>
     <p class="info" id="eInfo"></p>
-    <button type="button" class="ghost" id="ePcg" style="width:100%;min-height:46px">Corrigir pontos do mapa</button>
+    <button type="button" class="ghost" id="ePcg" style="width:100%;min-height:46px">Pontos do mapa: corrigir e marcar onde a linha para</button>
 `;
   $('#ePcg').onclick = () => PontosCG.corrigir();
   $('#eLine').oninput = e => { edit.line = e.target.value; $('#eNum').textContent = rotaNum(); };
@@ -3424,7 +3424,7 @@ document.addEventListener('scroll', e => { const t = e.target; if(t === sheet){ 
 /* ========== início ========== */
 renderList();
 $('#bPerto').onclick = () => { $('#optsPanel').hidden = true; $('#bOpts').classList.remove('on'); PontosCG.mostra(); };
-PontosCG.ligar({map, toast, view:() => view, desenhando:() => view==='edit' && !!edit && !edit.picking && !edit.detDraw, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:motorPontosLivre});
+PontosCG.ligar({map, toast, view:() => view, linha:() => view==='edit' && edit ? edit.line : '', desenhando:() => view==='edit' && !!edit && !edit.picking && !edit.detDraw, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:motorPontosLivre});
 syncInit();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
