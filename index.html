@@ -649,7 +649,7 @@ MapaBrasil.abrir(MAPA_URL).then(ok => {
   if(!ok) return; osmMeu = true;
   /* estes terminais já têm o marcador próprio do app */
   const ocultar = ['Bandeirantes','Aero Rancho','Moreninha','Guaicurus','Morenão','Hércules Maymone','Júlio de Castilho','General Osório','Nova Bahia'].map(n => 'Terminal ' + n);
-  const velhos = [osm, osmD], op = {ocultar, semPontos:stopsLib.length > 1000, maxZoom:22, keepBuffer:3, updateWhenIdle:false, updateInterval:120, updateWhenZooming:false};
+  const velhos = [osm, osmD], op = {ocultar, semPontos:true, maxZoom:22, keepBuffer:3, updateWhenIdle:false, updateInterval:120, updateWhenZooming:false};
   osmD = MapaBrasil.camada(true, {...op, className:'dkv', opacity:0, zIndex:2});
   osm = MapaBrasil.camada(false, {...op, zIndex:1, attribution:'© OpenStreetMap, Overture Maps'});
   velhos.forEach(l => { l.off('tileerror'); map.removeLayer(l); }); tilesDN(DN);
@@ -2922,7 +2922,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '228';
+const APP_VER = '229';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
