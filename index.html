@@ -412,6 +412,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   <button id="bLocate" aria-label="Minha posição"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
   <div id="optsPanel" hidden>
   <button id="bStops" class="pill" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg><span>Pontos de ônibus</span></button>
+  <button id="bPerto" class="pill" aria-label="Pontos mais próximos, corrigir e exportar"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Mais próximos</span></button>
   <button id="bClima" class="pill" aria-label="Clima (nuvens e chuva)"><svg viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 7.5 3.8 3.8 0 0 1 17.5 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/></svg><span>Clima</span></button>
   <button id="bFarol" class="pill" aria-label="Farol do veículo"><svg viewBox="0 0 24 24"><path d="M3 12a6 6 0 0 1 6-6h1v12H9a6 6 0 0 1-6-6z"/><path d="M14 8h7M14 12h7M14 16h7"/></svg><span>Farol</span></button>
   <button id="bTiles" class="pill" aria-label="Trocar estilo do mapa"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg><span>Dia / noite</span></button>
@@ -428,6 +429,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <script src="mapa-brasil.js"></script>
 <script src="mapa-navegar.js"></script>
 <script src="clima.js"></script>
+<script src="pontos-cg.js"></script>
 <script src="mapa-longe.js"></script>
 <script src="firebase-config.js"></script>
 <script src="i18n.js"></script>
@@ -691,10 +693,13 @@ function motorRota(){
   motor.rota(r.geometry, {cor:r.color, pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:nav.targets.filter(t => !t.final).map(t => ({lat:t.lat, lng:t.lng, nome:t.name})), desvios:(r.detours||[]).map(d => detFull(r, d))});
 }
 /* "Minha posição" fora da navegação: o mesmo desenho e os mesmos ângulos, seguindo o GPS */
+let pcgEm = null;   /* onde os pontos de Campo Grande foram carregados na visão "Minha posição" */
+const pontosLivre = () => { pcgEm = [me.lat, me.lng]; return showStops ? stopsForFocus(stopFocus).map(p => ({lat:p.lat, lng:p.lng, nome:p.name})).concat(PontosCG.perto(me.lat, me.lng, 1200)) : []; };
+function motorPontosLivre(){ if(fg.f3 && motorOn() && me) motor.extras({pontos:pontosLivre()}); }
 function motorLivre(primeira){
   if(!motor || !me) return; const hd = me.heading!=null && !isNaN(me.heading) && (fg.v||me.speed||0) > 1.2 ? me.heading : NaN;
   const linhas = primeira ? stopFocus.map(r => ({cor:r.color, g:offsetRight(r.geometry, OV_W/2)})) : null;
-  motor.livre({lat:me.lat, lng:me.lng, vel:fg.v || 0, rumo:hd}, primeira ? {linhas, pontos:showStops ? stopsForFocus(stopFocus).map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : [], controles:stopFocus.flatMap(r => r.checks||[]).map(c => ({lat:c.lat, lng:c.lng, nome:c.name}))} : undefined);
+  motor.livre({lat:me.lat, lng:me.lng, vel:fg.v || 0, rumo:hd}, primeira ? {linhas, pontos:pontosLivre(), controles:stopFocus.flatMap(r => r.checks||[]).map(c => ({lat:c.lat, lng:c.lng, nome:c.name}))} : undefined);
 }
 function motorPontos(){ if(motor && nav) motor.extras({pontos:showStops ? nav.stops.map(p => ({lat:p.lat, lng:p.lng, nome:p.name})) : []}); }
 function motorLiga(on){
@@ -871,7 +876,7 @@ let zoomT = 0; map.on('zoomstart', () => { clearTimeout(zoomT); document.body.cl
 let showStops = pref.get('showStops3','1')==='1';
 $('#bStops').classList.toggle('on', showStops);
 $('#bStops').onclick = () => { showStops=!showStops; pref.set('showStops3', showStops?'1':'0'); motorPontos(); $('#bStops').classList.toggle('on', showStops); drawStopsLayer();
-  if(typeof nav!=='undefined' && nav && nav.stopGrp){ if(showStops) nav.stopGrp.addTo(navLayer); else navLayer.removeLayer(nav.stopGrp); } toast(showStops ? 'Pontos da linha selecionada visíveis.' : 'Pontos ocultos.'); };
+  if(typeof nav!=='undefined' && nav && nav.stopGrp){ if(showStops) nav.stopGrp.addTo(navLayer); else navLayer.removeLayer(nav.stopGrp); } motorPontosLivre(); toast(showStops ? 'Pontos visíveis.' : 'Pontos ocultos.'); };
 /* os pontos só aparecem para a(s) linha(s) em foco: linha aberta, trajeto em "Ver", combinação escolhida ou linha em edição */
 let stopFocus = [];
 const cumCache = new WeakMap();
@@ -909,7 +914,10 @@ function turnStop(s, delta){ s.rot = Math.round((stopRot(s) + delta + 360) % 360
 window.girarPonto = (id, cmd) => { const s = stopsLib.find(x => x.id===id); if(!s) return false;
   if(typeof cmd==='number') s.rot = ((cmd%360)+360)%360; else if(cmd==='esquerda') s.rot = (stopRot(s)+270)%360; else if(cmd==='direita') s.rot = (stopRot(s)+90)%360; else if(cmd==='tras') s.rot = (stopRot(s)+180)%360; else if(cmd==='auto') delete s.rot; else return false;
   saveStops(); paintStop(s); return true; };
+/* pontos de Campo Grande (pontos-cg.js): a linha aberta continua mostrando os pontos dela */
+function pontosCG(){ PontosCG.esconder(showStops && stopFocus.length ? stopsForFocus(stopFocus) : []); PontosCG.atualiza(); }
 function drawStopsLayer(){
+  setTimeout(pontosCG, 0);
   stopsLayer.clearLayers(); hideKnob();
   if(!showStops || !['list','combo','edit','det'].includes(view)) return;
   const editing = view==='edit' && edit && edit.mode==='stops';
@@ -1951,7 +1959,7 @@ function freeFix(){
   sp = sp || 0; if(sp < 0.8) sp = 0;
   fg.v = fg.v==null ? sp : fg.v*0.4 + sp*0.6;
   fg.fix = {t:now, lat:me.lat, lng:me.lng, hd:me.heading};
-  if(fg.f3 && motorOn()) motorLivre();
+  if(fg.f3 && motorOn()){ motorLivre(); if(pcgEm && hav([me.lat,me.lng], pcgEm) > 600) motorPontosLivre(); }
   if(!fg.raf) fg.raf = requestAnimationFrame(freeTick);
 }
 function freeTick(ts){
@@ -2922,7 +2930,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '229';
+const APP_VER = '230';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3413,6 +3421,8 @@ sheet.addEventListener('pointerup', gEnd); sheet.addEventListener('pointercancel
 document.addEventListener('scroll', e => { const t = e.target; if(t === sheet){ sbUpd(true); return; } if(!t || !t.classList || t.scrollHeight <= t.clientHeight + 2 && t.scrollWidth <= t.clientWidth + 2) return; t.classList.add('scr'); clearTimeout(t._scT); t._scT = setTimeout(() => t.classList.remove('scr'), 900); }, true);
 /* ========== início ========== */
 renderList();
+$('#bPerto').onclick = () => { $('#optsPanel').hidden = true; $('#bOpts').classList.remove('on'); PontosCG.mostra(); };
+PontosCG.ligar({map, toast, view:() => view, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:motorPontosLivre});
 syncInit();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>

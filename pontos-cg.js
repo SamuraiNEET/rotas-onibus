@@ -1,0 +1,163 @@
+/* Pontos de ônibus de Campo Grande: mostrar, agrupar, achar os mais próximos, corrigir e exportar.
+   Independente das linhas e dos pontos salvos no app (rotas.stops.v1), que este arquivo não altera.
+   Dados: lib/pontos-cg.json -> [número, lat, lng, sentido da via em graus, 1 = conferir].
+   Correções: localStorage 'pontosCG.v1' = {mov:{id:[lat,lng,b]}, del:[id], novos:[[id,lat,lng,b]], ok:[id], linhas:{id:['061']}, prox}.
+   Linhas de ônibus (para depois): PontosCG.definirLinhas(id, ['061','080']); elas saem no arquivo exportado. */
+(() => {
+'use strict';
+const CHAVE = 'pontosCG.v1', ZOOM_SOLTO = 16, CELULA = 76, RAD = Math.PI/180, FOLGA = 1;
+let o = null, base = new Map(), pontos = new Map(), camada = null, editando = false, somando = false, desfaz = [], painel = null, barra = null, escondidos = [], relogio = 0, livreEm = null, falhou = false;
+const vazio = () => ({mov:{}, del:[], novos:[], ok:[], linhas:{}, prox:0});
+let ed = vazio();
+try{ const j = JSON.parse(localStorage.getItem(CHAVE)); if(j && typeof j === 'object') ed = Object.assign(vazio(), j); }catch(e){}
+
+const cria = (t, cls, txt) => { const e = document.createElement(t); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; return e; };
+const botao = (txt, f, cls) => { const b = cria('button', cls, txt); b.type = 'button'; b.onclick = f; return b; };
+const nome = p => 'Ponto ' + p.id;
+const metros = (a, b, c, d) => { const y = (c-a)*110574, x = (d-b)*111320*Math.cos(a*RAD); return Math.hypot(x, y); };
+const dist = m => m < 1000 ? Math.round(m) + ' m' : (m/1000).toFixed(1).replace('.', ',') + ' km';
+
+function grava(){ try{ localStorage.setItem(CHAVE, JSON.stringify(ed)); return true; }catch(e){ o.toast('Não consegui salvar a correção: a memória do app está cheia.'); return false; } }
+function monta(){
+  pontos = new Map(); const fora = new Set(ed.del);
+  const poe = (id, lat, lng, b, conf) => { if(!fora.has(id)) pontos.set(id, {id, lat, lng, b, conferir:!!conf, linhas:ed.linhas[id] || []}); };
+  base.forEach(([id, lat, lng, b, c]) => { const m = ed.mov[id]; m ? poe(id, m[0], m[1], m[2], 0) : poe(id, lat, lng, b === null ? undefined : b, c && !ed.ok.includes(id)); });
+  ed.novos.forEach(([id, lat, lng, b]) => { const m = ed.mov[id]; poe(id, ...(m || [lat, lng, b]), 0); });
+}
+/* toda correção passa por aqui: guarda o estado anterior para o "Desfazer" */
+function muda(f){ const antes = JSON.stringify(ed); f(); if(!grava()){ ed = JSON.parse(antes); return; } desfaz.push(antes); if(desfaz.length > 50) desfaz.shift(); monta(); atualiza(); pintaBarra(); pintaPainel(); }
+function volta(){ if(!desfaz.length) return; ed = JSON.parse(desfaz.pop()); grava(); o.map.closePopup(); monta(); atualiza(); pintaBarra(); pintaPainel(); o.toast('Desfeito.'); }
+
+/* ---------- desenho ---------- */
+const SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="15" rx="3" fill="#fff"/><rect x="7" y="6" width="10" height="5.5" rx="1" fill="#1565c0"/><circle cx="8.6" cy="15" r="1.3" fill="#1565c0"/><circle cx="15.4" cy="15" r="1.3" fill="#1565c0"/><path d="M7.5 18.5v2M16.5 18.5v2" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const icPonto = conf => L.divIcon({className:'', iconSize:[40,40], iconAnchor:[20,20], html:'<div class="pcg' + (conf ? ' conf' : '') + (editando ? ' ed' : '') + '">' + SVG + '</div>'});
+const icGrupo = n => { const t = n < 10 ? 34 : n < 100 ? 40 : 48; return L.divIcon({className:'', iconSize:[t,t], html:'<div class="pcgg" style="width:' + t + 'px;height:' + t + 'px">' + n + '</div>'}); };
+function atualiza(){
+  if(!camada) return; const map = o.map; camada.clearLayers();
+  const v = o.view(); if(editando && v !== 'list') return edicao(false);
+  if(!editando && !o.visiveis() || !['list','combo','edit','det'].includes(v) || !pontos.size) return;
+  const z = map.getZoom(), q = map.getBounds().pad(.15), s = q.getSouth(), n = q.getNorth(), w = q.getWest(), e = q.getEast(), toque = v === 'list';
+  const vis = []; for(const p of pontos.values()) if(p.lat > s && p.lat < n && p.lng > w && p.lng < e && !(escondidos.length && !editando && escondidos.some(k => metros(k.lat, k.lng, p.lat, p.lng) < 25))) vis.push(p);
+  const solto = p => {
+    const m = L.marker([p.lat, p.lng], {icon:icPonto(editando && p.conferir), interactive:toque, draggable:editando, keyboard:toque, title:nome(p), alt:nome(p), zIndexOffset:300}).addTo(camada);
+    if(toque) m.on('click', () => abre(p.id));
+    if(editando) m.on('dragstart', () => map.closePopup()).on('dragend', () => { const l = m.getLatLng(); solta(p.id, l.lat, l.lng); });
+  };
+  if(z >= ZOOM_SOLTO) return vis.forEach(solto);
+  /* longe: uma bolinha por quadrado da tela. A grade é presa ao mundo, para não pular ao arrastar */
+  const g = new Map(); for(const p of vis){ const a = map.project([p.lat, p.lng], z), k = Math.floor(a.x/CELULA) + ',' + Math.floor(a.y/CELULA), c = g.get(k); if(c){ c.n++; c.x += p.lat; c.y += p.lng; c.l.push(p); } else g.set(k, {n:1, x:p.lat, y:p.lng, l:[p]}); }
+  g.forEach(c => { if(c.n === 1) return solto(c.l[0]); const m = L.marker([c.x/c.n, c.y/c.n], {icon:icGrupo(c.n), interactive:toque, keyboard:toque, title:c.n + ' pontos', alt:c.n + ' pontos', zIndexOffset:200}).addTo(camada);
+    if(toque) m.on('click', () => { if(somando) return; map.setView(m.getLatLng(), Math.min(ZOOM_SOLTO + .5, z + 2)); }); });
+}
+function abre(id){
+  const p = pontos.get(id); if(!p) return; const cx = cria('div'); cx.className = 'pcgp'; L.DomEvent.disableClickPropagation(cx);
+  cx.append(cria('b', '', nome(p)), cria('div', 'sinfo', p.lat.toFixed(6) + ', ' + p.lng.toFixed(6)));
+  const eu = o.eu(); if(eu) cx.append(cria('div', 'sinfo', dist(metros(eu.lat, eu.lng, p.lat, p.lng)) + ' de você, em linha reta'));
+  cx.append(cria('div', 'sinfo', p.linhas.length ? 'Linhas: ' + p.linhas.join(', ') : 'Linhas: ainda não informadas'));
+  if(editando){
+    if(p.conferir) cx.append(cria('div', 'sinfo av', 'Confira o lugar e o lado da rua'), botao('Está certo', () => { o.map.closePopup(); muda(() => ed.ok.push(p.id)); }, 'primary'));
+    cx.append(botao('Apagar ponto', () => { o.map.closePopup(); muda(() => ed.del.push(p.id)); o.toast(nome(p) + ' apagado. Para voltar, toque em Desfazer.', 4000); }, 'danger'));
+  }
+  L.popup({closeButton:false, offset:[0,-12]}).setLatLng([p.lat, p.lng]).setContent(cx).openOn(o.map);
+}
+
+/* ---------- calçada: 1 m para fora do meio-fio, à direita do sentido (mesma regra de pontos_cg.py) ---------- */
+async function calcada(lat, lng){
+  const I = window.MapaBrasil && MapaBrasil.interno; if(!I) return null;
+  const n = 2**14, fx = (lng+180)/360*n, fy = (1 - Math.asinh(Math.tan(lat*RAD))/Math.PI)/2*n, m = 40075016.7*Math.cos(lat*RAD)/n, bl = [];
+  const f = 60/m; for(let x = Math.floor(fx-f); x <= Math.floor(fx+f); x++) for(let y = Math.floor(fy-f); y <= Math.floor(fy+f); y++) bl.push([x, y]);
+  const ds = await Promise.all(bl.map(([x, y]) => I.visoes('base').tileCache.get({z:14, x, y}))), vias = [];   /* metros a partir do ponto; y para baixo */
+  ds.forEach((d, i) => { for(const r of d.get('ruas') || []){ const tp = I.TIPO[r.props.k]; if(!tp || r.props.a) continue; const h = I.LARGURA[tp]*(r.props.l === 1 ? .65 : r.props.l === 2 ? .7 : 1)/2;
+    for(const g of r.geom){ const ls = g.map(p => [(bl[i][0] + p.x/512 - fx)*m, (bl[i][1] + p.y/512 - fy)*m]); if(ls.some((p, j) => j && Math.min(ls[j-1][0], p[0]) < 70 && Math.max(ls[j-1][0], p[0]) > -70 && Math.min(ls[j-1][1], p[1]) < 70 && Math.max(ls[j-1][1], p[1]) > -70)) vias.push({ls, h, o:r.props.o || 0, serv:tp === 'serv'}); } } });
+  const perto = (v, x, y) => { let r = null, ac = 0; for(let j = 1; j < v.ls.length; j++){ const a = v.ls[j-1], ux = v.ls[j][0]-a[0], uy = v.ls[j][1]-a[1], C = Math.hypot(ux, uy); if(C < .01) continue; const t = Math.max(0, Math.min(1, ((x-a[0])*ux + (y-a[1])*uy)/(C*C))), px = a[0]+ux*t, py = a[1]+uy*t, d = Math.hypot(px-x, py-y); if(!r || d < r.d) r = {d, x:px, y:py, dx:ux/C, dy:uy/C, em:ac + C*t}; ac += C; } return r; };
+  const em = (v, s) => { let ac = 0; for(let j = 1; j < v.ls.length; j++){ const a = v.ls[j-1], ux = v.ls[j][0]-a[0], uy = v.ls[j][1]-a[1], C = Math.hypot(ux, uy); if(C < .01) continue; if(s <= ac + C && s >= ac){ const t = (s-ac)/C; return {x:a[0]+ux*t, y:a[1]+uy*t, dx:ux/C, dy:uy/C}; } ac += C; } return null; };
+  let v = null, a = null, nota = 1e9; for(const w of vias){ const c = perto(w, 0, 0); if(!c || c.d > 45) continue; const s = Math.max(0, c.d - w.h) + (w.serv ? 15 : 0) + c.d*.001; if(s < nota){ nota = s; v = w; a = c; } }
+  if(!v) return null;
+  /* tela: x para leste, y para o sul. direita de (dx,dy) = (-dy,dx) */
+  const lado = v.o || (a.x*a.dy - a.y*a.dx > 0 ? 1 : -1);   /* 1 = direita do traçado */
+  const poe = c => [c.x - c.dy*lado*(v.h+FOLGA), c.y + c.dx*lado*(v.h+FOLGA)];
+  const livre = q => vias.every(w => { const c = perto(w, q[0], q[1]); return !c || c.d >= w.h + (w === v ? FOLGA - .15 : .45); });
+  let q = null, c = a; for(let k = 0; k <= 60 && !q; k++) for(const s of k ? [k, -k] : [0]){ const e = k ? em(v, a.em + s) : a; if(e){ const t = poe(e); if(livre(t)){ q = t; c = e; break; } } }
+  if(!q) q = poe(a);
+  return {lat:Math.atan(Math.sinh(Math.PI*(1 - 2*(fy + q[1]/m)/n)))/RAD, lng:(fx + q[0]/m)/n*360 - 180, b:Math.round((Math.atan2(c.dx*lado, -c.dy*lado)/RAD + 360) % 360)};
+}
+const arr = x => +x.toFixed(6);
+async function solta(id, lat, lng, novo){
+  let c = null; try{ c = await calcada(lat, lng); }catch(e){}
+  const poe = p => muda(() => { const v = [arr(p.lat), arr(p.lng), p.b]; if(ed.novos.some(x => x[0] === id) || base.has(id)) ed.mov[id] = v; else { ed.novos.push([id, ...v]); ed.prox = id; } });
+  poe(c || {lat, lng}); if(!c){ o.toast((novo ? nome({id}) + ' adicionado. ' : '') + 'Não achei rua perto: ficou onde você soltou.', 4000); return; }
+  const cx = cria('div', 'pcgp'); L.DomEvent.disableClickPropagation(cx);
+  cx.append(cria('b', '', nome({id}) + (novo ? ' adicionado' : ' movido')), cria('div', 'sinfo', 'Ajustado: 1 m fora do meio-fio, à direita'), botao('Deixar onde eu soltei', () => { o.map.closePopup(); desfaz.pop(); poe({lat, lng, b:c.b}); }));
+  L.popup({closeButton:false, offset:[0,-12]}).setLatLng([c.lat, c.lng]).setContent(cx).openOn(o.map);
+}
+
+/* ---------- correção ---------- */
+function edicao(on){
+  if(on === editando) return; editando = on; somando = false; if(on) fecha(); else o.map.closePopup(); document.body.classList.toggle('pcg-ed', on);
+  if(on){ o.sairDoLivre(); if(o.map.getZoom() < ZOOM_SOLTO) o.map.setZoom(17); o.map.on('click', toca); } else o.map.off('click', toca);
+  pintaBarra(); atualiza();
+}
+function toca(e){
+  if(!somando) return; somando = false; pintaBarra();
+  const id = Math.max(ed.prox, ...base.keys(), ...ed.novos.map(x => x[0]), 0) + 1; solta(id, e.latlng.lat, e.latlng.lng, true);
+}
+function pintaBarra(){
+  if(!barra){ barra = cria('div'); barra.id = 'pcgBarra'; document.body.append(barra); }
+  barra.hidden = !editando; if(!editando) return; barra.textContent = '';
+  const conf = [...pontos.values()].filter(p => p.conferir), ln = cria('div', 'lin');
+  const ad = botao(somando ? 'Cancelar' : 'Adicionar', () => { somando = !somando; o.map.closePopup(); pintaBarra(); }, somando ? '' : 'primary'), df = botao('Desfazer', volta); df.disabled = !desfaz.length;
+  ln.append(ad, df, botao('Pronto', () => edicao(false)));
+  barra.append(cria('div', 'tx', somando ? 'Toque no mapa, no lado certo da rua.' : 'Arraste um ponto para mover. Toque nele para apagar.'), ln);
+  if(conf.length && !somando) barra.append(botao('Ver próximo a conferir (' + conf.length + ')', () => {
+    const c = o.map.getCenter(), at = o.map._popup && o.map._popup.isOpen() ? o.map._popup.getLatLng() : null, l = conf.map(p => [metros(c.lat, c.lng, p.lat, p.lng), p]).filter(([, p]) => !(at && at.lat === p.lat && at.lng === p.lng)).sort((a, b) => a[0]-b[0]); if(l.length) vai(l[0][1]); }, 'larg'));
+}
+function vai(p){ o.sairDoLivre(); o.map.setView([p.lat, p.lng], Math.max(18, o.map.getZoom()), {animate:false}); atualiza(); abre(p.id); }
+
+/* ---------- painel: 5 mais próximos, corrigir e exportar ---------- */
+function proximos(n = 5){ const eu = o.eu(); return eu ? [...pontos.values()].map(p => ({p, d:metros(eu.lat, eu.lng, p.lat, p.lng)})).sort((a, b) => a.d-b.d).slice(0, n) : []; }
+function fecha(){ clearInterval(relogio); relogio = 0; if(painel) painel.hidden = true; }
+function mostra(){
+  if(o.view() !== 'list'){ o.toast('Abra a tela Minhas linhas para usar os pontos.'); return; }
+  if(editando) edicao(false); o.map.closePopup();
+  if(!painel){ painel = cria('div'); painel.id = 'pcgPainel'; painel.setAttribute('role', 'dialog'); painel.setAttribute('aria-label', 'Pontos de ônibus'); document.body.append(painel); }
+  painel.hidden = false; o.gps(); pintaPainel(); clearInterval(relogio); relogio = setInterval(pintaPainel, 1500);
+}
+function pintaPainel(){
+  if(!painel || painel.hidden) return; if(o.view() !== 'list') return fecha(); painel.textContent = '';
+  const cab = cria('div', 'cab'); cab.append(cria('b', '', 'Pontos mais próximos'), Object.assign(botao('×', fecha, 'ghost'), {ariaLabel:'Fechar'})); painel.append(cab);
+  const l = proximos();
+  if(!pontos.size) painel.append(cria('p', '', falhou ? 'Não consegui carregar os pontos. Abra o app de novo com internet.' : 'Carregando os pontos…')); else if(!o.eu()) painel.append(cria('p', '', 'Procurando sua localização. Se pedir, permita o uso do GPS.'));
+  l.forEach(({p, d}) => { const b = botao('', () => { fecha(); vai(p); }, 'item'); b.append(cria('span', '', nome(p)), cria('span', 'd', dist(d))); painel.append(b); });
+  if(l.length) painel.append(cria('small', '', 'Distância em linha reta. Toque para ver no mapa.'));
+  const r = cria('div', 'lin'); r.append(botao('Corrigir pontos', () => edicao(true)), botao('Exportar arquivo', exporta)); painel.append(r);
+}
+function geojson(){ return {type:'FeatureCollection', features:[...pontos.values()].sort((a, b) => a.id-b.id).map(p => ({type:'Feature', geometry:{type:'Point', coordinates:[p.lng, p.lat]}, properties:{id:p.id, nome:nome(p), linhas:p.linhas, ...(p.b !== undefined && {sentido:p.b})}}))}; }
+function exporta(){
+  if(!pontos.size) return; const u = URL.createObjectURL(new Blob([JSON.stringify(geojson())], {type:'application/geo+json'})), a = cria('a');
+  a.href = u; a.download = 'pontos_onibus_campo_grande_corrigido.geojson'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); o.toast(pontos.size.toLocaleString('pt-BR') + ' pontos exportados.');
+}
+
+/* ---------- ligação com o app ---------- */
+const CSS = `.pcg{width:40px;height:40px;display:grid;place-items:center}.pcg svg{width:24px;height:24px;border-radius:50%;background:#1565c0;border:1.5px solid #fff;box-shadow:0 1px 4px #0007;padding:2px}.pcg.ed svg{width:30px;height:30px}.pcg.conf svg{background:#e65100}
+.pcgg{border-radius:50%;background:#1565c0e6;color:#fff;border:2px solid #fff;box-shadow:0 1px 5px #0007;display:grid;place-items:center;font:700 13px/1 system-ui,sans-serif}
+.pcgp{display:flex;flex-direction:column;gap:6px;min-width:170px}.pcgp b{font-size:16px}.pcgp .av{color:var(--accent)}
+#pcgPainel,#pcgBarra{position:fixed;left:10px;right:10px;margin:0 auto;max-width:440px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 26px #000a;font-size:15px}
+#pcgPainel[hidden],#pcgBarra[hidden]{display:none}#pcgPainel{z-index:1200;bottom:calc(12px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}#pcgBarra{z-index:1100;bottom:calc(12px + env(safe-area-inset-bottom))}
+#pcgPainel .cab{display:flex;justify-content:space-between;align-items:center;font-size:17px}#pcgPainel .cab button{min-width:44px;font-size:22px}#pcgPainel p{margin:4px 0}#pcgPainel small{color:var(--muted)}
+#pcgPainel .item{display:flex;justify-content:space-between;min-height:46px;align-items:center;width:100%}#pcgPainel .item .d{color:var(--accent);font-variant-numeric:tabular-nums}
+#pcgPainel .lin,#pcgBarra .lin{display:flex;gap:8px}#pcgPainel .lin button,#pcgBarra .lin button{flex:1;min-height:46px;padding:0 8px}#pcgBarra .larg{min-height:44px}#pcgBarra button:disabled{opacity:.45}
+body.pcg-ed #sheet,body.pcg-ed #fabs{visibility:hidden}`;
+window.PontosCG = {
+  async ligar(op){
+    o = op; const s = cria('style'); s.textContent = CSS; document.head.append(s); camada = L.layerGroup().addTo(o.map); o.map.on('moveend', atualiza);
+    try{ const r = await fetch('lib/pontos-cg.json'); if(!r.ok) throw 0; (await r.json()).pontos.forEach(p => base.set(p[0], p)); }catch(e){ falhou = true; pintaPainel(); return; }
+    monta(); atualiza(); pintaPainel(); o.pronto();
+  },
+  atualiza, mostra, exportar:exporta, geojson, proximos, calcada,
+  get editando(){ return editando; },
+  /* pontos já mostrados pela linha aberta: o ponto novo ao lado deles não aparece, para não ficar dobrado */
+  esconder(l){ escondidos = l; },
+  perto(lat, lng, raio){ return [...pontos.values()].filter(p => metros(lat, lng, p.lat, p.lng) < raio && !escondidos.some(k => metros(k.lat, k.lng, p.lat, p.lng) < 25)).map(p => ({lat:p.lat, lng:p.lng, nome:nome(p)})); },
+  definirLinhas(id, l){ if(!pontos.has(id) || !Array.isArray(l)) return false; muda(() => { if(l.length) ed.linhas[id] = l.map(String); else delete ed.linhas[id]; }); return true; }
+};
+})();
