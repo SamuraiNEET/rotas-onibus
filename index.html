@@ -192,10 +192,10 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 body.sun:not(.v3d) .me.v img{filter:drop-shadow(1px 0 0 rgba(255,255,255,.8)) drop-shadow(-1px 0 0 rgba(255,255,255,.8)) drop-shadow(0 1px 0 rgba(255,255,255,.8)) drop-shadow(0 -1px 0 rgba(255,255,255,.8)) drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--wy,0px)*sin(var(--a))) calc(var(--wy,0px)*cos(var(--a)) - var(--wx,0px)*sin(var(--a))) var(--shb,1.5px) rgba(0,0,0,var(--sha,.4)))}
 body.sun:not(.v3d) .me.v svg{filter:drop-shadow(calc(var(--wx,0px)*cos(var(--a)) + var(--wy,0px)*sin(var(--a))) calc(var(--wy,0px)*cos(var(--a)) - var(--wx,0px)*sin(var(--a))) var(--shb,1.5px) rgba(0,0,0,var(--sha,.4)))}
 .ic-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
-.ic-grid button{display:flex;align-items:center;justify-content:center;min-height:76px;padding:8px 4px}
+.ic-grid button{display:flex;align-items:center;justify-content:center;min-height:76px;padding:4px}
 .ic-grid button.on{outline:2px solid var(--accent);background:#2a3447}
-.ic-box{height:56px;display:grid;place-items:center}
-.ic-box img{max-height:56px;max-width:100%;object-fit:contain}
+.ic-box{height:66px;display:grid;place-items:center}
+.ic-box img{max-height:66px;max-width:100%;object-fit:contain}
 .swatches{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .swatches button{width:31px;height:31px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff4}
 .swatches button.on{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
@@ -1949,9 +1949,9 @@ function vehSvg(kind, c, d, sc){
   return `<svg class="veh" width="${Math.round(v.w*k)}" height="${Math.round(v.h*k)}" viewBox="0 0 ${v.w} ${v.h}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke" aria-hidden="true">${v.svg(c, d)}</svg>`;
 }
 const tinted = {}, rawImgs = {}; let refreshT = 0;
-function loadRaw(kind){
-  if(!rawImgs[kind]) rawImgs[kind] = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = VEH[kind].cor || VEH[kind].src; });
-  return rawImgs[kind];
+function loadRaw(src){
+  if(!rawImgs[src]) rawImgs[src] = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = src; });
+  return rawImgs[src];
 }
 /* recolore só as partes coloridas (corpo) e as claras (detalhe); preto, vidro e rodas ficam como estão */
 /* ônibus: os dois painéis do teto são o "detalhe"; caminhão: o teto verde da cabine é o "detalhe" */
@@ -1974,11 +1974,12 @@ function tintCv(img, c1, c2, kind){
   }
   x.putImageData(id, 0, 0); return cv;
 }
-function vehSrc(kind, c1, c2){
-  const v = VEH[kind]; if(!c1) return v.src;
-  const key = kind + c1 + c2; if(tinted[key]) return tinted[key];
-  loadRaw(kind).then(im => { tinted[key] = tint(im, c1, c2, kind); clearTimeout(refreshT); refreshT = setTimeout(() => { applyMeIcon(); if(view==='icon') renderIcon(); if(!$('#authModal').hidden && $('#icBox')) openIcons(); }, 30); }).catch(() => {});
-  return v.src;
+/* lista = true: desenho em ângulo (icones/*-34.webp), para escolher o veículo. Sem ele: visto de cima, como no mapa */
+function vehSrc(kind, c1, c2, lista){
+  const v = VEH[kind], src = lista ? v.src.replace('.png', '-34.webp') : v.src; if(!c1) return src;
+  const key = kind + c1 + c2 + (lista ? '|34' : ''); if(tinted[key]) return tinted[key];
+  loadRaw(lista ? src.replace('.webp', '-cor.webp') : v.cor || v.src).then(im => { tinted[key] = tint(im, c1, c2, kind); clearTimeout(refreshT); refreshT = setTimeout(() => { applyMeIcon(); if(view==='icon') renderIcon(); if(!$('#authModal').hidden && $('#icBox')) openIcons(); ajIcones(); }, 30); }).catch(() => {});
+  return src;
 }
 function meIcon(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), o = ORIG[k] || [];
@@ -2934,7 +2935,7 @@ function placeBub(anchor, txt){
   document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest('button'); if(elig(b)) e.preventDefault(); }, true);
 })();
 
-function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return simples(k) ? vehSvg(k, c||ORIG[k][0], c ? setaCor2(c, d) : ORIG[k][1], 1.2) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:32px;width:auto">`; }
+function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return simples(k) ? vehSvg(k, c||ORIG[k][0], c ? setaCor2(c, d) : ORIG[k][1], 1.2) : `<img src="${vehSrc(k, c, d, true)}" alt="" style="height:34px;width:auto">`; }
 function openIcons(){
   $('#amT').textContent = 'Ícone'; setAv(false);
   $('#amBody').innerHTML = `<div id="icBox">${iconPickerHtml()}<div class="row" style="margin-top:14px"><button class="primary" id="icOk">Pronto</button></div></div>`;
@@ -2952,6 +2953,8 @@ function ajAbre(){
   const r = a.getBoundingClientRect(); bindAjuste(() => { ajFecha(); iconDeBalao = true; $('#authModal').hidden = false; openIcons(); });
   b.querySelector('.sets').style.maxHeight = (innerHeight - 36) + 'px'; b.style.bottom = Math.max(8, Math.min(innerHeight - r.bottom, innerHeight - 8 - b.offsetHeight)) + 'px';
 }
+/* a cor ficou pronta com o balão aberto: troca só os desenhos */
+function ajIcones(){ const b = $('#ajBubble'); if(!b || b.hidden) return; const p = b.querySelector('.icprev'), l = $('#oLane'); if(p) p.innerHTML = iconThumb(); if(l) l.innerHTML = laneBtns(); }
 $('#bAdj').onclick = e => { e.stopPropagation(); if($('#ajBubble').hidden) ajAbre(); else ajFecha(); };
 document.addEventListener('pointerdown', e => { if(!$('#ajBubble').hidden && !e.target.closest('#ajBubble,#bAdj')) ajFecha(); });
 document.addEventListener('keydown', e => { if(e.key==='Escape') ajFecha(); });
@@ -3004,7 +3007,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '240';
+const APP_VER = '242';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3077,7 +3080,7 @@ async function syncInit(){
 const catId = key => sync.user.uid + '_' + key.replace(/[^a-z0-9]/g,'_');
 const ADMIN_EMAIL = 'renatobr07@gmail.com';   // só controla os botões; quem manda de verdade são as regras do Firebase
 const isAdmin = () => !!(sync.user && String(sync.user.email).toLowerCase()===ADMIN_EMAIL);
-const icGrid = (k, c, d) => Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${simples(id) ? vehSvg(id, c||ORIG[id][0], c ? setaCor2(c, d) : ORIG[id][1], 2) : `<img src="${vehSrc(id, c, d)}" alt="" class="ic-top">`}</div></button>`).join('');
+const icGrid = (k, c, d) => Object.keys(VEH).map(id => `<button data-ic="${id}" class="${id===k?'on':''}" aria-label="${VEH[id].n}" aria-pressed="${id===k}" title="${VEH[id].n}"><div class="ic-box">${simples(id) ? vehSvg(id, c||ORIG[id][0], c ? setaCor2(c, d) : ORIG[id][1], 2) : `<img src="${vehSrc(id, c, d, true)}" alt="">`}</div></button>`).join('');
 function iconPickerHtml(){
   const k = vehKind(), c = vehColor(), d = vehColor2(), same = (a,b) => a.toLowerCase()===b.toLowerCase();
   const sw = (cs, at, on) => cs.map(([n, x]) => `<button data-${at}="${x}" class="${on&&same(x,on)?'on':''}" style="background:${x}" aria-label="${n}" title="${n}"></button>`).join('');
