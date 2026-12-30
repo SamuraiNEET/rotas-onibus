@@ -68,6 +68,8 @@ window.MapaNavegar = function(canvas, op){
     let t0 = performance.now(); const folga = async () => { if(performance.now() - t0 > 4){ await new Promise(r => setTimeout(r)); t0 = performance.now(); } };   /* em fatias curtas, para não travar um quadro */
     if(fonte === 'locais'){ bl.pts = []; for(const f of d.get('locais') || []) if(f.props.g === 1 && f.props.n){ const [a, b] = P(f.geom[0][0]); bl.pts.push({id:f.props.k + a.toFixed(1) + b.toFixed(1), tipo:'local', k:f.props.k, n:f.props.n, x:a, y:b}); } bl.pronto = true; return; }
     bl.vias = {}; ORDEM.forEach(o => bl.vias[o] = {fio:[], miolo:[]}); bl.pe = []; bl.setas = []; bl.meio = []; bl.nomes = []; bl.eixos = []; bl.areas = []; bl.pts = [];
+    /* os blocos se sobrepõem uns 70 m na emenda: o traço do meio e a seta ficam só no bloco onde caem, senão saem duplicados */
+    const [bx0, by1] = P({x:0, y:0}), [bx1, by0] = P({x:512, y:512}), meu = (x, y) => x >= bx0 && x < bx1 && y > by0 && y <= by1;
     for(const f of d.get('ruas') || []){
       const tp = TIPO[f.props.k]; await folga();
       for(const g of f.geom){
@@ -80,9 +82,9 @@ window.MapaNavegar = function(canvas, op){
         let ac = 0, tot = 0; for(let i = 1; i < ls.length; i++) tot += Math.hypot(ls[i][0]-ls[i-1][0], ls[i][1]-ls[i-1][1]);
         const passo = 36, k0 = Math.max(1, Math.round(tot/passo)), dd = tot/k0; let alvo = dd/2;
         for(let i = 1; i < ls.length; i++){ const a = ls[i-1], b = ls[i], L = Math.hypot(b[0]-a[0], b[1]-a[1]); if(!L) continue; const ux = (b[0]-a[0])/L, uy = (b[1]-a[1])/L;
-          while(alvo <= ac + L && tot > 12){ const q = alvo - ac, x = a[0]+ux*q, y = a[1]+uy*q; alvo += dd; if(f.props.o) bl.setas.push({x, y, ux:ux*f.props.o, uy:uy*f.props.o}); }
+          while(alvo <= ac + L && tot > 12){ const q = alvo - ac, x = a[0]+ux*q, y = a[1]+uy*q; alvo += dd; if(f.props.o && meu(x, y)) bl.setas.push({x, y, ux:ux*f.props.o, uy:uy*f.props.o}); }
           if(f.props.n && tp !== 'serv') for(let q = (20 - ac%20)%20; q < L; q += 20) bl.nomes.push({n:f.props.n, x:a[0]+ux*q, y:a[1]+uy*q});
-          if(!f.props.o && tp !== 'serv') for(let q = (8 - ac%8)%8; q + 3 < L; q += 8) bl.meio.push(comCaixa(Float32Array.of(a[0]+ux*q-uy*.09, a[1]+uy*q+ux*.09, a[0]+ux*(q+3)-uy*.09, a[1]+uy*(q+3)+ux*.09, a[0]+ux*(q+3)+uy*.09, a[1]+uy*(q+3)-ux*.09, a[0]+ux*q+uy*.09, a[1]+uy*q-ux*.09)));
+          if(!f.props.o && tp !== 'serv') for(let q = (8 - ac%8)%8; q + 3 < L; q += 8) if(meu(a[0]+ux*(q+1.5), a[1]+uy*(q+1.5))) bl.meio.push(comCaixa(Float32Array.of(a[0]+ux*q-uy*.09, a[1]+uy*q+ux*.09, a[0]+ux*(q+3)-uy*.09, a[1]+uy*(q+3)+ux*.09, a[0]+ux*(q+3)+uy*.09, a[1]+uy*(q+3)-ux*.09, a[0]+ux*q+uy*.09, a[1]+uy*q-ux*.09)));
           ac += L; }
       }
     }
