@@ -2196,7 +2196,7 @@ function navStops(r, g, cum, sel){
   if(!tem) return meus.sort((a,b) => a.along-b.along);
   const reg = pontos.map(s => na(sel[s.id]===1 ? sel : {}, s)).filter(Boolean), perto = (a, b) => hav([a.lat,a.lng], [b.lat,b.lng]) < 25 && angDiff(a.rb, b.rb) < 75;
   const fixos = meus.filter(m => sel[m.id]===1 || !reg.some(p => perto(m, p)));   /* sem dobrar o mesmo ponto; o automático sai se ali está registrado que a linha não para */
-  return fixos.concat(reg.filter(p => p.para && !fixos.some(m => perto(m, p)) && !stopsLib.some(m => sel[m.id]===0 && hav([m.lat,m.lng],[p.lat,p.lng]) < 25 && (m.b===undefined || angDiff(m.b, p.rb) < 75)))).sort((a,b) => a.along-b.along);
+  return fixos.concat(reg.filter(p => p.para && !fixos.some(m => perto(m, p)) && (sel[p.id]===1 || !stopsLib.some(m => sel[m.id]===0 && hav([m.lat,m.lng],[p.lat,p.lng]) < 25 && (m.b===undefined || angDiff(m.b, p.rb) < 75))))).sort((a,b) => a.along-b.along);
 }
 /* zoom escolhido pelo motorista na navegação: vale para a próxima rota, para a troca (manual ou automática) e ao abrir de novo */
 let navZ = Math.max(17.5, Math.min(22, parseFloat(pref.get('navzoom','19')) || 19)), navZT = 0;
@@ -3042,7 +3042,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '246';
+const APP_VER = '247';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
