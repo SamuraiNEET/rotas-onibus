@@ -90,7 +90,7 @@ button[disabled]{opacity:.45}
 .hdr-btns.h4{gap:5px}.hdr-btns.h4 button.sq{width:42px}.mic svg,#vozBox svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mic svg{width:24px;height:24px}
 #vozBox{position:fixed;inset:0;z-index:1500;background:#0008;display:flex;align-items:flex-end;justify-content:center}#vozBox .vz{width:min(100%,520px);background:var(--panel);border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px #000a;text-align:center}
 #vozBox #vzMic{width:72px;height:72px;border-radius:50%;padding:0;display:grid;place-items:center;margin:0 auto 10px}#vzMic svg{width:34px;height:34px}#vzMic.on{background:#d62828;color:#fff;animation:vzp 1.2s infinite}@keyframes vzp{0%{box-shadow:0 0 0 0 #d6282899}100%{box-shadow:0 0 0 22px #d6282800}}
-#vozBox #vzMsg{margin:0 0 10px;font-size:16px;font-weight:600}#vozBox .vr{display:flex;gap:8px}#vozBox .vr input{flex:1;min-width:0;font-size:17px}#vozBox .vx{margin:14px 0 0;font-size:13px;color:var(--muted);line-height:1.4;text-align:left}#vozBox dt{font-weight:700;color:var(--text);margin-top:7px}#vozBox dd{margin:0}#vozBox .vz{max-height:92vh;overflow-y:auto}
+#vozBox #vzMsg{margin:0 0 10px;font-size:16px;font-weight:600}#vozBox .vr{display:flex;gap:8px}#vozBox .vr input{flex:1;min-width:0;font-size:17px}#vozBox .vx{margin:14px 0 0;font-size:13px;color:var(--muted);line-height:1.4;text-align:left}#vozBox.emnav{background:none}#vozBox.emnav .vz{padding-top:12px}#vozBox.emnav #vzMic{width:56px;height:56px;margin-bottom:6px}#vozBox.emnav .vx{margin-top:8px;text-align:center}#vozBox dt{font-weight:700;color:var(--text);margin-top:7px}#vozBox dd{margin:0}#vozBox .vz{max-height:92vh;overflow-y:auto}
 .catbtn{background:#fff!important;border-bottom:4px solid var(--accent)!important}.catbtn svg{width:22px;height:22px;fill:#0b1b3a}
 .recdot{width:17px;height:17px;border-radius:50%;background:#ff3b4a;display:block}
 #sheet .rrow{justify-content:center;gap:clamp(8px,3vw,14px);flex-wrap:nowrap}#sheet .row.rrow>button{width:clamp(56px,17vw,70px);min-width:0;height:clamp(48px,13vw,56px);min-height:0;padding:0;display:grid;place-items:center;border-radius:13px;flex:none}.rrow svg{width:26px;height:26px}.rrow img{width:44px;display:block;pointer-events:none;-webkit-user-drag:none}#sheet .row.rrow>button.danger{width:auto;padding:0 12px;font-size:12px;font-weight:700;background:#a11d1a}
@@ -400,6 +400,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <button id="bLogin" hidden>Login</button>
 <div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><button type="button" id="amUp" class="upb" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.4L4 8.5"/><path d="M4 3.5v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.4L20 15.5"/><path d="M20 20.5v-5h-5"/></svg></button><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
 <div id="fabs"><div class="fcol">
+  <button id="bMicN" hidden aria-label="Comando de voz" title="Comando de voz"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg></button>
   <button id="bAdj" aria-label="Ajustar posição, ícone e ângulo" title="Posição, ícone e ângulo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <div id="optsPanel" hidden>
   <button id="bStops" class="pill" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg><span>Pontos de ônibus</span></button>
@@ -2091,7 +2092,7 @@ $('#bLocate').onclick = () => {
 let navLocate = () => {};
 let nav=null, wake=null, voiceOn = pref.get('voz','1')==='1';
 function say(t){
-  if(!voiceOn || !('speechSynthesis' in window)) return;
+  if(!voiceOn || !('speechSynthesis' in window) || $('#vzMic.on')) return;   /* com o microfone aberto, cala: senão ele ouve o próprio app */
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(tr(t)); u.lang=i18n.vozTag; speechSynthesis.speak(u); }catch(e){}
 }
 async function lockScreen(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
@@ -2171,7 +2172,7 @@ function onUserDrag(){ if(nav){ nav.follow=false; $('#bLocate').classList.remove
 function stopNav(silent){
   if(!nav) return; SIG = 0;
   if(nav.det) finalizeDet();
-  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; ['#bVoice','#nSwap','#nStop','#spdCol'].forEach(q => { $(q).hidden = true; }); ajFecha(); { const da = $('#detAviso'); if(da){ da.hidden = true; da.innerHTML = ''; } } $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdMud = {v:null, n:0}; spdShow(); wxUi(); map.setMinZoom(zoomMin);
+  map.off('dragstart', onUserDrag); motorLiga(false); navLayer.clearLayers(); nav=null; ['#bVoice','#nSwap','#nStop','#spdCol','#bMicN'].forEach(q => { $(q).hidden = true; }); ajFecha(); { const da = $('#detAviso'); if(da){ da.hidden = true; da.innerHTML = ''; } } $('#bLocate').innerHTML = LOC_SVG; spdVal = null; spdAt = null; spdMud = {v:null, n:0}; spdShow(); wxUi(); map.setMinZoom(zoomMin);
   try{ if(wake) wake.release(); }catch(e){} wake=null;
   try{ speechSynthesis.cancel(); }catch(e){}
   $('#bLocate').classList.remove('on'); $('#hud').hidden=true; $('#bCompass').hidden=true; resetStage();
@@ -2202,7 +2203,7 @@ function navBtns(){
   const v = $('#bVoice'), f = $('#bLocate'); if(!v) return;
   { const aj = $('#bAdj'); if(aj) aj.hidden = false; }
   v.hidden = false; v.innerHTML = (voiceOn ? ICON.on : ICON.off) + ''; v.setAttribute('aria-label', voiceOn ? 'Voz ligada. Toque para silenciar' : 'Voz desligada. Toque para ligar');
-  { const o = comboOther(nav), w = $('#nSwap'); $('#nStop').hidden = false; w.hidden = !o; if(o) w.setAttribute('aria-label', 'Trocar de rota (ir para ' + (o.label || 'a outra rota') + ')'); }
+  { const o = comboOther(nav), w = $('#nSwap'); $('#nStop').hidden = false; $('#bMicN').hidden = false; w.hidden = !o; if(o) w.setAttribute('aria-label', 'Trocar de rota (ir para ' + (o.label || 'a outra rota') + ')'); }
   const back = !nav.follow;
   f.innerHTML = back ? LOC_SVG : FIT_LOC; f.classList.toggle('on', !back);
   f.setAttribute('aria-label', back ? 'Minha posição' : 'Ver rota inteira'); f.title = back ? 'Minha posição' : 'Ver rota inteira';
@@ -2225,7 +2226,7 @@ function renderNav(){
     } else recenter();
     navBtns();
   };
-  $('#nStop').onclick = () => stopNav(false);
+  $('#nStop').onclick = () => stopNav(false); $('#bMicN').onclick = vozAbre;
   $('#nSwap').onclick = () => { const o = comboOther(nav); if(o) startNav(o, true, nav.combo); };
 }
 function setHud(arrow, dist, what, street){
@@ -2953,7 +2954,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '234';
+const APP_VER = '235';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3190,6 +3191,10 @@ function vozAjuste(frase){
 /* entende a frase: {act:'nova'|'gravar'|'catalogo'|'abrir'|'seguir', g:grupo da linha, r:trajeto escolhido, num:número que não existe na lista} */
 function vozEntende(frase){
   const t = vozNorm(frase); if(!t) return null; const aj = vozAjuste(frase); if(aj) return aj; const tem = re => re.test(t), gs = groupLines(), z = x => vozNorm(x).replace(/^0+(?=\d)/,'');
+  if(nav && !vozNumeros(t).length){
+    if(tem(/^(par[ae]r?|encerr\w*|termin\w*|sair|deten\w*)$|\b(par(?:ar|e)|encerr\w*|termin\w*|sair|deten\w*)\b.*\b(navega\w*|rota|ruta|linha|linea|viagem|viaje)\b/)) return {act:'parar'};
+    if(tem(/^(troc\w*|cambi\w*)$|\b(troc\w*|cambi\w*|mud\w*)\b.*\b(rota|ruta|sentido|trajeto|trayecto)\b/)) return {act:'trocar'};
+  }
   if(tem(/\b(pesquis\w*|busc\w*|procur\w*|encontr\w*)\b/)){ const n = vozNumeros(t)[0], resto = t.replace(/^.*?\b(pesquis\w*|busc\w*|procur\w*|encontr\w*)\b/,'').replace(/\b(a|o|la|el|por|pela|linha|linea|onibus|autobus|de)\b/g,' ').replace(/\s+/g,' ').trim(); return {act:'pesquisa', q:n || resto}; }
   const nums = vozNumeros(t).map(z); let g = null;
   for(const n of nums){ g = gs.find(x => z(x.name)===n) || gs.find(x => (z(x.name).match(/\d+/)||[])[0]===n); if(g) break; }
@@ -3214,6 +3219,10 @@ function vozEntende(frase){
 }
 function vozFaz(c){
   if(c.act==='ajuste') return c.faz();
+  if(c.act==='parar') return stopNav(false);
+  if(c.act==='trocar'){ const o = comboOther(nav); if(o) startNav(o, false, nav.combo); else toast('Esta navegação não tem outra rota para trocar.'); return; }
+  /* no meio da viagem, o que sai da navegação pede confirmação: uma palavra mal ouvida não encerra a rota */
+  if(nav && c.act!=='seguir'){ askBox('Parar a navegação?', 'Sim', 'Não').then(ok => { if(ok){ stopNav(false); vozFaz(c); } }); return; }
   if(c.act==='pesquisa') return renderCatalog(c.q);
   if(c.act==='nova') return startEdit(null);
   if(c.act==='gravar') return startRec();
@@ -3230,14 +3239,14 @@ function vozFaz(c){
   startNav(r1, false, r2 ? {ida:r1.id, volta:r2.id} : {});
 }
 function vozAbre(){
-  if($('#vozBox')) return; const o = document.createElement('div'); o.id = 'vozBox'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-label','Comando de voz');
+  if($('#vozBox')) return; const o = document.createElement('div'); o.id = 'vozBox'; const em = !!nav; o.classList.toggle('emnav', em); o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-label','Comando de voz');
   o.innerHTML = `<div class="vz"><button id="vzMic" aria-label="Falar">${ICO_MIC}</button><p id="vzMsg" aria-live="polite"></p>
     <div class="vr"><input type="text" id="vzTxt" placeholder="Ex.: seguir 313" autocomplete="off" enterkeyhint="go" aria-label="Comando"><button class="primary" id="vzOk">OK</button></div>
-    <dl class="vx"><dt>Linhas</dt><dd>“Seguir 313” · “313 para Tarumã” · “Abrir 313” · “Nova linha” · “Gravar”</dd>
+    ${em ? '<p class="vx">“Trocar rota” · “Mais zoom” · “Zoom 20” · “Ângulo reta 45” · “Mapa noite” · “Parar navegação”</p>' : `<dl class="vx"><dt>Linhas</dt><dd>“Seguir 313” · “313 para Tarumã” · “Abrir 313” · “Nova linha” · “Gravar”</dd>
       <dt>Pesquisar</dt><dd>“Pesquisar linha 076” · “Linhas”</dd>
       <dt>Zoom e ângulo</dt><dd>“Zoom 20” · “Mais zoom” · “Ângulo reta 45” · “Ângulo recomendado”</dd>
       <dt>Ícone</dt><dd>“Trocar ícone” · “Ícone ônibus azul” · “Posição direita”</dd>
-      <dt>Mapa e som</dt><dd>“Mapa noite” · “Mostrar pontos” · “Desligar clima” · “Ligar farol” · “Desligar voz”</dd></dl></div>`;
+      <dt>Mapa e som</dt><dd>“Mapa noite” · “Mostrar pontos” · “Desligar clima” · “Ligar farol” · “Desligar voz”</dd></dl>`}</div>`;
   document.body.appendChild(o);
   const msg = t => { $('#vzMsg').textContent = tr(t); }, inp = $('#vzTxt'), mic = $('#vzMic'); let rec = null, fim = false;
   const para = () => { mic.classList.remove('on'); if(rec){ const r = rec; rec = null; r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(e){} } };
