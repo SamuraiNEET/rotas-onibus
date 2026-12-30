@@ -128,7 +128,7 @@ window.MapaNavegar = function(canvas, op){
       for(const e of eixos){ if(Math.hypot(e.caixa.cx-p.ox, e.caixa.cy-p.oy) > e.caixa.r+m) continue;
         for(let j = 1; j < e.ls.length; j++){ const u = e.ls[j-1], v = e.ls[j], vx = v[0]-u[0], vy = v[1]-u[1], L = Math.hypot(vx, vy); if(L < .01) continue; const t = lim(((p.ox-u[0])*vx+(p.oy-u[1])*vy)/(L*L), 0, 1), x = u[0]+vx*t, y = u[1]+vy*t, s = Math.hypot(x-p.ox, y-p.oy); if(s < m){ m = s; a = {e, x, y, dx:vx/L, dy:vy/L}; } } }
       if(!a) continue; let lado = (p.ox-a.x)*-a.dy + (p.oy-a.y)*a.dx > 0 ? 1 : -1; if(lado === a.e.o && canteiro(a, eixos)) lado = -lado;
-      const k = lado*(a.e.m+1); p.x = a.x-a.dy*k; p.y = a.y+a.dx*k; }
+      const k = lado*(a.e.m+1); p.x = a.x-a.dy*k; p.y = a.y+a.dx*k; p.frente = Math.atan2(a.dy*k, -a.dx*k)/RAD; }   /* frente: rumo do ponto para a rua, para virar o abrigo */
   }
   /* há, à esquerda desta pista, outra da mesma avenida em sentido contrário? nomes diferentes só valem até 25 m */
   function canteiro(a, eixos){
@@ -341,6 +341,14 @@ window.MapaNavegar = function(canvas, op){
     for(const [n, {m}] of porNome){ const id = 'rua' + n + m.x.toFixed(0) + '_' + m.y.toFixed(0); quer.add(id); if(!marcas.has(id)) marcas.set(id, {...m, id, a:0}); }
     for(const [id, m] of marcas) m.quer = quer.has(id);
   }
+  /* ponto de ônibus: o abrigo em 3D (op.ponto3d), em tamanho real de perto e nunca menor que 46 px. Sem o modelo, fica a placa */
+  function abrigo(m){
+    if(m.tipo !== 'ponto' || !op.ponto3d || m.frente === undefined) return false;
+    m.img3d = op.ponto3d(giro(cam.rumo, m.frente), 90-cam.ang, Math.hypot(m.x-veic.x, m.y-veic.y), m.img3d) || m.img3d; if(!m.img3d) return false;
+    m.lado = Math.max(46*m.e, 6.4*S*m.p[2]);
+    const r = 1.25*m.lado/(6.4*S*m.p[2]) - .6, h = m.frente*RAD, q = proj(m.x-Math.sin(h)*r, m.y-Math.cos(h)*r); if(q){ m.p[0] = q[0]; m.p[1] = q[1]; }   /* recua para a calçada: o abrigo não entra na pista */
+    return true;
+  }
   let nomeVia = '', nomeAnt = '', trocaNome = 1;
   function placas(dt){
     const lista = []; for(const [id, m] of marcas){ const p = proj(m.x, m.y); if(!p || p[1] > H+60 || !m.quer && m.a <= 0){ if(!m.quer || !p) marcas.delete(id); continue; } m.p = p; lista.push(m); }
@@ -351,8 +359,10 @@ window.MapaNavegar = function(canvas, op){
     ocup.push([CX-34, CY-40, CX+34, CY+34]);
     const bate = (b, f) => ocup.some(o => o[0] < b[2]-f && o[2] > b[0]+f && o[1] < b[3]-f && o[3] > b[1]+f);
     for(const m of lista){
-      const e = lim(.45 + m.p[2]*.6, .55, 1.25), [x, y] = m.p; m.e = e; let some = 1 - suave((m.p[3]*S/H - 2.4)/1.2);
+      const e = lim(.45 + m.p[2]*.6, .55, 1.25); m.e = e; const em3d = m.em3d = abrigo(m), [x, y] = m.p; let some = 1 - suave((m.p[3]*S/H - 2.4)/1.2);
       if(m.tipo === 'rua'){ const im = placa(m.n), w = im.w*e/2, b = [x-w, y-im.h*e, x+w, y]; m.ok = m.quer && !bate(b, m.a > .3 ? 6 : -4); if(m.ok) ocup.push(b); }
+      else if(em3d){ const s = m.lado*.36, b = [x-s, y-s, x+s, y+s*.4]; m.ok = m.quer; m.alto = m.lado*.36 + 5; if(m.ok) ocup.push(b);
+        const it = m.ok && m.n && m.p[3] < 2600/S && placa(m.n); let okn = false; if(it){ const w = it.w*e*.45, t = y-m.alto, c = [x-w, t-it.h*e*.9, x+w, t]; okn = !bate(c, m.an > .3 ? 6 : -3); if(okn) ocup.push(c); } m.an = lim(m.an + (okn ? dt : -dt)*3.5, 0, 1); }
       else { const im = simbolo(m.k), alto = (m.tipo === 'local' ? 4 : 20)*e, r = im.w*e/2, b = [x-r, y-alto-im.h*e, x+r, y]; m.alto = alto; m.ok = m.quer && !bate(b, m.a > .3 ? 7 : 0); if(m.ok) ocup.push(b);
         const nm = m.ok && m.n && m.tipo !== 'semaforo' && m.p[3] < 2600/S; let okn = false; if(nm){ const it = placa(m.n), w = it.w*e*.45, t = y-alto-im.h*e, c = [x-w, t-it.h*e*.9, x+w, t]; okn = !bate(c, m.an > .3 ? 6 : -3); if(okn) ocup.push(c); } m.an = lim(m.an + (okn ? dt : -dt)*3.5, 0, 1); }
       m.a = lim(m.a + (m.ok ? dt : -dt)*3.5, 0, 1); m.some = some;
@@ -360,6 +370,7 @@ window.MapaNavegar = function(canvas, op){
     lista.sort((a, b) => b.p[3]-a.p[3]);
     for(const m of lista){ const a = suave(m.a)*m.some, [x, y] = m.p, e = m.e; if(a <= .01) continue; ctx.globalAlpha = a;
       if(m.tipo === 'rua'){ const im = placa(m.n); ctx.drawImage(im.c, x-im.w*e/2, y-im.h*e, im.w*e, im.h*e); continue; }
+      if(m.em3d){ const l = m.lado; ctx.drawImage(m.img3d, x-l/2, y-l/2-l*se/6.4, l, l); if(m.an > 0){ const it = placa(m.n), q = e*.9; ctx.globalAlpha = a*suave(m.an); ctx.drawImage(it.c, x-it.w*q/2, y-m.alto-it.h*q, it.w*q, it.h*q); } continue; }
       const im = simbolo(m.k); if(m.alto > 6){ ctx.strokeStyle = mist('#4a5361', '#8fa2bb'); ctx.lineWidth = 2.4*e; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y-m.alto); ctx.stroke(); }
       ctx.drawImage(im.c, x-im.w*e/2, y-m.alto-im.h*e, im.w*e, im.h*e);
       if(m.an > 0){ const it = placa(m.n), q = e*.9; ctx.globalAlpha = a*suave(m.an); ctx.drawImage(it.c, x-it.w*q/2, y-m.alto-im.h*e-it.h*q, it.w*q, it.h*q); } }
