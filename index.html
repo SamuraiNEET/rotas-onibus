@@ -37,7 +37,7 @@ button.primary{background:var(--accent);color:#1a1200;font-weight:700}
 .ibtn.on{background:var(--accent);color:#1a1200}
 body[data-view=nav] #sheet{max-height:38%;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 body[data-view=nav] #sheet header{margin-bottom:6px;gap:10px}body[data-view=nav] #sheet header h1{flex:1 1 auto;min-width:0}
-body[data-view=nav] #grab{margin-bottom:6px}
+body[data-view=nav] #grab{display:none}
 .nl{font-size:16px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.nl.nm{display:flex;gap:10px;align-items:center;margin-top:6px;overflow:visible}.nl.nm>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.nl.open,.nl.open>span:last-child{white-space:normal;overflow-wrap:anywhere}
 body[data-view=nav] #sheet .row{margin-top:6px}
 body[data-view=cat] #sheet{max-height:46%}
@@ -90,7 +90,7 @@ button[disabled]{opacity:.45}
 .hdr-btns.h4{gap:5px}.hdr-btns.h4 button.sq{width:42px}.mic svg,#vozBox svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mic svg{width:24px;height:24px}
 #vozBox{position:fixed;inset:0;z-index:1500;background:#0008;display:flex;align-items:flex-end;justify-content:center}#vozBox .vz{width:min(100%,520px);background:var(--panel);border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px #000a;text-align:center}
 #vozBox #vzMic{width:72px;height:72px;border-radius:50%;padding:0;display:grid;place-items:center;margin:0 auto 10px}#vzMic svg{width:34px;height:34px}#vzMic.on{background:#d62828;color:#fff;animation:vzp 1.2s infinite}@keyframes vzp{0%{box-shadow:0 0 0 0 #d6282899}100%{box-shadow:0 0 0 22px #d6282800}}
-#vozBox #vzMsg{margin:0 0 10px;font-size:16px;font-weight:600}#vozBox .vr{display:flex;gap:8px}#vozBox .vr input{flex:1;min-width:0;font-size:17px}#vozBox .vx{margin:14px 0 0;font-size:13px;color:var(--muted);line-height:1.4;text-align:left}#vozBox.emnav{background:none}#vozBox.emnav .vz{padding-top:12px}#vozBox.emnav #vzMic{width:56px;height:56px;margin-bottom:6px}#vozBox.emnav .vx{margin-top:8px;text-align:center}#vozBox dt{font-weight:700;color:var(--text);margin-top:7px}#vozBox dd{margin:0}#vozBox .vz{max-height:92vh;overflow-y:auto}
+#vozBox #vzMsg{margin:0 0 10px;font-size:16px;font-weight:600}#vozBox .vr{display:flex;gap:8px}#vozBox .vr input{flex:1;min-width:0;font-size:17px}#vozBox .vz{max-height:92vh;overflow-y:auto}#vozBox.emnav{background:none}#vozBox.emnav .vz{padding-top:12px}#vozBox.emnav #vzMic{width:56px;height:56px;margin-bottom:6px}
 .catbtn{background:#fff!important;border-bottom:4px solid var(--accent)!important}.catbtn svg{width:22px;height:22px;fill:#0b1b3a}
 .recdot{width:17px;height:17px;border-radius:50%;background:#ff3b4a;display:block}
 #sheet .rrow{justify-content:center;gap:clamp(8px,3vw,14px);flex-wrap:nowrap}#sheet .row.rrow>button{width:clamp(56px,17vw,70px);min-width:0;height:clamp(48px,13vw,56px);min-height:0;padding:0;display:grid;place-items:center;border-radius:13px;flex:none}.rrow svg{width:26px;height:26px}.rrow img{width:44px;display:block;pointer-events:none;-webkit-user-drag:none}#sheet .row.rrow>button.danger{width:auto;padding:0 12px;font-size:12px;font-weight:700;background:#a11d1a}
@@ -1459,13 +1459,21 @@ function colorPop(anchor, current, onPick){
   setTimeout(() => document.addEventListener('click', closeColorPop, {once:true}), 0);
 }
 function closeColorPop(){ const p = $('#colPop'); if(p) p.remove(); }
-function renderCombo(key){
+/* rotas marcadas para seguir a linha: a última escolha, ou a rota pedida; a volta sai de onde a ida termina (mesma regra da tela) */
+function comboPlano(key, r){
+  const it = routes.filter(x => lineKey(x)===key); let sv = {}; try{ sv = JSON.parse(pref.get('combo2.'+key, '{}')) || {}; }catch(e){}
+  const de = id => it.find(x => x.id===id), r1 = r || de(sv.r1) || it[0]; if(sv.mode===1 || it.length<2) return {mode:1, r1, r2:null};
+  const ou = it.filter(x => x!==r1), l0 = ou.filter(x => hav(r1.geometry.at(-1), x.geometry[0])<=500), l = l0.length ? l0 : ou;
+  return {mode:2, r1, r2:l.find(x => x.id===sv.r2) || l.find(x => x.id===sv.r1) || l[0]};
+}
+function renderCombo(key, pl){
   closeColorPop();
   const items = routes.filter(r => lineKey(r)===key); if(!items.length){ renderList(); return; }
   if(items.length===1){ startNav(items[0], false, {}); return; }
   let saved = {}; try{ saved = JSON.parse(pref.get('combo2.'+key, '{}')) || {}; }catch(e){}
   const byId = id => routes.find(x => x.id===id);
   const c = {mode: saved.mode===1 ? 1 : 2, r1: byId(saved.r1) ? saved.r1 : items[0].id, r2: byId(saved.r2) ? saved.r2 : ''};
+  if(pl){ c.mode = pl.mode; c.r1 = pl.r1.id; c.r2 = pl.r2 ? pl.r2.id : ''; }
   const startOf = r => r.geometry[0], endOf = r => r.geometry.at(-1), near = (a, b) => hav(a, b) <= 500;
   const lab = x => (x.label || 'sem nome') + (x.nameA || x.nameB ? ` (${x.nameA || '?'} → ${x.nameB || '?'})` : '');
   const opts = (arr, sel, none) => (none ? '<option value="">Nenhuma</option>' : '') + arr.map(x => `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(lab(x))}</option>`).join('');
@@ -2092,7 +2100,7 @@ $('#bLocate').onclick = () => {
 let navLocate = () => {};
 let nav=null, wake=null, voiceOn = pref.get('voz','1')==='1';
 function say(t){
-  if(!voiceOn || !('speechSynthesis' in window) || $('#vzMic.on')) return;   /* com o microfone aberto, cala: senão ele ouve o próprio app */
+  if(!voiceOn || !('speechSynthesis' in window) || $('#vzMic.on') || vozEsc) return;   /* com o microfone aberto, cala: senão ele ouve o próprio app */
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(tr(t)); u.lang=i18n.vozTag; speechSynthesis.speak(u); }catch(e){}
 }
 async function lockScreen(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
@@ -2954,7 +2962,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '235';
+const APP_VER = '236';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3200,7 +3208,7 @@ function vozEntende(frase){
   for(const n of nums){ g = gs.find(x => z(x.name)===n) || gs.find(x => (z(x.name).match(/\d+/)||[])[0]===n); if(g) break; }
   if(!g) g = gs.filter(x => /[a-z]/.test(vozNorm(x.name)) && (' ' + t + ' ').includes(' ' + vozNorm(x.name) + ' ')).sort((a,b) => b.name.length - a.name.length)[0] || null;
   if(!g){
-    if(nums.length) return {act:'falta', num:nums[0]};
+    if(nums.length) return {act:'falta', num:nums[0], frase, abre:tem(/\b(abrir|abre|abra|ver|mostrar|mostra|muestra)\b/)};
     if(tem(/\b(nova|criar|crear|nueva)\b/)) return {act:'nova'};
     if(tem(/\b(gravar|grava|grabar|graba)\b/)) return {act:'gravar'};
     if(tem(/\b(linhas|lineas|catalogo|banco)\b/)) return {act:'catalogo'};
@@ -3222,7 +3230,7 @@ function vozFaz(c){
   if(c.act==='parar') return stopNav(false);
   if(c.act==='trocar'){ const o = comboOther(nav); if(o) startNav(o, false, nav.combo); else toast('Esta navegação não tem outra rota para trocar.'); return; }
   /* no meio da viagem, o que sai da navegação pede confirmação: uma palavra mal ouvida não encerra a rota */
-  if(nav && c.act!=='seguir'){ askBox('Parar a navegação?', 'Sim', 'Não').then(ok => { if(ok){ stopNav(false); vozFaz(c); } }); return; }
+  if(nav && c.act!=='seguir'){ vozPerg('Parar a navegação?').then(ok => { if(ok){ stopNav(false); vozFaz(c); } }); return; }
   if(c.act==='pesquisa') return renderCatalog(c.q);
   if(c.act==='nova') return startEdit(null);
   if(c.act==='gravar') return startRec();
@@ -3231,22 +3239,46 @@ function vozFaz(c){
   if(c.act==='abrir'){ openLine = key; renderList(); map.fitBounds(L.latLngBounds(it.flatMap(r => r.geometry)), {padding:[40,40], paddingBottomRight:[40, sheet.offsetHeight+20]}); return; }
   if(c.act==='escolher') return renderCombo(key);
   if(it.length===1) return startNav(it[0], false, {});
-  let sv = {}; try{ sv = JSON.parse(pref.get('combo2.'+key, '{}')) || {}; }catch(e){}
-  const de = id => it.find(x => x.id===id);
-  if(c.r){ const r2 = it.find(x => x!==c.r && (x.id===sv.r1 || x.id===sv.r2) && hav(c.r.geometry.at(-1), x.geometry[0])<=500) || it.find(x => x!==c.r && hav(c.r.geometry.at(-1), x.geometry[0])<=500); return startNav(c.r, false, r2 && sv.mode!==1 ? {ida:c.r.id, volta:r2.id} : {}); }
-  /* sem dizer o sentido: usa a última escolha desta linha; se nunca escolheu, abre a tela de escolha */
-  const r1 = de(sv.r1), r2 = sv.mode!==1 && de(sv.r2); if(!r1) return renderCombo(key);
-  startNav(r1, false, r2 ? {ida:r1.id, volta:r2.id} : {});
+  /* mostra as rotas marcadas e pergunta se estão certas. Não: fica na tela de escolha (navegando, segue na rota atual) */
+  const pl = comboPlano(key, c.r), em = !!nav, lab = x => x.label || x.name || 'sem nome'; if(!em) renderCombo(key, pl);
+  vozPerg('Linha ' + c.g.name + '\n' + (pl.r2 ? 'Ida: ' + lab(pl.r1) + '\nVolta: ' + lab(pl.r2) : 'Rota única: ' + lab(pl.r1)) + '\nEstá correto?').then(ok => {
+    if(!ok){ toast(em ? 'Continuando na rota atual.' : 'Escolha as rotas e toque em Iniciar.', 4000); return; }
+    pref.set('combo2.'+key, JSON.stringify({mode:pl.mode, r1:pl.r1.id, r2:pl.r2 ? pl.r2.id : ''})); startNav(pl.r1, false, pl.r2 ? {ida:pl.r1.id, volta:pl.r2.id} : {});
+  });
+}
+/* pergunta falada, com resposta por voz ("sim" ou "não") ou por toque */
+let vozEsc = false;
+const vozSN = t => { t = vozNorm(t); return /\b(nao|no|errad\w*|incorret\w*|incorrect\w*|cancel\w*|negativo)\b/.test(t) ? false : /\b(sim|si|isso|cert[oa]|corret\w*|correct\w*|pode|ok|quero|quiero|claro|positivo|confirm\w*)\b/.test(t) ? true : null; };
+function vozPerg(msg){
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, vivo = true, vez = 0, tm = 0;
+  const pr = askBox(msg, 'Sim', 'Não'), o = document.body.lastElementChild, dica = document.createElement('small'); dica.style.cssText = 'display:block;margin-top:12px;color:var(--muted);min-height:18px'; o.querySelector('.ask').append(dica);
+  const solta = () => { vozEsc = false; dica.textContent = ''; if(rec){ const r = rec; rec = null; r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(e){} } };
+  const ouve = () => {
+    clearTimeout(tm); if(!vivo || rec || !R || vez++ >= 3) return; const r = rec = new R(); r.lang = i18n.tag; r.maxAlternatives = 4; let pare = false;
+    r.onresult = e => { const x = e.results[e.results.length-1]; if(!x.isFinal) return; const v = [...x].map(a => vozSN(a.transcript)).find(q => q!==null); if(v===undefined) return; const b = o.querySelector(`button[data-a="${v ? 1 : 0}"]`); solta(); if(b) b.click(); };
+    r.onerror = e => { if(!/no-speech|aborted/.test(e.error)) pare = true; };
+    r.onend = () => { solta(); if(!pare) ouve(); };
+    try{ r.start(); vozEsc = true; dica.textContent = tr('Diga sim ou não'); }catch(e){ solta(); }
+  };
+  if(voiceOn && 'speechSynthesis' in window) try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(tr(msg).replace(/\bT\. /g,'Terminal ').replace(/\n/g,'. ')); u.lang = i18n.vozTag; u.onend = ouve; u.onerror = () => ouve(); tm = setTimeout(ouve, 12000); speechSynthesis.speak(u); }catch(e){ ouve(); }
+  else ouve();
+  return pr.then(v => { vivo = false; clearTimeout(tm); solta(); try{ speechSynthesis.cancel(); }catch(e){} return v; });
+}
+/* linha que não está em Minhas linhas: procura no banco de dados e devolve a publicação mais nova; {erro} quando não dá */
+async function vozBanco(num){
+  if(!(sync.user && sync.db)) return {erro:'Entre no Perfil para buscar linhas no banco de dados.'};
+  const n = String(num).replace(/^0+(?=\d)/,''), ks = [...new Set([n, n.padStart(2,'0'), n.padStart(3,'0')])];
+  try{
+    const q = await Promise.race([Promise.all(ks.map(k => sync.db.collection('catalog').where('lineKey','==',k).limit(10).get())), new Promise((_, x) => setTimeout(() => x(new Error('tempo')), 10000))]);
+    const xs = q.flatMap(y => y.docs.map(d => ({id:d.id, ...d.data()}))).filter(x => { const d = catData(x); return d && (d.routes||[]).length; }).sort((a,b) => (b.ts||0) - (a.ts||0));
+    if(xs.length) return {x:xs[0]}; if(navigator.onLine===false || q.some(y => y.metadata && y.metadata.fromCache)) return {erro:'Não consegui buscar no banco de dados (sem internet?).'};
+    return {erro:'A linha ' + num + ' não está em Minhas linhas nem no banco de dados.'};
+  }catch(e){ return {erro:'Não consegui buscar no banco de dados (sem internet?).'}; }
 }
 function vozAbre(){
   if($('#vozBox')) return; const o = document.createElement('div'); o.id = 'vozBox'; const em = !!nav; o.classList.toggle('emnav', em); o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-label','Comando de voz');
   o.innerHTML = `<div class="vz"><button id="vzMic" aria-label="Falar">${ICO_MIC}</button><p id="vzMsg" aria-live="polite"></p>
-    <div class="vr"><input type="text" id="vzTxt" placeholder="Ex.: seguir 313" autocomplete="off" enterkeyhint="go" aria-label="Comando"><button class="primary" id="vzOk">OK</button></div>
-    ${em ? '<p class="vx">“Trocar rota” · “Mais zoom” · “Zoom 20” · “Ângulo reta 45” · “Mapa noite” · “Parar navegação”</p>' : `<dl class="vx"><dt>Linhas</dt><dd>“Seguir 313” · “313 para Tarumã” · “Abrir 313” · “Nova linha” · “Gravar”</dd>
-      <dt>Pesquisar</dt><dd>“Pesquisar linha 076” · “Linhas”</dd>
-      <dt>Zoom e ângulo</dt><dd>“Zoom 20” · “Mais zoom” · “Ângulo reta 45” · “Ângulo recomendado”</dd>
-      <dt>Ícone</dt><dd>“Trocar ícone” · “Ícone ônibus azul” · “Posição direita”</dd>
-      <dt>Mapa e som</dt><dd>“Mapa noite” · “Mostrar pontos” · “Desligar clima” · “Ligar farol” · “Desligar voz”</dd></dl>`}</div>`;
+    <div class="vr"><input type="text" id="vzTxt" placeholder="Comando" autocomplete="off" enterkeyhint="go" aria-label="Comando"><button class="primary" id="vzOk">OK</button></div></div>`;
   document.body.appendChild(o);
   const msg = t => { $('#vzMsg').textContent = tr(t); }, inp = $('#vzTxt'), mic = $('#vzMic'); let rec = null, fim = false;
   const para = () => { mic.classList.remove('on'); if(rec){ const r = rec; rec = null; r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(e){} } };
@@ -3254,7 +3286,9 @@ function vozAbre(){
   const esc_ = e => { if(e.key==='Escape') fecha(); }; document.addEventListener('keydown', esc_);
   const faz = t => { const c = vozEntende(t); para();
     if(!c){ msg('Não entendi. Tente de novo.'); return; }
-    if(c.act==='falta'){ msg('Esta linha não está em Minhas linhas: ' + c.num); return; }
+    if(c.act==='falta'){ msg('Procurando no banco de dados…'); vozBanco(c.num).then(b => { if(fim) return; if(b.erro){ msg(b.erro); say(b.erro); return; }
+      fecha(); vozPerg('A linha ' + b.x.line + ' não está em Minhas linhas.\n' + (c.abre ? 'Quer trazer do banco de dados?' : 'Quer trazer do banco de dados e iniciar a navegação?')).then(ok => {
+        if(!ok) return; importCatalog(b.x); const g = groupLines().find(y => y.key===lineKey({line:b.x.line})); if(!g || c.abre) return; const d = vozEntende(c.frase); vozFaz(d && d.g===undefined ? {act:'seguir', g} : d || {act:'seguir', g}); }); }); return; }
     fecha(); vozFaz(c); };
   const teclado = t => { para(); msg(t); inp.focus(); };
   const SEM = 'Este navegador não reconhece voz. Toque no campo e fale pelo microfone do teclado.';
@@ -3333,7 +3367,7 @@ function importCatalog(x, only){
     const o = {...r, id:uid(), savedAt:base+i, sel}; delete o.next; routes.push(o);
   });
   migrateRoutes(); saveRoutes(); saveStops();
-  openLine = lineKey({line:x.line}); toast('Adicionei ' + pick.length + ' trajeto(s) da linha ' + x.line + (skipped ? ' (já tinha ' + skipped + ')' : '') + (ns ? ' e ' + ns + ' pontos novos' : '') + '. Agora é seu e pode editar.', 6000); renderList();
+  openLine = lineKey({line:x.line}); toast('Adicionei ' + pick.length + ' trajeto(s) da linha ' + x.line + (skipped ? ' (já tinha ' + skipped + ')' : '') + (ns ? ' e ' + ns + ' pontos novos' : '') + '. Agora é seu e pode editar.', 6000); if(!nav) renderList();
 }
 function seeCatalog(x, only){
   const d = catData(x); if(!d) return;
