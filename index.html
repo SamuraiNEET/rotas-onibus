@@ -104,7 +104,7 @@ button[disabled]{opacity:.45}
 .meta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta small{color:var(--muted)}
 .card .sub{display:flex;gap:2px;margin-top:8px;flex-wrap:wrap}
-.var .sub{gap:clamp(8px,2.5vw,12px);align-items:center}
+.var .sub{gap:clamp(8px,2.5vw,12px);align-items:center}.var .sub .detb{flex:1 0 100%}
 .empty{color:var(--muted);line-height:1.5;margin:8px 0 14px}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -1326,10 +1326,10 @@ function variantsHtml(g){
       <div class="sub">
         <button class="ghost ci" data-act="see" aria-label="Ver no mapa" title="Ver no mapa">${ICO_EYE}</button>
         <button class="ghost ci" data-act="edit" aria-label="Editar" title="Editar">${IC.pencil}</button>
-        ${r.detours && r.detours.length ? `<button class="ghost" data-act="det">Desvios (${r.detours.length})</button>` : ''}
         <button class="ghost ci" data-act="dup" aria-label="Duplicar" title="Duplicar">${IC.copy}</button>
         <button class="ghost ci" data-act="rev" aria-label="Criar rota inversa" title="Criar rota inversa">${IC.rev}</button>
         <button class="ci del" data-act="del" aria-label="Excluir" title="Excluir">${ICO_TRASH}</button>
+        ${r.detours && r.detours.length ? `<button class="ghost detb" data-act="det">Desvios (${r.detours.length})</button>` : ''}
       </div>
     </div>`).join('');
 }
@@ -1385,8 +1385,8 @@ sheet.addEventListener('click', e => {
       const d = catData(x), i = +cb.closest('[data-ri]').dataset.ri; if(!d) return;
       const left = (d.routes||[]).filter((r,k) => k!==i);
       const done = () => { toast('Trajeto apagado.'); renderCatalog(); };
-      if(!left.length) sync.db.collection('catalog').doc(x.id).delete().then(() => { cat.items = cat.items.filter(y => y.id!==x.id); cat.open = null; if(view==='cat') renderCatalog(); toast('Linha apagada (era o último trajeto).'); }).catch(() => toast('Não consegui apagar.'));
-      else sync.db.collection('catalog').doc(x.id).set({fromUid:x.fromUid, by:x.by, line:x.line, lineKey:x.lineKey, nr:left.length, ns:(d.stops||[]).length, data:JSON.stringify({...d, routes:left}), ts:Date.now()}).then(done).catch(() => toast('Não consegui apagar.'));
+      if(!left.length) catApaga(x.id).then(() => { cat.items = cat.items.filter(y => y.id!==x.id); cat.open = null; if(view==='cat') renderCatalog(); toast('Linha apagada (era o último trajeto).'); }).catch(() => toast('Não consegui apagar.'));
+      else catGrava(x.id, {fromUid:x.fromUid, by:x.by, line:x.line, lineKey:x.lineKey, nr:left.length, ns:(d.stops||[]).length, data:JSON.stringify({...d, routes:left}), ts:Date.now()}).then(done).catch(() => toast('Não consegui apagar.'));
     }
     else if(cb.dataset.cat==='getone') importCatalog(x, [+cb.closest('[data-ri]').dataset.ri]);
     else if(cb.dataset.cat==='rep'){
@@ -1394,12 +1394,12 @@ sheet.addEventListener('click', e => {
       if(!items.length){ toast('Adicione a linha, edite e depois toque aqui para substituir.', 5000); return; }
       if(!cb.dataset.sure){ cb.dataset.sure='1'; cb.textContent='Confirmar?'; setTimeout(()=>{ if(cb.isConnected){ delete cb.dataset.sure; cb.textContent='Substituir pela minha cópia'; } }, 3500); return; }
       const st = stopsOf(items), data = JSON.stringify({routes:items, stops:st});
-      sync.db.collection('catalog').doc(x.id).set({fromUid:x.fromUid, by:x.by, line:x.line, lineKey:x.lineKey, nr:items.length, ns:st.length, data, ts:Date.now()})
+      catGrava(x.id, {fromUid:x.fromUid, by:x.by, line:x.line, lineKey:x.lineKey, nr:items.length, ns:st.length, data, ts:Date.now()})
         .then(() => { toast('Publicação substituída.'); renderCatalog(); }).catch(() => toast('Não consegui substituir.'));
     }
     else if(cb.dataset.cat==='del'){
       if(!cb.dataset.sure){ sureVia(cb, 'Tem certeza?', 'Deletar', 'Manter'); return; }
-      sync.db.collection('catalog').doc(x.id).delete().then(() => { cat.items = cat.items.filter(i => i.id!==x.id); if(view==='cat') renderCatalog(); }).catch(() => toast('Não consegui apagar.'));
+      catApaga(x.id).then(() => { cat.items = cat.items.filter(i => i.id!==x.id); if(view==='cat') renderCatalog(); }).catch(() => toast('Não consegui apagar.'));
     }
     return;
   }
@@ -3010,7 +3010,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '243';
+const APP_VER = '244';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3132,7 +3132,7 @@ async function publishLine(key){
     return;
   }
   try{
-    await sync.db.collection('catalog').doc(catId(key)).set({fromUid:sync.user.uid, by, line:items[0].line, lineKey:key, nr:items.length, ns:st.length, data, ts:Date.now()});
+    await catGrava(catId(key), {fromUid:sync.user.uid, by, line:items[0].line, lineKey:key, nr:items.length, ns:st.length, data, ts:Date.now()});
     toast('Linha ' + items[0].line + ' publicada em Linhas (' + items.length + ' trajetos, ' + st.length + ' pontos). Publicar de novo atualiza.', 6000);
   }catch(e){ toast(e.code==='permission-denied' ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'Não consegui publicar (sem internet?).', 6000); }
 }
@@ -3148,7 +3148,47 @@ function askBox(msg, yes, no, danger){
   });
 }
 function sureVia(b, msg, yes, no){ askBox(msg, yes, no, true).then(ok => { if(ok){ b.dataset.sure = '1'; b.click(); } }); }
-let cat = {items:[], q:'', err:'', busy:false, last:null, more:false};
+let cat = {items:[], q:'', err:'', busy:false, n:40, more:false};
+/* cópia do banco de linhas guardada neste aparelho (IndexedDB, porque as linhas são grandes): baixa inteira uma vez e depois só o que mudou.
+   m: s = hora do servidor da última mudança recebida, t = quando baixou tudo, dif = linhas que o banco conta e a lista não traz */
+const catLoja = {m:null, tudo:new Map(), lida:null, vez:null, quando:0};
+const catIdb = () => new Promise((ok, no) => { const r = indexedDB.open('rotas-banco', 1); r.onupgradeneeded = () => { r.result.createObjectStore('l', {keyPath:'id'}); r.result.createObjectStore('m'); }; r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error); });
+function catLe(){ return catLoja.lida = catLoja.lida || (async () => { try{
+  const db = await catIdb(), t = db.transaction(['l','m']), pede = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+  const [l, m] = await Promise.all([pede(t.objectStore('l').getAll()), pede(t.objectStore('m').get('m'))]); db.close(); if(m){ catLoja.m = m; l.forEach(x => catLoja.tudo.set(x.id, x)); } }catch(e){} })(); }
+/* linhas e marca vão juntas na mesma gravação: ou entra tudo, ou nada */
+async function catEscreve(muda, tira, limpa){ try{
+  const db = await catIdb(), t = db.transaction(['l','m'], 'readwrite'), l = t.objectStore('l'); if(limpa) l.clear();
+  muda.forEach(({_d, ...x}) => l.put(x)); tira.forEach(id => l.delete(id)); t.objectStore('m').put(catLoja.m, 'm');
+  await new Promise(ok => { t.oncomplete = ok; t.onerror = t.onabort = ok; }); db.close(); }catch(e){} }
+const catGrava = (id, o) => { catLoja.quando = 0; return sync.db.collection('catalog').doc(id).set({...o, s:firebase.firestore.FieldValue.serverTimestamp()}); };
+const catApaga = id => sync.db.collection('catalog').doc(id).delete().then(() => { catLoja.quando = 0; if(catLoja.tudo.delete(id) && catLoja.m) return catEscreve([], [id]); });
+/* quantas linhas o banco tem: custa uma leitura e mostra se alguma foi apagada. null: não deu para saber */
+async function catConta(){ try{
+  const c = window.FIREBASE_CONFIG, r = await fetch(`https://firestore.googleapis.com/v1/projects/${c.projectId}/databases/(default)/documents:runAggregationQuery?key=${c.apiKey}`, {method:'POST', signal:AbortSignal.timeout(8000), body:JSON.stringify({structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'catalog'}]}, aggregations:[{alias:'n', count:{}}]}})});
+  const n = r.ok ? +(await r.json())[0].result.aggregateFields.n.integerValue : NaN; return Number.isFinite(n) ? n : null; }catch(e){ return null; } }
+/* traz as mudanças do banco. Devolve true se algo mudou; dá erro se não conseguiu falar com ele */
+function catAtualiza(){
+  return catLoja.vez = catLoja.vez || (async () => {
+    await catLe(); const L = catLoja; if(L.m && Date.now() - L.quando < 60000 && L.quando) return false;
+    const col = sync.db.collection('catalog'), prazo = (p, ms) => Promise.race([p, new Promise((_, x) => setTimeout(() => x(new Error('tempo')), ms))]);
+    const pega = async (q, ms) => { const r = await prazo(q.get(), ms); if(r.metadata && r.metadata.fromCache) throw new Error('sem internet'); return r.docs; };
+    const linha = d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, lineKey:o.lineKey, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; };
+    const hora = (ds, m) => ds.reduce((a, d) => { const t = d.data().s; return t && t.toMillis ? Math.max(a, t.toMillis()) : a; }, m);
+    let mudou = false; const idade = L.m ? Date.now() - L.m.t : -1; let tudo = !(idade >= 0 && idade < 7*864e5);
+    if(!tudo){
+      const ds = await pega(col.where('s', '>', firebase.firestore.Timestamp.fromMillis(L.m.s)), 12000), novas = ds.map(linha).filter(x => { const y = L.tudo.get(x.id); return !y || y.ts!==x.ts || y.data!==x.data; });
+      const s = hora(ds, L.m.s); novas.forEach(x => L.tudo.set(x.id, x)); if(novas.length || s!==L.m.s){ L.m = {...L.m, s}; await catEscreve(novas, []); } mudou = novas.length > 0;
+      const n = await catConta(); tudo = n!==null && n!==L.tudo.size + L.m.dif;   /* conta não bate: alguma foi apagada */
+    }
+    if(tudo){
+      const PG = 50, novo = new Map(); let ult = null, s = 0;
+      for(;;){ let q = col.orderBy('ts','desc'); if(ult) q = q.startAfter(ult); const ds = await pega(q.limit(PG), 45000); ds.forEach(d => novo.set(d.id, linha(d))); s = hora(ds, s); if(ds.length < PG) break; ult = ds[ds.length-1]; }
+      const n = await catConta(); L.tudo = novo; L.m = {s, t:Date.now(), dif:n===null ? 0 : n - novo.size}; await catEscreve([...novo.values()], [], true); mudou = true;
+    }
+    L.quando = Date.now(); return mudou;
+  })().finally(() => { catLoja.vez = null; });
+}
 const ICO_EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICO_PLUS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICO_TRASH = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
@@ -3183,8 +3223,8 @@ async function applySuggestion(x){
   const col = sync.db.collection('catalog');
   const snap = await col.where('lineKey','==',x.lineKey).limit(1).get();
   const payload = {line:x.line, lineKey:x.lineKey, nr:x.nr, ns:x.ns, data:x.data, ts:Date.now()};
-  if(!snap.empty){ const d = snap.docs[0]; await col.doc(d.id).set({fromUid:d.data().fromUid, by:d.data().by || x.by, ...payload}); }
-  else await col.doc(catId(x.lineKey)).set({fromUid:sync.user.uid, by:x.by || 'Usuário', ...payload});
+  if(!snap.empty){ const d = snap.docs[0]; await catGrava(d.id, {fromUid:d.data().fromUid, by:d.data().by || x.by, ...payload}); }
+  else await catGrava(catId(x.lineKey), {fromUid:sync.user.uid, by:x.by || 'Usuário', ...payload});
   await sync.db.collection('suggestions').doc(x.id).delete();
 }
 function catRoutesHtml(x){
@@ -3324,11 +3364,15 @@ function vozPerg(msg){
 }
 /* linha que não está em Minhas linhas: procura no banco de dados e devolve a publicação mais nova; {erro} quando não dá */
 async function vozBanco(num){
-  if(!sync.db) return {erro:semBanco()};
   const n = String(num).replace(/^0+(?=\d)/,''), ks = [...new Set([n, n.padStart(2,'0'), n.padStart(3,'0')])];
+  const boas = l => l.filter(x => { const d = catData(x); return d && (d.routes||[]).length; }).sort((a,b) => (b.ts||0) - (a.ts||0)), guardada = () => boas([...catLoja.tudo.values()].filter(x => ks.includes(x.lineKey)));
+  await catLe();
+  if(catLoja.m){ let er = ''; if(!sync.db) er = semBanco(); else try{ await catAtualiza(); }catch(e){ er = catErro(e); }
+    const l = guardada(); return l.length ? {x:l[0]} : {erro:er || 'A linha ' + num + ' não está em Minhas linhas nem no banco de dados.'}; }
+  if(!sync.db) return {erro:semBanco()};
   try{
     const q = await Promise.race([Promise.all(ks.map(k => sync.db.collection('catalog').where('lineKey','==',k).limit(10).get())), new Promise((_, x) => setTimeout(() => x(new Error('tempo')), 10000))]);
-    const xs = q.flatMap(y => y.docs.map(d => ({id:d.id, ...d.data()}))).filter(x => { const d = catData(x); return d && (d.routes||[]).length; }).sort((a,b) => (b.ts||0) - (a.ts||0));
+    const xs = boas(q.flatMap(y => y.docs.map(d => ({id:d.id, ...d.data()}))));
     if(xs.length) return {x:xs[0]}; if(navigator.onLine===false || q.some(y => y.metadata && y.metadata.fromCache)) return {erro:'Não consegui buscar no banco de dados (sem internet?).'};
     return {erro:'A linha ' + num + ' não está em Minhas linhas nem no banco de dados.'};
   }catch(e){ return {erro:/permission-denied|resource-exhausted/.test(e.code) ? catErro(e) : 'Não consegui buscar no banco de dados (sem internet?).'}; }
@@ -3386,35 +3430,33 @@ function vozAbre(preso){
 async function renderCatalog(q, more){
   view='cat'; map.closePopup(); $('#hud').hidden=true; navLayer.clearLayers(); editLayer.clearLayers(); overview.clearLayers(); setArrows([]); drawStopsLayer(); resetStage(); $('#bCompass').hidden=true;
   if(q!==undefined && !more) cat.q = q;
-  if(!more){ cat.last = null; cat.more = false; }
+  cat.n = more ? cat.n + 40 : 40;
   const draw = () => {
+    const cq = $('#cQ'), dig = cq && {v:cq.value, f:document.activeElement===cq};
     sheet.innerHTML = `<div class="stick"><header><h1 class="ttl">${bellHtml()}${LICONS.bus}<span>Linhas</span></h1><div class="hdr-btns"><button id="cBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></div></header>
       <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary ci" id="cGo" aria-label="Buscar linha" title="Buscar linha"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button></div></div>
-      ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` : ''}
+      ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` + (catLoja.m ? '<p class="info">Mostrando as linhas guardadas neste aparelho.</p>' : '') : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x), icon:catIcon(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div><button class="ghost" data-cat="open" aria-expanded="${cat.open===x.id}" aria-label="${cat.open===x.id?'Fechar':'Abrir'} os trajetos da linha ${esc(x.line)}">${cat.open===x.id?'▴':'▾'}</button></div>${cat.open===x.id ? catRoutesHtml(x) : ''}
         <div class="sub cicons"><button class="ghost ci" data-cat="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-cat="get" title="Adicionar linha" aria-label="Adicionar linha">${ICO_PLUS}</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + `<button class="ghost ci del" data-cat="del" title="Apagar" aria-label="Apagar">${ICO_TRASH}</button>` : ''}</div></div>`).join('')}
       ${cat.more && !cat.busy ? '<div class="row" style="margin-top:10px"><button id="cMore">Carregar mais linhas</button></div>' : ''}
       ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada.' + (sync.user ? ' Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar em Linhas</b>.' : '') + '</p>' : ''}`;
+    if(dig && q===undefined){ $('#cQ').value = dig.v; if(dig.f) $('#cQ').focus(); }   /* redesenhar não apaga o que está sendo digitado */
     $('#cBack').onclick = () => renderList();
     const sg = $('#cSug'); if(sg) sg.onclick = renderSuggestions;
     cat.redraw = draw;
     const mb = $('#cMore'); if(mb) mb.onclick = () => renderCatalog(undefined, true);
     const go = () => renderCatalog($('#cQ').value.trim()); $('#cGo').onclick = go; $('#cQ').onkeydown = e => { if(e.key==='Enter') go(); };
   };
-  if(semBanco()){ cat.items=[]; cat.err = semBanco(); draw(); return; }
-  cat.busy = true; cat.err = ''; draw();
-  if(isAdmin()) sync.db.collection('suggestions').limit(50).get().then(q => { sugsN = q.size; if(view==='cat' && cat.redraw && !$('#sBack')) cat.redraw(); }).catch(() => {});
-  try{
-    const col = sync.db.collection('catalog'), key = cat.q.toLowerCase();
-    const PG = 40; let qy = key ? col.where('lineKey','==',key).limit(PG) : col.orderBy('ts','desc').limit(PG);
-    if(more && cat.last) qy = key ? col.where('lineKey','==',key).startAfter(cat.last).limit(PG) : col.orderBy('ts','desc').startAfter(cat.last).limit(PG);
-    const snap = await qy.get();
-    const add = snap.docs.map(d => { const o = d.data(); return {id:d.id, fromUid:o.fromUid, by:o.by, line:o.line, lineKey:o.lineKey, nr:o.nr, ns:o.ns, data:o.data, ts:o.ts}; });
-    cat.items = more ? cat.items.concat(add) : add;
-    cat.items.sort((a,b) => String(a.line).localeCompare(String(b.line), 'pt', {numeric:true, sensitivity:'base'}));
-    cat.last = snap.docs.length ? snap.docs[snap.docs.length-1] : cat.last; cat.more = snap.docs.length >= PG;
-  }catch(e){ cat.items=[]; cat.err = catErro(e); }
-  cat.busy = false; if(view==='cat') draw();
+  const vez = cat.vez = (cat.vez || 0) + 1, minha = () => view==='cat' && cat.vez===vez;
+  const mostra = () => { const key = cat.q.toLowerCase(), l = [...catLoja.tudo.values()].filter(x => !key || x.lineKey===key).sort((a,b) => String(a.line).localeCompare(String(b.line), 'pt', {numeric:true, sensitivity:'base'}));
+    cat.items = l.slice(0, cat.n); cat.more = l.length > cat.n; };
+  cat.err = ''; await catLe(); if(!minha()) return;
+  mostra(); cat.busy = !catLoja.m && !semBanco(); draw(); q = undefined;
+  const falha = t => { cat.err = t; };
+  if(semBanco()){ falha(semBanco()); draw(); return; }
+  if(isAdmin() && !more) sync.db.collection('suggestions').limit(50).get().then(r => { sugsN = r.size; if(minha() && !$('#sBack')) draw(); }).catch(() => {});
+  let mudou = cat.busy; try{ mudou = await catAtualiza() || mudou; }catch(e){ falha(catErro(e)); mudou = true; }
+  if(!minha() || $('#sBack')) return; cat.busy = false; if(mudou){ mostra(); draw(); }
 }
 const routeSig = (r, line) => lineKey({line}) + '|' + (r.type||'') + '|' + String(r.label || r.name || '').trim().toLowerCase();
 function catData(x){ if(x._d===undefined){ try{ x._d = JSON.parse(x.data); }catch(e){ x._d = null; } } return x._d; }

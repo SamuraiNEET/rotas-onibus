@@ -106,6 +106,7 @@
     'Perfil e ajustes':'Perfil y ajustes',
     'Mostrar ou esconder o nome da linha':'Mostrar u ocultar el nombre de la línea',
     'O limite de uso do banco de dados foi atingido. Tente mais tarde.':'Se alcanzó el límite de uso de la base de datos. Intenta más tarde.',
+    'Mostrando as linhas guardadas neste aparelho.':'Mostrando las líneas guardadas en este dispositivo.',
     'Fale e solte para terminar':'Habla y suelta para terminar', 'Um instante…':'Un momento…', 'Nenhuma linha encontrada.':'No se encontró ninguna línea.',
     'O banco de dados ainda pede login. Entre no Perfil para ver as Linhas.':'La base de datos todavía pide iniciar sesión. Entra en el Perfil para ver las Líneas.',
     'Banco de dados indisponível agora (sem internet?).':'Base de datos no disponible ahora (¿sin internet?).', 'Conectando ao banco de dados… Tente de novo em instantes.':'Conectando a la base de datos… Intenta de nuevo en un momento.',
