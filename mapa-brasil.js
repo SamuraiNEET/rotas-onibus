@@ -55,7 +55,7 @@ class Partes {
 }
 
 /* ---------- blocos guardados: na memória (dia e noite usam o mesmo) e no aparelho (lugares já vistos funcionam sem internet) ---------- */
-const MAX_DISCO = 8000;
+const MAX_DISCO = 15000;
 class Blocos {
   constructor(nome, versao, fonte, zmin, ajuste){ this.nome = nome; this.pm = new pmtiles.PMTiles(fonte); this.aj = ajuste && new pmtiles.PMTiles(ajuste);   /* blocos corrigidos depois do envio do mapa: valem no lugar dos do arquivo principal */
     this.mem = new Map(); this.zmin = zmin; this.cache = 'mapa-brasil-' + versao; this.n = 0; }
@@ -66,7 +66,7 @@ class Blocos {
     if(p){ this.mem.delete(k); this.mem.set(k, p); return p; }
     /* sem o sinal de cancelamento: o mesmo pedido pode servir às camadas de dia e de noite */
     p = this.busca(z, x, y); this.mem.set(k, p); p.catch(() => this.mem.delete(k));
-    if(this.mem.size > 96) this.mem.delete(this.mem.keys().next().value);
+    if(this.mem.size > 250) this.mem.delete(this.mem.keys().next().value);
     return p;
   }
   async busca(z, x, y){
