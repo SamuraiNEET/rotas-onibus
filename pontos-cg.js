@@ -5,7 +5,7 @@
    Linhas que param no ponto: ed.linhas[id] vale no lugar das do arquivo ([] = nenhuma); saem no arquivo exportado. Por código: PontosCG.definirLinhas(id, ['061','080']). */
 (() => {
 'use strict';
-const CHAVE = 'pontosCG.v1', ZOOM_MIN = 16, RAD = Math.PI/180, FOLGA = 1;
+const CHAVE = 'pontosCG.v1', ZOOM_MIN = 16, ZOOM_3D = 18, RAD = Math.PI/180, FOLGA = 1;
 let o = null, base = new Map(), pontos = new Map(), camada = null, editando = false, somando = false, desfaz = [], painel = null, barra = null, escondidos = [], relogio = 0, livreEm = null, falhou = false;
 const vazio = () => ({mov:{}, del:[], novos:[], ok:[], linhas:{}, prox:0});
 let ed = vazio();
@@ -38,6 +38,8 @@ function troca(p, l){ poeLinhas(p.id, p.linhas.includes(l) ? p.linhas.filter(x =
 const SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="15" rx="3" fill="#fff"/><rect x="7" y="6" width="10" height="5.5" rx="1" fill="#1565c0"/><circle cx="8.6" cy="15" r="1.3" fill="#1565c0"/><circle cx="15.4" cy="15" r="1.3" fill="#1565c0"/><path d="M7.5 18.5v2M16.5 18.5v2" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
 const podeCorrigir = () => o.view() === 'list' || o.desenhando();   /* Minhas linhas ou desenho de uma linha, que continua aberta por baixo */
 const icPonto = (conf, para) => L.divIcon({className:'pcgm', iconSize:[40,40], iconAnchor:[20,20], html:'<div class="pcg' + (conf ? ' conf' : '') + (para ? ' para' : '') + (editando ? ' ed' : '') + '">' + SVG + '</div>'});
+/* de perto, o abrigo em 3D, desenhado por st3Paint (index.html), virado para a rua e recuado para a calçada; na correção continua o ícone, que mostra as cores */
+const icAbrigo = p => L.divIcon({className:'pcgm', iconSize:[40,40], iconAnchor:[20,20], html:'<div class="pcg">' + SVG + '<div class="bsp" data-id="cg" data-cg="' + p.id + '"' + (p.b === undefined ? '' : ' style="margin:calc(var(--bsz,44px)*' + (.13*Math.sin(p.b*RAD)).toFixed(3) + ') 0 0 calc(var(--bsz,44px)*' + (.13*Math.cos(p.b*RAD)).toFixed(3) + ')"') + '><canvas width="256" height="256"></canvas></div></div>'});
 function atualiza(){
   if(!camada) return; const map = o.map; camada.clearLayers();
   const v = o.view(); if(editando && !podeCorrigir()) return edicao(false);
@@ -46,7 +48,7 @@ function atualiza(){
   const q = map.getBounds().pad(.15), s = q.getSouth(), n = q.getNorth(), w = q.getWest(), e = q.getEast(), lv = daVez(), toque = v === 'list' || editando;
   const vis = []; for(const p of pontos.values()) if(p.lat > s && p.lat < n && p.lng > w && p.lng < e && !(escondidos.length && !editando && escondidos.some(k => metros(k.lat, k.lng, p.lat, p.lng) < 25))) vis.push(p);
   const solto = p => {
-    const m = L.marker([p.lat, p.lng], {icon:icPonto(editando && p.conferir, lv && p.linhas.includes(lv)), interactive:toque, draggable:editando, keyboard:toque, title:nome(p), alt:nome(p), zIndexOffset:300}).addTo(camada);
+    const m = L.marker([p.lat, p.lng], {icon:!editando && map.getZoom() >= ZOOM_3D ? icAbrigo(p) : icPonto(editando && p.conferir, lv && p.linhas.includes(lv)), interactive:toque, draggable:editando, keyboard:toque, title:nome(p), alt:nome(p), zIndexOffset:300}).addTo(camada);
     if(toque) m.on('click', () => abre(p.id));
     if(editando) m.on('dragstart', () => map.closePopup()).on('dragend', () => { const l = m.getLatLng(); solta(p.id, l.lat, l.lng); });
   };
@@ -147,7 +149,7 @@ function exporta(){
 }
 
 /* ---------- ligação com o app ---------- */
-const CSS = `.pcg{width:40px;height:40px;display:grid;place-items:center}.pcg svg{width:24px;height:24px;border-radius:50%;background:#1565c0;border:1.5px solid #fff;box-shadow:0 1px 4px #0007;padding:2px}.pcg.ed svg{width:30px;height:30px}.pcg.conf svg{background:#e65100}.pcg.para svg{background:#1b8a4b}.pcg.para.conf svg{border-color:#ff9d3c;border-width:3px}
+const CSS = `.pcg{width:40px;height:40px;display:grid;place-items:center}.pcg svg{width:24px;height:24px;border-radius:50%;background:#1565c0;border:1.5px solid #fff;box-shadow:0 1px 4px #0007;padding:2px}.pcg .bsp{left:calc(20px - var(--bsz,44px)/2);top:calc(20px - var(--bsz,44px)/2)}.pcg:has(.bsp.rdy) svg{display:none}.pcg.ed svg{width:30px;height:30px}.pcg.conf svg{background:#e65100}.pcg.para svg{background:#1b8a4b}.pcg.para.conf svg{border-color:#ff9d3c;border-width:3px}
 .pcgp{display:flex;flex-direction:column;gap:6px;min-width:170px}.pcgp b{font-size:16px}.pcgp .av{color:var(--accent)}.pcgp .sim{color:var(--ok)}.pcgp .sinfo{white-space:normal;max-width:230px}.pcgp .fichas{display:flex;flex-wrap:wrap;gap:5px;max-width:230px;max-height:140px;overflow:auto}.leaflet-popup-content .pcgp .fichas button{min-height:36px;padding:0 10px;font-size:14px}.pcgp .duo input{flex:1;min-width:0;width:110px;min-height:40px}.pcgp .duo button{flex:none!important}
 #pcgPainel,#pcgBarra{position:fixed;left:10px;right:10px;margin:0 auto;max-width:440px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 26px #000a;font-size:15px}
 #pcgPainel[hidden],#pcgBarra[hidden]{display:none}#pcgPainel{z-index:1200;bottom:calc(12px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}#pcgBarra{z-index:1100;bottom:calc(12px + env(safe-area-inset-bottom))}
@@ -161,7 +163,7 @@ window.PontosCG = {
     try{ const r = await fetch('lib/pontos-cg.json'); if(!r.ok) throw 0; (await r.json()).pontos.forEach(p => base.set(p[0], p)); }catch(e){ falhou = true; pintaPainel(); return; }
     monta(); atualiza(); pintaPainel(); o.pronto();
   },
-  atualiza, mostra, corrigir:() => edicao(true), exportar:exporta, geojson, proximos, calcada,
+  um:id => pontos.get(id), atualiza, mostra, corrigir:() => edicao(true), exportar:exporta, geojson, proximos, calcada,
   get editando(){ return editando; },
   /* pontos já mostrados pela linha aberta: o ponto novo ao lado deles não aparece, para não ficar dobrado */
   esconder(l){ escondidos = l; },

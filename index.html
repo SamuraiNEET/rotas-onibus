@@ -684,7 +684,7 @@ const motorOn = () => !!(motor && motor.ligado);
   c.addEventListener('pointerup', () => { p = null; });
 }
 function motorCria(op){
-  motor = MapaNavegar($('#nav3d'), {centro:.6, semPontos:op.semPontos, aviso:motorQuadro});
+  motor = MapaNavegar($('#nav3d'), {centro:.6, semPontos:op.semPontos, aviso:motorQuadro, ponto3d:st3Motor});
   if(nav){ motorRota(); if(nav.started) setNavView(nav.mode); }
   else if(fg.f3){ fg.f3 = false; resetStage(); free3dOn(); }
 }
@@ -869,7 +869,7 @@ const zvOf = z => { const k = vehKind(), t = VEH_PX[k]; if(t) return document.bo
 function zoomScale(){
   const f = Math.max(.28, Math.min(1, (map.getZoom()-11)/6)), zv = zvOf(vehZoom()), m = $('#map'); m.style.setProperty('--zs', f.toFixed(2)); m.style.setProperty('--zv', zv.toFixed(4));
   const mpp = 156543.03*Math.cos(map.getCenter().lat*Math.PI/180)/Math.pow(2, map.getZoom());   /* metros por pixel */
-  m.style.setProperty('--bsz', Math.max(16, Math.min(250, 6.4/mpp)).toFixed(0) + 'px'); m.style.setProperty('--bop', Math.max(0, Math.min(1, (map.getZoom()-15.5)/1.8)).toFixed(2));
+  m.style.setProperty('--bsz', Math.max(16, Math.min(44, 16 + (map.getZoom()-16)*14), Math.min(250, 6.4/mpp)).toFixed(0) + 'px'); m.style.setProperty('--bop', Math.max(0, Math.min(1, (map.getZoom()-15.5)/1.8)).toFixed(2));
 }
 map.on('zoom', zoomScale); map.on('zoomend', zoomScale); setTimeout(zoomScale, 0);
 let zoomT = 0; map.on('zoomstart', () => { clearTimeout(zoomT); document.body.classList.add('zooming'); }); map.on('zoomend', () => { clearTimeout(zoomT); zoomT = setTimeout(() => document.body.classList.remove('zooming'), 250); });
@@ -2808,9 +2808,7 @@ async function st3Load(){
     root.position.set(-c.x, 0, -c.z); piv.add(root); sc.add(piv); root.traverse(o => { if(o.isMesh){ o.castShadow = true; } });
     /* 2 lâmpadas sob o teto */
     const tx = (() => { const q = document.createElement('canvas'); q.width = q.height = 64; const x = q.getContext('2d'), g = x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'rgba(255,240,200,1)'); g.addColorStop(.25,'rgba(255,214,140,.55)'); g.addColorStop(1,'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0,0,64,64); return new T.CanvasTexture(q); })();
-    /* luminária de teto (modelo) no centro, virada para baixo */
-    const lg = await new Promise((ok, no) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load('models/luz.glb', ok, undefined, no); });
-    const fix = lg.scene, em = []; fix.rotation.y = Math.PI/2; fix.position.set(0, 2.42-.53, -.02); fix.traverse(o => { if(o.isMesh){ o.castShadow = false; em.push(o.material); } }); piv.add(fix);
+    const em = []; root.traverse(o => { if(o.isMesh && o.material.name==='Luz_ponto') em.push(o.material); });   /* vidro da luminária, sob o teto */
     const halo = new T.Sprite(new T.SpriteMaterial({map:tx, blending:T.AdditiveBlending, depthTest:false, depthWrite:false, transparent:true})); halo.scale.set(3.4,1.5,1); halo.position.set(0, 2.1, 0); halo.renderOrder = 20;
     const pool = new T.Mesh(new T.PlaneGeometry(6,3.2), new T.MeshBasicMaterial({map:tx, blending:T.AdditiveBlending, depthTest:false, depthWrite:false, transparent:true})); pool.rotation.x = -Math.PI/2; pool.position.y = .02; pool.renderOrder = 19;
     const pl = new T.PointLight(0xffe0a6, 0, 7, 2); pl.position.set(0, 1.7, 0); piv.add(halo, pool, pl);
@@ -2840,7 +2838,7 @@ function st3Paint(){
   const ref = (typeof me!=='undefined' && me && me.lat!=null) ? [me.lat, me.lng] : (c => [c.lat, c.lng])(map.getCenter());
   els.forEach(el => {
     const r = el.getBoundingClientRect(); if(r.right < -80 || r.left > W+80 || r.bottom < -80 || r.top > H+80) return;
-    const s = stopsLib.find(x => x.id===el.dataset.id); if(!s) return;
+    const s = el.dataset.cg ? PontosCG.um(+el.dataset.cg) : stopsLib.find(x => x.id===el.dataset.id); if(!s) return;
     /* luz só perto de você: apaga além de ~110 m e vai acendendo até ~30 m */
     const d = hav(ref, [s.lat, s.lng]), p = Math.round(Math.max(0, Math.min(1, (110 - d)/80))*5)/5, lamp = base*p;
     el.style.setProperty('--gl', night ? p : 0);
@@ -2849,6 +2847,16 @@ function st3Paint(){
   });
 }
 setInterval(() => { if(!document.hidden) st3Paint(); }, 140);
+/* o mesmo modelo na navegação (mapa-navegar.js). frente: rumo da frente do abrigo em relação ao alto da tela; el: câmera em graus acima do chão; d: metros até o veículo.
+   Desenhar um ângulo novo custa caro: no máximo um a cada 30 ms; enquanto isso vale a imagem anterior (antes) */
+let st3Em = 0;
+function st3Motor(frente, el, d, antes){
+  if(!ST3.ready){ if(!ST3.loading && !(ST3.failed>2)) st3Load(); return null; }
+  const b = document.body.classList, base = b.contains('night') ? 1 : (b.contains('rain') || b.contains('cloudy') ? .35 : 0), lamp = base*Math.round(Math.max(0, Math.min(1, (110 - d)/80))*5)/5;
+  const yaw = (Math.round(frente/4)*4 % 360 + 360) % 360, e = Math.round(el/2)*2, t = performance.now();
+  if(!ST3.cache.has(yaw + '|' + e + '|' + lamp)){ if(antes && t - st3Em < 30) return antes; st3Em = t; }
+  return ST3.render(yaw, e, lamp);
+}
 
 /* balão de legenda: a caixa fica sempre dentro da tela e a seta aponta para o botão */
 function placeBub(anchor, txt){
@@ -2943,7 +2951,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '232';
+const APP_VER = '233';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -2953,7 +2961,7 @@ async function updateApp(){
   location.reload();
 }
 $('#amUp').onclick = updateApp;
-function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Ponto 3D:</span> <a href="https://sketchfab.com/3d-models/standard-bus-stop-32cc4c5f6aa147acabdb173e2d2373fa" target="_blank" rel="noopener">Standard Bus Stop</a>, Pukka Films, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Luminária 3D:</span> <a href="https://sketchfab.com/3d-models/hanging-light-d5c6dac20c40430e9a534f0535f314ff" target="_blank" rel="noopener">Hanging light</a>, Sousinho, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; iconDeBalao = false; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
