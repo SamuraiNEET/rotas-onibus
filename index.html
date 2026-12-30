@@ -538,18 +538,55 @@ function stopAlong(st, g, cum, sel, maxD){
 
 /* ========== dados (salvos só neste aparelho) ========== */
 const KEY='rotas.v1';
-function loadRoutes(){ try{ const r=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
 const sync = {on: !!window.FIREBASE_CONFIG, ready:false, user:null, db:null, err:'', busy:false};
-let known = (() => { try{ return JSON.parse(localStorage.getItem('rotas.sync.known')) || {}; }catch(e){ return {}; } })();
-function knownSave(){ try{ localStorage.setItem('rotas.sync.known', JSON.stringify(known)); return true; }catch(e){ curZera(); return false; } }
-/* até onde este aparelho já recebeu (hora do servidor), para baixar só o que mudou. Sem isto, ou a cada 7 dias, baixa tudo */
-let syncCur = (() => { try{ return JSON.parse(localStorage.getItem('rotas.sync.cur')) || null; }catch(e){ return null; } })();
-function curZera(){ try{ localStorage.removeItem('rotas.sync.cur'); }catch(e){} }
-function curSalva(){ if(!knownSave() || !syncCur) return; try{ localStorage.setItem('rotas.sync.cur', JSON.stringify(syncCur)); }catch(e){ curZera(); } }
+/* Linhas, pontos e controle da sincronização ficam no IndexedDB (centenas de MB); o localStorage só tem 5 MB e enchia.
+   known: o que o banco já tem. syncCur: até onde este aparelho já recebeu (hora do servidor), para baixar só o que mudou; sem ele, ou a cada 7 dias, baixa tudo.
+   Tudo o que mudou junto é gravado numa transação só: ou entra tudo, ou nada. Assim as linhas nunca ficam diferentes do controle. */
+let routes = [], stopsLib = [], known = {}, syncCur = null;
+const SKEY = 'rotas.stops.v1', LOJA_LS = {rotas:KEY, pontos:SKEY, known:'rotas.sync.known', cur:'rotas.sync.cur'};
+const loja = {db:null, pronta:false, perdida:false, suja:new Set(), ida:null, val:{rotas:() => routes, pontos:() => stopsLib, known:() => known, cur:() => syncCur}};
+const lojaAbre = () => new Promise((ok, no) => { setTimeout(() => no(new Error('tempo')), 6000); const r = indexedDB.open('rotas-app', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => no(r.error); });
+const lojaPoe = o => new Promise((ok, no) => { const t = loja.db.transaction('k', 'readwrite'), c = t.objectStore('k'); for(const k in o) c.put(o[k], k); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); });
+const lojaLe = () => new Promise((ok, no) => { const o = {}, t = loja.db.transaction('k'), c = t.objectStore('k'); Object.keys(LOJA_LS).forEach(k => { const q = c.get(k); q.onsuccess = () => { o[k] = q.result; }; }); t.oncomplete = () => ok(o); t.onerror = t.onabort = () => no(t.error); });
+function guarda(...ks){
+  if(!loja.pronta) return; ks.forEach(k => loja.suja.add(k));
+  if(!loja.db){ for(const k of loja.suja) try{ localStorage.setItem(LOJA_LS[k], JSON.stringify(loja.val[k]())); }catch(e){ try{ localStorage.removeItem(LOJA_LS.cur); }catch(x){} if(k==='rotas' || k==='pontos') lojaFalhou(); } loja.suja.clear(); return; }
+  if(!loja.ida) loja.ida = Promise.resolve().then(lojaGrava);
+}
+const lojaFalhou = () => toast('Não consegui salvar neste aparelho. Não feche o app: toque em Salvar backup no Perfil.', 9000);
+async function lojaGrava(){
+  while(loja.suja.size){
+    const ks = [...loja.suja], o = {}; loja.suja.clear(); ks.forEach(k => { o[k] = JSON.stringify(loja.val[k]()); });
+    try{ try{ await lojaPoe(o); }catch(e){ loja.db = await lojaAbre(); await lojaPoe(o); } }   /* o navegador pode ter fechado a conexão: abre de novo uma vez */
+    catch(e){ ks.forEach(k => loja.suja.add(k)); lojaFalhou(); break; }   /* continua marcado: a próxima gravação tenta tudo de novo */
+  }
+  loja.ida = null;
+}
+/* ao abrir: lê tudo e, uma vez, traz o que estava no localStorage. A cópia antiga só sai depois de conferir a nova */
+async function lojaInicia(){
+  const ls = {}; for(const k in LOJA_LS) try{ ls[k] = JSON.parse(localStorage.getItem(LOJA_LS[k])); }catch(e){ ls[k] = null; }
+  const lista = x => Array.isArray(x) ? x : [], obj = x => x && typeof x==='object' ? x : null; let d = null;
+  try{ loja.db = await lojaAbre(); d = await lojaLe(); }catch(e){ loja.db = null; }
+  if(!d || d.rotas===undefined){
+    routes = lista(ls.rotas); stopsLib = lista(ls.pontos); known = obj(ls.known) || {}; syncCur = obj(ls.cur);
+    if(!d && pref.get('loja','0')==='1') loja.perdida = true;
+  } else {
+    routes = lista(JSON.parse(d.rotas)); stopsLib = lista(JSON.parse(d.pontos || '[]')); known = obj(JSON.parse(d.known || 'null')) || {}; syncCur = obj(JSON.parse(d.cur || 'null'));
+    /* uma versão antiga ainda aberta pode ter salvado no lugar antigo: aproveita o que for novo */
+    const foi = k => known[k] && known[k].deleted;
+    lista(ls.rotas).forEach(r => { const n = routes.findIndex(x => x.id===r.id); if(n < 0){ if(!foi('r:'+r.id)) routes.push(r); } else if((r.savedAt||0) > (routes[n].savedAt||0)) routes[n] = r; });
+    lista(ls.pontos).forEach(p => { if(!stopsLib.some(x => x.id===p.id) && !foi('s:'+p.id)) stopsLib.push(p); });
+  }
+  loja.pronta = true;
+  if(loja.db && (!d || d.rotas===undefined || Object.values(ls).some(x => x!==null))){
+    guarda('rotas','pontos','known','cur'); await loja.ida;
+    try{ const v = await lojaLe(); if(v.rotas===JSON.stringify(routes) && v.pontos===JSON.stringify(stopsLib) && v.known===JSON.stringify(known)){ ['known','cur','rotas','pontos'].forEach(k => localStorage.removeItem(LOJA_LS[k])); pref.set('loja','1'); } }catch(e){}
+  }
+}
+const knownSave = () => guarda('known'), curSalva = () => guarda('known','cur'), curZera = () => guarda('cur');
 let pushTimer=null, unsubs=[];
-function writeRoutes(){ try{ localStorage.setItem(KEY, JSON.stringify(routes)); }catch(e){ toast('Não consegui salvar neste navegador.'); } }
+const writeRoutes = () => guarda('rotas');
 function saveRoutes(){ writeRoutes(); syncPush(); }
-let routes = loadRoutes();
 const routeName = (line, type, label) => `${line} · ${label || 'Rota'}`;
 const lineKey = r => String(r.line||'').trim().toLowerCase();
 function migrateRoutes(){
@@ -574,17 +611,13 @@ function migrateRoutes(){
   routes.forEach(r => { const n = routeName(r.line, r.type, r.label); if(r.name!==n){ r.name = n; ch = true; } });
   if(ch) writeRoutes();
 }
-migrateRoutes();
 const pref = {
   get(k,d){ try{ const v=localStorage.getItem('rotas.'+k); return v===null?d:v; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem('rotas.'+k, v); }catch(e){} }
 };
 
 /* ========== biblioteca de pontos de ônibus (vale para todas as linhas) ========== */
-const SKEY='rotas.stops.v1';
-function loadStops(){ try{ const r=JSON.parse(localStorage.getItem(SKEY)); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
-let stopsLib = loadStops();
-function writeStops(){ try{ localStorage.setItem(SKEY, JSON.stringify(stopsLib)); }catch(e){ toast('Não consegui salvar os pontos.'); } }
+const writeStops = () => guarda('pontos');
 function saveStops(){ writeStops(); syncPush(); }
 function bearing(a,b){
   const rad=Math.PI/180, dl=(b[1]-a[1])*rad;
@@ -598,7 +631,6 @@ function nearStop(lat,lng,maxM,b){ return stopsLib.find(s => !s.so && hav([s.lat
 function addToLib(s){ if(s.so ? stopsLib.some(x => x.id===s.id) : nearStop(s.lat,s.lng,12,s.b)) return false; const o={id:s.id||uid(), name:s.name||'Ponto', lat:s.lat, lng:s.lng}; if(s.b!==undefined) o.b=s.b; if(s.rot!==undefined) o.rot=s.rot; if(s.so) o.so=1; stopsLib.push(o); return true; }
 /* tira os pontos só da rota que ninguém mais usa */
 function limpaSo(ids){ const uso = new Set(routes.flatMap(r => Object.keys(r.sel||{}))), n = stopsLib.length, f = new Set(ids); stopsLib = stopsLib.filter(s => !(s.so && f.has(s.id) && !uso.has(s.id))); if(stopsLib.length!==n) saveStops(); }
-if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s => addToLib(s))); saveStops(); pref.set('stopsMig','1'); }
 /* pontos fixos de Campo Grande (cg...): atualiza lat, lng e o sentido "b" nos que já estão na biblioteca. Uma vez por versão do arquivo, em segundo plano; sem internet segue normal e tenta de novo depois. */
 function syncPontosFixos(){
   if(typeof fetch!=='function' || !stopsLib.length) return;
@@ -616,7 +648,6 @@ function syncPontosFixos(){
     pref.set('cgPontos', key);
   }).catch(() => {});
 }
-setTimeout(syncPontosFixos, 1500);
 
 /* ========== mapa ========== */
 const lastView = (() => { try{ return JSON.parse(pref.get('view','null')); }catch(e){ return null; } })();
@@ -1485,7 +1516,8 @@ $('#fileIn').onchange = async ev => {
     const j = JSON.parse(await f.text()); const list = Array.isArray(j) ? j : j.routes;
     if(!Array.isArray(list)) throw 0;
     let n=0;
-    list.forEach(r => { if(r && Array.isArray(r.points) && Array.isArray(r.geometry) && !routes.some(x=>x.id===r.id)){ routes.push(r); n++; } });
+    list.forEach(r => { if(!r || !Array.isArray(r.points) || !Array.isArray(r.geometry)) return; const k = routes.findIndex(x => x.id===r.id);
+      if(k < 0){ routes.push(r); n++; } else if((r.savedAt||0) > (routes[k].savedAt||0)){ routes[k] = r; n++; } });   /* já tenho: vale a que foi salva por último */
     let m=0; (Array.isArray(j.stops) ? j.stops : []).forEach(s => { if(s && typeof s.lat==='number' && typeof s.lng==='number' && addToLib(s)) m++; });
     if(m) saveStops();
     migrateRoutes(); saveRoutes(); renderList(); toast(n||m ? `${n} linha(s) e ${m} ponto(s) importados.` : 'Nada novo para importar.');
@@ -3042,13 +3074,14 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '247';
+const APP_VER = '248';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
     if('serviceWorker' in navigator){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); }
     if(window.caches){ const ks = await caches.keys(); await Promise.all(ks.filter(k => !k.startsWith('mapa-brasil-')).map(k => caches.delete(k)));   /* o mapa guardado fica: versão nova do mapa já troca sozinha */ }
   }catch(e){}
+  try{ await loja.ida; }catch(e){}
   location.reload();
 }
 $('#amUp').onclick = updateApp;
@@ -3794,11 +3827,14 @@ const gEnd = () => { if(!gDrag) return; const d = gDrag; gDrag = null; const st0
 sheet.addEventListener('pointerup', gEnd); sheet.addEventListener('pointercancel', gEnd);
 document.addEventListener('scroll', e => { const t = e.target; if(t === sheet){ sbUpd(true); return; } if(!t || !t.classList || t.scrollHeight <= t.clientHeight + 2 && t.scrollWidth <= t.clientWidth + 2) return; t.classList.add('scr'); clearTimeout(t._scT); t._scT = setTimeout(() => t.classList.remove('scr'), 900); }, true);
 /* ========== início ========== */
-renderList();
+lojaInicia().catch(() => { loja.pronta = true; loja.perdida = true; }).then(() => {
+  migrateRoutes(); if(pref.get('stopsMig','0')!=='1'){ routes.forEach(r => (r.stops||[]).forEach(s => addToLib(s))); saveStops(); pref.set('stopsMig','1'); }
+  if(view==='list') renderList(); if(loja.perdida){ toast('Não consegui abrir suas linhas. Feche o app e abra de novo.', 9000); return; }   /* sem a lista certa, não sincroniza */
+  setTimeout(syncPontosFixos, 1500); syncInit();
+});
 $('#bPerto').onclick = () => { $('#optsPanel').hidden = true; $('#bOpts').classList.remove('on'); PontosCG.mostra(); };
 PontosCG.ligar({map, toast, view:() => view, linha:() => view==='edit' && edit ? edit.line : '', desenhando:() => view==='edit' && !!edit && !edit.picking && !edit.detDraw, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:() => { motorPontosLivre(); if(view==='edit' && edit && edit.mode==='stops') pcgMuda(); }, marcando:() => view==='edit' && !!edit && edit.mode==='stops' && !edit.picking && !edit.detDraw, para:id => pcgPara.has('pcg'+id), marcar:pcgToca});
 map.on('zoomend', () => { if(view==='edit' && edit && edit.mode==='stops') updateInfo(); });
-syncInit();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
 </body>
