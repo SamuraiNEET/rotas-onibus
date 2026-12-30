@@ -90,7 +90,7 @@ button[disabled]{opacity:.45}
 .hdr-btns.h4{gap:5px}.hdr-btns.h4 button.sq{width:42px}.mic svg,#vozBox svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mic svg{width:24px;height:24px}
 #vozBox{position:fixed;inset:0;z-index:1500;background:#0008;display:flex;align-items:flex-end;justify-content:center}#vozBox .vz{width:min(100%,520px);background:var(--panel);border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px #000a;text-align:center}
 #vozBox #vzMic{width:72px;height:72px;border-radius:50%;padding:0;display:grid;place-items:center;margin:0 auto 10px}#vzMic svg{width:34px;height:34px}#vzMic.on{background:#d62828;color:#fff;animation:vzp 1.2s infinite}@keyframes vzp{0%{box-shadow:0 0 0 0 #d6282899}100%{box-shadow:0 0 0 22px #d6282800}}
-#vozBox #vzMsg{margin:0 0 10px;font-size:16px;font-weight:600}#vozBox .vr{display:flex;gap:8px}#vozBox .vr input{flex:1;min-width:0;font-size:17px}#vozBox .vz{max-height:92vh;overflow-y:auto}#vozBox.emnav{background:none}#vozBox.emnav .vz{padding-top:12px}#vozBox.emnav #vzMic{width:56px;height:56px;margin-bottom:6px}
+#vzMic,#bMicN{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#vozBox #vzMsg{margin:0 0 10px;font-size:16px;font-weight:600}#vozBox .vr{display:flex;gap:8px}#vozBox .vr input{flex:1;min-width:0;font-size:17px}#vozBox .vz{max-height:92vh;overflow-y:auto}#vozBox.emnav{background:none}#vozBox.emnav .vz{padding-top:12px}#vozBox.emnav #vzMic{width:56px;height:56px;margin-bottom:6px}
 .catbtn{background:#fff!important;border-bottom:4px solid var(--accent)!important}.catbtn svg{width:22px;height:22px;fill:#0b1b3a}
 .recdot{width:17px;height:17px;border-radius:50%;background:#ff3b4a;display:block}
 #sheet .rrow{justify-content:center;gap:clamp(8px,3vw,14px);flex-wrap:nowrap}#sheet .row.rrow>button{width:clamp(56px,17vw,70px);min-width:0;height:clamp(48px,13vw,56px);min-height:0;padding:0;display:grid;place-items:center;border-radius:13px;flex:none}.rrow svg{width:26px;height:26px}.rrow img{width:44px;display:block;pointer-events:none;-webkit-user-drag:none}#sheet .row.rrow>button.danger{width:auto;padding:0 12px;font-size:12px;font-weight:700;background:#a11d1a}
@@ -147,7 +147,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #fabs{position:absolute;left:10px;right:10px;pointer-events:none;bottom:calc(var(--sheetH,220px) - var(--sy,0px) + 12px);transition:bottom .25s ease;z-index:920;display:flex;flex-direction:row;justify-content:space-between;align-items:flex-end}
 #fabs .fcol{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;pointer-events:auto;max-height:var(--fabMax,none);flex-wrap:wrap-reverse;align-content:flex-start}
 #fabs .fcol:first-child{flex-wrap:wrap}
-@media (hover:hover) and (pointer:fine){#fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) - var(--sy,0px) + 12px)}}
+@media (hover:hover) and (pointer:fine) and (min-width:820px){#fabs{bottom:calc(var(--navFab,var(--sheetH,220px)) - var(--sy,0px) + 12px)}}
 #fabs button{width:44px;height:44px;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.5);display:grid;place-items:center}
 #fabs button.on{background:var(--accent);color:#1a1200}
 #fabs button{position:relative}#bClima:not(.off) svg{stroke:#7ec8ff}#bFarol:not(.off) svg{stroke:#ffe08a}
@@ -243,7 +243,7 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 #hud .stop{font-size:13px;color:#7db4ff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ver{color:var(--muted);font-size:12px;margin:10px 0 0}
 .sync{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-#bLogin{min-height:0;padding:9px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:15px}.ajTop{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 0}#ajGps{font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted)}#ajGps b{color:var(--text)}
+.lg{min-height:0;padding:9px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:15px}.ajTop{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 0}#ajGps{font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted)}#ajGps b{color:var(--text)}
 #sheet{transform:translateY(var(--sy,0px));transition:transform .25s ease,height .25s ease,max-height .25s ease}
 #sheet.dragging{transition:none}#sheet.tight{padding-bottom:calc(8px + env(safe-area-inset-bottom))}#sheet.tight .ver{display:none}
 #sheet,#sheet.scr{scrollbar-width:none}#sheet::-webkit-scrollbar,#sheet.scr::-webkit-scrollbar{width:0;height:0}
@@ -282,9 +282,9 @@ body.night .bsp::before{opacity:calc(.85*var(--gl,0))}
 .termIc span{display:none;position:absolute;left:50%;top:30px;transform:translateX(-50%);white-space:nowrap;font:600 11px/1 system-ui,sans-serif;color:#fff;background:rgba(20,30,50,.85);padding:3px 6px;border-radius:5px}
 .term-names .termIc span{display:block}
 body.m3d.farol .dk{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast(1.5) saturate(.6)}
-#bLogin.av{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:var(--accent)}
-#bLogin.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
-#bLogin[hidden]{display:none}
+.lg.av{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-color:var(--accent)}
+.lg.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+.lg[hidden],body[data-view=nav] #bLogin{display:none}#bLogin{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;box-shadow:0 2px 10px #0006}
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
 #authModal[hidden]{display:none}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
@@ -323,9 +323,9 @@ body.rain1 #wxL{background:#a8dcff;color:#06304f}body.rain2 #wxL{background:#2a6
 .amver{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}.amver a{color:inherit}
 .amh h2{margin:0!important}
 .avb{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--accent);background:var(--panel2)}
-.avb img,#bLogin.av img{width:100%;height:100%;object-fit:cover;display:block}
+.avb img,.lg.av img{width:100%;height:100%;object-fit:cover;display:block}
 .avb svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
-#bLogin.av{overflow:hidden}
+.lg.av{overflow:hidden}
 #authModal h2{margin:0 36px 10px 0;font-size:19px}
 #authModal .x{position:absolute;right:10px;top:10px;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1}
 #amBody .sync{margin:0;padding:0;border:0}
@@ -403,9 +403,10 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 <canvas id="veh3d" aria-hidden="true"></canvas>
 <div id="toast" role="status"></div>
 <div id="authModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="amT"><button class="x ghost" id="amX" aria-label="Fechar">×</button><div class="amh"><button type="button" id="amUp" class="upb" aria-label="Atualizar o app" title="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.4L4 8.5"/><path d="M4 3.5v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.4L20 15.5"/><path d="M20 20.5v-5h-5"/></svg></button><h2 id="amT">Login</h2><div class="lg"><button type="button" id="amLang" class="lgb" aria-haspopup="listbox" aria-expanded="false"></button><div id="amLangMenu" class="lgm" role="listbox" hidden></div></div><button type="button" id="amAv" class="avb" hidden aria-label="Foto do perfil" title="Trocar foto"></button><input type="file" id="amFile" accept="image/*" hidden></div><div id="amBody"></div></div></div>
+<button id="bLogin" class="lg" type="button" hidden>Login</button>
 <div id="viaNome" hidden></div><div id="viaEntra" hidden><span></span></div>
 <div id="fabs"><div class="fcol">
-  <button id="bMicN" hidden aria-label="Comando de voz" title="Comando de voz"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg></button>
+  <button id="bMicN" hidden aria-label="Comando de voz"><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg></button>
   <button id="bAdj" aria-label="Perfil e ajustes" title="Perfil e ajustes"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <div id="optsPanel" hidden>
   <button id="bStops" class="pill" aria-label="Mostrar ou ocultar pontos de ônibus"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="3"/><path d="M4 10h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/></svg><span>Pontos de ônibus</span></button>
@@ -1358,14 +1359,14 @@ function renderList(){
         ${simBtn()}
         <button class="ghost" data-lact="open" aria-expanded="${open}" aria-label="${open?'Fechar':'Abrir'} os trajetos da linha ${esc(g.name)}">${open?'▴':'▾'}</button>
       </div>
-      ${open ? `<div class="vars">${variantsHtml(g)}<div class="frow"><button class="ghost ci" data-lact="add" aria-label="Adicionar trajeto" title="Adicionar trajeto">${ICO_PLUS}</button><button class="ci del" data-lact="delline" aria-label="Excluir a linha inteira" title="Excluir a linha inteira">${ICO_TRASH}</button><button class="ghost" data-lact="pub">${isAdmin() ? 'Publicar em Linhas' : 'Sugerir atualização'}</button></div></div>` : ''}
+      ${open ? `<div class="vars">${variantsHtml(g)}<div class="frow"><button class="ghost ci" data-lact="add" aria-label="Adicionar trajeto" title="Adicionar trajeto">${ICO_PLUS}</button><button class="ci del" data-lact="delline" aria-label="Excluir a linha inteira" title="Excluir a linha inteira">${ICO_TRASH}</button>${sync.user ? `<button class="ghost" data-lact="pub">${isAdmin() ? 'Publicar em Linhas' : 'Sugerir atualização'}</button>` : ''}</div></div>` : ''}
     </div>`; }).join('');
   sheet.innerHTML = `
-    <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns h4"><button id="bMic" class="sq mic" aria-label="Comando de voz" title="Comando de voz">${ICO_MIC}</button><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button></div></header></div>
+    <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns h4"><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bMic" class="sq mic" aria-label="Comando de voz" title="Comando de voz">${ICO_MIC}</button></div></header></div>
     ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
     <p class="ver">Versão ${APP_VER}</p>`;
   $('#bNew').onclick = () => startEdit(null);
-  $('#bMic').onclick = vozAbre; $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
+  $('#bMic').onclick = () => vozAbre(); $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
   bindBell(); refreshBell();
 }
 sheet.addEventListener('click', e => {
@@ -2260,7 +2261,9 @@ function renderNav(){
     } else recenter();
     navBtns();
   };
-  $('#nStop').onclick = () => stopNav(false); $('#bMicN').onclick = vozAbre;
+  $('#nStop').onclick = () => stopNav(false); { const b = $('#bMicN'); let ts = 0, foi = false;   /* toque abre; segurar já fala, e solta para atender */
+    b.onpointerdown = e => { if(e.button) return; foi = false; clearTimeout(ts); ts = setTimeout(() => { foi = true; vozAbre(true); }, 300); }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(ts);
+    b.oncontextmenu = e => e.preventDefault(); b.onclick = () => { if(foi){ foi = false; return; } vozAbre(); }; }
   $('#nSwap').onclick = () => { const o = comboOther(nav); if(o) startNav(o, true, nav.combo); };
 }
 function setHud(arrow, dist, what, street){
@@ -2717,9 +2720,10 @@ function syncHtml(){
     <input type="password" id="sPass" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" aria-label="Senha">
     <div class="row"><button class="primary" id="sIn">Entrar</button><button id="sNew">Criar conta</button></div><div class="foot"><button class="ghost" id="sForgot">Esqueci a senha</button></div></div>`;
 }
-function updLogin(){ const b=$('#bLogin'); if(!b) return; b.hidden = !sync.on; b.classList.toggle('av', !!sync.user);
+/* fora da navegação o perfil fica no canto; navegando, dentro do balão ">" */
+function updLogin(){ for(const b of [$('#bLogin'), $('#ajLogin')]){ if(!b) continue; b.hidden = !sync.on; b.classList.toggle('av', !!sync.user);
   if(sync.user){ b.innerHTML = avHtml(); b.setAttribute('aria-label','Perfil'); b.title='Perfil'; }
-  else { b.textContent = 'Login'; b.removeAttribute('aria-label'); b.title=''; } }
+  else { b.textContent = 'Login'; b.removeAttribute('aria-label'); b.title=''; } } }
 function laneVal(){ const v = pref.get('lane','3'); return v==='5' ? '3' : v; }
 function laneBtns(){
   const k = vehKind(), c = vehColor(), d = vehColor2();
@@ -2728,7 +2732,7 @@ function laneBtns(){
   return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><b class="ln"></b>${ar}<b class="ln"></b></button>`).join('');
 }
 function ajusteHtml(){
-  return `<div class="ajTop"><span id="ajGps"></span><button id="bLogin" type="button" hidden></button></div><div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
+  return `<div class="ajTop"><span id="ajGps"></span>${nav ? '<button id="ajLogin" class="lg" type="button" hidden></button>' : ''}</div><div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
     <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button>
     <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><label for="aZoom">Zoom</label><input id="aZoom" type="range" min="17.5" max="22" step="0.1"><output id="oZoom"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div>`;
 }
@@ -2944,7 +2948,7 @@ document.addEventListener('keydown', e => { if(e.key==='Escape') ajFecha(); });
 function gpsTxt(){ const g = $('#ajGps'); if(g) g.innerHTML = 'GPS <b>' + (me && me.acc!=null ? '±' + Math.round(me.acc) + ' m' : '--') + '</b>'; }
 function bindAjuste(onIcon){
   const oi = $('#oIcon'); if(oi) oi.onclick = onIcon;
-  gpsTxt(); updLogin(); $('#bLogin').onclick = () => { ajFecha(); openAuth(); };
+  gpsTxt(); updLogin(); { const l = $('#ajLogin'); if(l) l.onclick = () => { ajFecha(); openAuth(); }; }
   { const R = $('#aReta'), C = $('#aCurva'), ver = a => { R.value = a.reta; C.value = a.curva; $('#oReta').textContent = a.reta + '°'; $('#oCurva').textContent = a.curva + '°'; };
     R.oninput = () => ver(MapaNavegar.angulos({reta:R.value, curva:C.value})); C.oninput = () => ver(MapaNavegar.angulos({reta:Math.min(R.value, C.value), curva:C.value})); $('#aRec').onclick = () => ver(MapaNavegar.angulos({})); ver(MapaNavegar.angulos()); }
   { const Z = $('#aZoom'); if(Z){ if(!nav) Z.min = 10; const z0 = Math.max(+Z.min, Math.min(22, (nav && nav.userZoom) || map.getZoom() || 19)); Z.value = z0; $('#oZoom').textContent = (+Z.value).toFixed(1);
@@ -2990,7 +2994,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '237';
+const APP_VER = '238';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3002,7 +3006,7 @@ async function updateApp(){
 $('#amUp').onclick = updateApp;
 function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Ponto 3D:</span> <a href="https://sketchfab.com/3d-models/standard-bus-stop-32cc4c5f6aa147acabdb173e2d2373fa" target="_blank" rel="noopener">Standard Bus Stop</a>, Pukka Films, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Luminária 3D:</span> <a href="https://sketchfab.com/3d-models/hanging-light-d5c6dac20c40430e9a534f0535f314ff" target="_blank" rel="noopener">Hanging light</a>, Sousinho, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; iconDeBalao = false; }
-$('#amX').onclick = closeAuth;
+$('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && !$('#authModal').hidden) closeAuth(); });
 function bindSync(){
@@ -3088,6 +3092,9 @@ function renderIcon(){
   $('#iBack').onclick = renderList;
   bindIconPicker(sheet, renderIcon);
 }
+/* ler o banco de linhas e trazer para o aparelho não pede conta. Publicar, sugerir e apagar pedem */
+const catErro = e => e && e.code==='resource-exhausted' ? 'O limite de uso do banco de dados foi atingido. Tente mais tarde.' : e && e.code==='permission-denied' ? (sync.user ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'O banco de dados ainda pede login. Entre no Perfil para ver as Linhas.') : 'Não consegui carregar (sem internet?).';
+const semBanco = () => sync.db ? '' : !sync.on || sync.ready ? 'Banco de dados indisponível agora (sem internet?).' : 'Conectando ao banco de dados… Tente de novo em instantes.';
 function needLogin(){ if(sync.user && sync.db) return false; toast('Entre na sincronização (no fim da lista) para usar as Linhas compartilhadas.', 4500); return true; }
 function stopsOf(items){
   const ids = new Set(); items.forEach(r => Object.keys(r.sel||{}).forEach(k => ids.add(k)));
@@ -3277,39 +3284,47 @@ function vozFaz(c){
 /* pergunta falada, com resposta por voz ("sim" ou "não") ou por toque */
 let vozEsc = false;
 const vozSN = t => { t = vozNorm(t); return /\b(nao|no|errad\w*|incorret\w*|incorrect\w*|cancel\w*|negativo)\b/.test(t) ? false : /\b(sim|si|isso|cert[oa]|corret\w*|correct\w*|pode|ok|quero|quiero|claro|positivo|confirm\w*)\b/.test(t) ? true : null; };
+/* tira do que foi ouvido as palavras que o próprio app está lendo, para ele não responder a si mesmo */
+function vozSemEco(t, lido){ const e = vozNorm(lido).split(/[^a-z0-9]+/); return vozNorm(t).split(/[^a-z0-9]+/).filter(w => { const i = e.indexOf(w); if(i < 0) return true; e.splice(i, 1); return false; }).join(' '); }
 function vozPerg(msg){
-  const R = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, vivo = true, vez = 0, tm = 0;
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, vivo = true, vez = 0, tm = 0, tq = 0, lendo = false;
+  /* o que é lido não leva "não" nem "correto": assim essas respostas valem já durante a leitura */
+  const lido = tr(msg).replace('não está em','ainda falta em').replace('no está en','falta en').replace('Está correto?','É essa?').replace('¿Es correcto?','¿Es esa?').replace(/\bT\. /g,'Terminal ').replace(/\n/g,'. ');
   const pr = askBox(msg, 'Sim', 'Não'), o = document.body.lastElementChild, dica = document.createElement('small'); dica.style.cssText = 'display:block;margin-top:12px;color:var(--muted);min-height:18px'; o.querySelector('.ask').append(dica);
   const solta = () => { vozEsc = false; dica.textContent = ''; if(rec){ const r = rec; rec = null; r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(e){} } };
+  const responde = v => { clearTimeout(tq); const b = o.querySelector(`button[data-a="${v ? 1 : 0}"]`); solta(); if(b) b.click(); };
   const ouve = () => {
-    clearTimeout(tm); if(!vivo || rec || !R || vez++ >= 3) return; const r = rec = new R(); r.lang = i18n.tag; r.maxAlternatives = 4; let pare = false;
-    r.onresult = e => { const x = e.results[e.results.length-1]; if(!x.isFinal) return; const v = [...x].map(a => vozSN(a.transcript)).find(q => q!==null); if(v===undefined) return; const b = o.querySelector(`button[data-a="${v ? 1 : 0}"]`); solta(); if(b) b.click(); };
+    if(!vivo || rec || !R || (!lendo && vez++ >= 3)) return; const r = rec = new R(), eco = lendo; r.lang = i18n.tag; r.interimResults = true; r.maxAlternatives = 4; let pare = false;
+    r.onresult = e => { const x = e.results[e.results.length-1], v = [...x].map(a => vozSN(eco ? vozSemEco(a.transcript, lido) : a.transcript)).find(q => q!==null); clearTimeout(tq); if(v===undefined) return;
+      if(x.isFinal) responde(v); else tq = setTimeout(() => { if(vivo) responde(v); }, 450); };   /* resposta ainda aberta: espera um instante, porque pode virar outra coisa */
     r.onerror = e => { if(!/no-speech|aborted/.test(e.error)) pare = true; };
-    r.onend = () => { solta(); if(!pare) ouve(); };
+    r.onend = () => { solta(); if(!pare) setTimeout(ouve, lendo ? 250 : 0); };
     try{ r.start(); vozEsc = true; dica.textContent = tr('Diga sim ou não'); }catch(e){ solta(); }
   };
-  if(voiceOn && 'speechSynthesis' in window) try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(tr(msg).replace(/\bT\. /g,'Terminal ').replace(/\n/g,'. ')); u.lang = i18n.vozTag; u.onend = ouve; u.onerror = () => ouve(); tm = setTimeout(ouve, 12000); speechSynthesis.speak(u); }catch(e){ ouve(); }
-  else ouve();
-  return pr.then(v => { vivo = false; clearTimeout(tm); solta(); try{ speechSynthesis.cancel(); }catch(e){} return v; });
+  const leu = () => { if(!lendo) return; clearTimeout(tm); lendo = false; ouve(); };
+  if(voiceOn && 'speechSynthesis' in window) try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(lido); u.lang = i18n.vozTag; u.onend = u.onerror = leu; lendo = true; tm = setTimeout(leu, 15000); speechSynthesis.speak(u); }catch(e){ lendo = false; }
+  ouve();
+  return pr.then(v => { vivo = false; clearTimeout(tm); clearTimeout(tq); solta(); try{ speechSynthesis.cancel(); }catch(e){} return v; });
 }
 /* linha que não está em Minhas linhas: procura no banco de dados e devolve a publicação mais nova; {erro} quando não dá */
 async function vozBanco(num){
-  if(!(sync.user && sync.db)) return {erro:'Entre no Perfil para buscar linhas no banco de dados.'};
+  if(!sync.db) return {erro:semBanco()};
   const n = String(num).replace(/^0+(?=\d)/,''), ks = [...new Set([n, n.padStart(2,'0'), n.padStart(3,'0')])];
   try{
     const q = await Promise.race([Promise.all(ks.map(k => sync.db.collection('catalog').where('lineKey','==',k).limit(10).get())), new Promise((_, x) => setTimeout(() => x(new Error('tempo')), 10000))]);
     const xs = q.flatMap(y => y.docs.map(d => ({id:d.id, ...d.data()}))).filter(x => { const d = catData(x); return d && (d.routes||[]).length; }).sort((a,b) => (b.ts||0) - (a.ts||0));
     if(xs.length) return {x:xs[0]}; if(navigator.onLine===false || q.some(y => y.metadata && y.metadata.fromCache)) return {erro:'Não consegui buscar no banco de dados (sem internet?).'};
     return {erro:'A linha ' + num + ' não está em Minhas linhas nem no banco de dados.'};
-  }catch(e){ return {erro:'Não consegui buscar no banco de dados (sem internet?).'}; }
+  }catch(e){ return {erro:/permission-denied|resource-exhausted/.test(e.code) ? catErro(e) : 'Não consegui buscar no banco de dados (sem internet?).'}; }
 }
-function vozAbre(){
+/* preso: veio de segurar o microfone da navegação; ouve até soltar */
+function vozAbre(preso){
   if($('#vozBox')) return; const o = document.createElement('div'); o.id = 'vozBox'; const em = !!nav; o.classList.toggle('emnav', em); o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-label','Comando de voz');
   o.innerHTML = `<div class="vz"><button id="vzMic" aria-label="Falar">${ICO_MIC}</button><p id="vzMsg" aria-live="polite"></p>
     <div class="vr"><input type="text" id="vzTxt" placeholder="Comando" autocomplete="off" enterkeyhint="go" aria-label="Comando"><button class="primary" id="vzOk">OK</button></div></div>`;
   document.body.appendChild(o);
-  const msg = t => { $('#vzMsg').textContent = tr(t); }, inp = $('#vzTxt'), mic = $('#vzMic'); let rec = null, fim = false;
-  const para = () => { mic.classList.remove('on'); if(rec){ const r = rec; rec = null; r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(e){} } };
+  const msg = t => { $('#vzMsg').textContent = tr(t); }, inp = $('#vzTxt'), mic = $('#vzMic'); let rec = null, fim = false, segura = false, acum = '', ult = '';
+  const para = () => { segura = false; acum = ult = ''; mic.classList.remove('on'); if(rec){ const r = rec; rec = null; r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(e){} } };
   const fecha = () => { fim = true; para(); o.remove(); document.removeEventListener('keydown', esc_); };
   const esc_ = e => { if(e.key==='Escape') fecha(); }; document.addEventListener('keydown', esc_);
   const faz = t => { const c = vozEntende(t); para();
@@ -3322,23 +3337,34 @@ function vozAbre(){
   const SEM = 'Este navegador não reconhece voz. Toque no campo e fale pelo microfone do teclado.';
   const ouve = () => {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition; if(!R){ teclado(SEM); return; }
-    para(); try{ speechSynthesis.cancel(); }catch(e){}
+    { const s = segura, a = acum; para(); segura = s; acum = a; } try{ speechSynthesis.cancel(); }catch(e){}
     const r = rec = new R(); r.lang = i18n.tag; r.interimResults = true; r.maxAlternatives = 4; let ok = false;
-    r.onresult = e => { const x = e.results[e.results.length-1]; inp.value = x[0].transcript; if(!x.isFinal) return; ok = true;
+    r.onresult = e => { const x = e.results[e.results.length-1]; const junta = t => (acum + ' ' + t).trim(); ult = inp.value = junta(x[0].transcript); if(!x.isFinal) return;
+      if(segura){ acum = ult; return; }   /* ainda segurando: junta e continua ouvindo */
+      ok = true;
       /* entre as leituras possíveis, fica com a primeira que é um comando válido */
-      const alt = [...x].map(a => a.transcript), bom = alt.find(a => { const c = vozEntende(a); return c && c.act!=='falta'; }) || alt[0]; inp.value = bom; faz(bom); };
-    r.onerror = e => { if(rec!==r) return; ok = true;
+      const alt = [...x].map(a => junta(a.transcript)), bom = alt.find(a => { const c = vozEntende(a); return c && c.act!=='falta'; }) || alt[0]; inp.value = bom; faz(bom); };
+    r.onerror = e => { if(rec!==r) return; if(segura && e.error==='no-speech') return; ok = true;
       if(e.error==='not-allowed') teclado('Microfone sem permissão. Libere nas configurações do navegador ou fale pelo microfone do teclado.');
-      else if(e.error==='no-speech' || e.error==='aborted'){ para(); msg('Não ouvi nada. Toque no microfone e fale.'); }
+      else if(e.error==='no-speech' || e.error==='aborted'){ para(); msg('Não ouvi nada. Toque ou segure o microfone e fale.'); }
       else if(e.error==='audio-capture') teclado('Não achei o microfone.');
       else teclado(navigator.onLine===false ? 'O comando de voz precisa de internet.' : SEM); };
-    r.onend = () => { if(rec!==r) return; para(); if(!ok && !fim) msg('Não ouvi nada. Toque no microfone e fale.'); };
-    try{ r.start(); mic.classList.add('on'); msg('Pode falar…'); }catch(e){ teclado(SEM); }
+    r.onend = () => { if(rec!==r) return; if(segura && !ok && !fim){ rec = null; setTimeout(() => { if(segura && !rec && !fim) ouve(); }, 120); return; }
+      const t = ult; para(); if(!ok && !fim && t){ faz(t); return; } if(!ok && !fim) msg('Não ouvi nada. Toque ou segure o microfone e fale.'); };
+    try{ r.start(); mic.classList.add('on'); msg(segura ? 'Fale e solte para terminar' : 'Pode falar…'); }catch(e){ teclado(SEM); }
   };
-  mic.onclick = () => { if(rec){ para(); msg('Toque no microfone e fale.'); } else ouve(); };
+  /* toque: liga e desliga. Segurar: ouve enquanto o dedo está no botão e atende ao soltar */
+  const segurou = () => { segura = true; if(rec) msg('Fale e solte para terminar'); else ouve(); };
+  const soltou = () => { if(!segura) return; segura = false; if(rec){ msg('Um instante…'); try{ rec.stop(); }catch(e){} } else if(acum){ const t = acum; faz(t); } else msg('Não ouvi nada. Toque ou segure o microfone e fale.'); };
+  let ja = false, ts = 0;
+  mic.onpointerdown = e => { if(e.button) return; try{ mic.setPointerCapture(e.pointerId); }catch(x){} ja = !!rec; if(!rec) ouve(); clearTimeout(ts); ts = setTimeout(segurou, 300); };
+  mic.onpointerup = () => { clearTimeout(ts); if(segura) soltou(); else if(ja){ para(); msg('Toque ou segure o microfone e fale.'); } };
+  mic.onpointercancel = () => { clearTimeout(ts); soltou(); }; mic.oncontextmenu = e => e.preventDefault();
+  mic.onclick = e => { if(e.detail) return; if(rec){ para(); msg('Toque ou segure o microfone e fale.'); } else ouve(); };   /* só teclado: o dedo já foi tratado acima */
   $('#vzOk').onclick = () => { if(inp.value.trim()) faz(inp.value); }; inp.onkeydown = e => { if(e.key==='Enter' && inp.value.trim()){ e.preventDefault(); faz(inp.value); } };
-  inp.addEventListener('pointerdown', () => { if(rec){ para(); msg('Toque no microfone e fale.'); } });
+  inp.addEventListener('pointerdown', () => { if(rec){ para(); msg('Toque ou segure o microfone e fale.'); } });
   o.addEventListener('click', e => { if(e.target===o) fecha(); });
+  if(preso){ segura = true; const f = () => { removeEventListener('pointerup', f, true); removeEventListener('pointercancel', f, true); if(!fim) soltou(); }; addEventListener('pointerup', f, true); addEventListener('pointercancel', f, true); }
   ouve();
 }
 async function renderCatalog(q, more){
@@ -3352,14 +3378,14 @@ async function renderCatalog(q, more){
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x), icon:catIcon(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div><button class="ghost" data-cat="open" aria-expanded="${cat.open===x.id}" aria-label="${cat.open===x.id?'Fechar':'Abrir'} os trajetos da linha ${esc(x.line)}">${cat.open===x.id?'▴':'▾'}</button></div>${cat.open===x.id ? catRoutesHtml(x) : ''}
         <div class="sub cicons"><button class="ghost ci" data-cat="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-cat="get" title="Adicionar linha" aria-label="Adicionar linha">${ICO_PLUS}</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + `<button class="ghost ci del" data-cat="del" title="Apagar" aria-label="Apagar">${ICO_TRASH}</button>` : ''}</div></div>`).join('')}
       ${cat.more && !cat.busy ? '<div class="row" style="margin-top:10px"><button id="cMore">Carregar mais linhas</button></div>' : ''}
-      ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar em Linhas</b>.</p>' : ''}`;
+      ${!cat.busy && !cat.err && !cat.items.length ? '<p class="empty">Nenhuma linha encontrada.' + (sync.user ? ' Para publicar a sua, abra a linha em Minhas linhas e toque em <b>Publicar em Linhas</b>.' : '') + '</p>' : ''}`;
     $('#cBack').onclick = () => renderList();
     const sg = $('#cSug'); if(sg) sg.onclick = renderSuggestions;
     cat.redraw = draw;
     const mb = $('#cMore'); if(mb) mb.onclick = () => renderCatalog(undefined, true);
     const go = () => renderCatalog($('#cQ').value.trim()); $('#cGo').onclick = go; $('#cQ').onkeydown = e => { if(e.key==='Enter') go(); };
   };
-  if(needLogin()){ cat.items=[]; cat.err='Entre na sincronização para ver as Linhas.'; draw(); return; }
+  if(semBanco()){ cat.items=[]; cat.err = semBanco(); draw(); return; }
   cat.busy = true; cat.err = ''; draw();
   if(isAdmin()) sync.db.collection('suggestions').limit(50).get().then(q => { sugsN = q.size; if(view==='cat' && cat.redraw && !$('#sBack')) cat.redraw(); }).catch(() => {});
   try{
@@ -3371,7 +3397,7 @@ async function renderCatalog(q, more){
     cat.items = more ? cat.items.concat(add) : add;
     cat.items.sort((a,b) => String(a.line).localeCompare(String(b.line), 'pt', {numeric:true, sensitivity:'base'}));
     cat.last = snap.docs.length ? snap.docs[snap.docs.length-1] : cat.last; cat.more = snap.docs.length >= PG;
-  }catch(e){ cat.items=[]; cat.err = e.code==='permission-denied' ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'Não consegui carregar (sem internet?).'; }
+  }catch(e){ cat.items=[]; cat.err = catErro(e); }
   cat.busy = false; if(view==='cat') draw();
 }
 const routeSig = (r, line) => lineKey({line}) + '|' + (r.type||'') + '|' + String(r.label || r.name || '').trim().toLowerCase();

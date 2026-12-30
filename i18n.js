@@ -105,8 +105,12 @@
     'Diga sim ou não':'Di sí o no', 'Procurando no banco de dados…':'Buscando en la base de datos…', 'Entre no Perfil para buscar linhas no banco de dados.':'Entra en el Perfil para buscar líneas en la base de datos.', 'Não consegui buscar no banco de dados (sem internet?).':'No pude buscar en la base de datos (¿sin internet?).', 'Continuando na rota atual.':'Continuando en la ruta actual.', 'Escolha as rotas e toque em Iniciar.':'Elige las rutas y toca Iniciar.',
     'Perfil e ajustes':'Perfil y ajustes',
     'Mostrar ou esconder o nome da linha':'Mostrar u ocultar el nombre de la línea',
+    'O limite de uso do banco de dados foi atingido. Tente mais tarde.':'Se alcanzó el límite de uso de la base de datos. Intenta más tarde.',
+    'Fale e solte para terminar':'Habla y suelta para terminar', 'Um instante…':'Un momento…', 'Nenhuma linha encontrada.':'No se encontró ninguna línea.',
+    'O banco de dados ainda pede login. Entre no Perfil para ver as Linhas.':'La base de datos todavía pide iniciar sesión. Entra en el Perfil para ver las Líneas.',
+    'Banco de dados indisponível agora (sem internet?).':'Base de datos no disponible ahora (¿sin internet?).', 'Conectando ao banco de dados… Tente de novo em instantes.':'Conectando a la base de datos… Intenta de nuevo en un momento.',
     'Restante':'Restante', 'Comando de voz':'Comando de voz', 'Comando':'Comando', 'Falar':'Hablar', 'Pode falar…':'Puedes hablar…', 'Não entendi. Tente de novo.':'No entendí. Intenta de nuevo.',
-    'Não ouvi nada. Toque no microfone e fale.':'No oí nada. Toca el micrófono y habla.', 'Toque no microfone e fale.':'Toca el micrófono y habla.', 'Não achei o microfone.':'No encontré el micrófono.', 'O comando de voz precisa de internet.':'El comando de voz necesita internet.',
+    'Não ouvi nada. Toque ou segure o microfone e fale.':'No oí nada. Toca o mantén presionado el micrófono y habla.', 'Toque ou segure o microfone e fale.':'Toca o mantén presionado el micrófono y habla.', 'Não achei o microfone.':'No encontré el micrófono.', 'O comando de voz precisa de internet.':'El comando de voz necesita internet.',
     'Este navegador não reconhece voz. Toque no campo e fale pelo microfone do teclado.':'Este navegador no reconoce la voz. Toca el campo y habla con el micrófono del teclado.',
     'Microfone sem permissão. Libere nas configurações do navegador ou fale pelo microfone do teclado.':'Micrófono sin permiso. Habilítalo en la configuración del navegador o habla con el micrófono del teclado.',
 

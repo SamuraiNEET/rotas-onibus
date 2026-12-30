@@ -8,7 +8,7 @@ Regras do Firestore (dentro de `match /databases/{database}/documents`); troque 
 
 ```
 match /catalog/{id} {
-  allow read: if request.auth != null;
+  allow read: if true;   // qualquer um vê e traz linhas, mesmo sem conta
   // só o desenvolvedor publica e atualiza; qualquer um pode ler e o dono pode apagar o que já publicou
   allow create: if request.auth != null && request.auth.token.email == 'SEU_EMAIL'
     && request.resource.data.fromUid == request.auth.uid && id.matches(request.auth.uid + '_.*');
