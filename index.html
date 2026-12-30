@@ -540,7 +540,11 @@ const KEY='rotas.v1';
 function loadRoutes(){ try{ const r=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
 const sync = {on: !!window.FIREBASE_CONFIG, ready:false, user:null, db:null, err:'', busy:false};
 let known = (() => { try{ return JSON.parse(localStorage.getItem('rotas.sync.known')) || {}; }catch(e){ return {}; } })();
-function knownSave(){ try{ localStorage.setItem('rotas.sync.known', JSON.stringify(known)); }catch(e){} }
+function knownSave(){ try{ localStorage.setItem('rotas.sync.known', JSON.stringify(known)); return true; }catch(e){ curZera(); return false; } }
+/* até onde este aparelho já recebeu (hora do servidor), para baixar só o que mudou. Sem isto, ou a cada 7 dias, baixa tudo */
+let syncCur = (() => { try{ return JSON.parse(localStorage.getItem('rotas.sync.cur')) || null; }catch(e){ return null; } })();
+function curZera(){ try{ localStorage.removeItem('rotas.sync.cur'); }catch(e){} }
+function curSalva(){ if(!knownSave() || !syncCur) return; try{ localStorage.setItem('rotas.sync.cur', JSON.stringify(syncCur)); }catch(e){ curZera(); } }
 let pushTimer=null, unsubs=[];
 function writeRoutes(){ try{ localStorage.setItem(KEY, JSON.stringify(routes)); }catch(e){ toast('Não consegui salvar neste navegador.'); } }
 function saveRoutes(){ writeRoutes(); syncPush(); }
@@ -2994,7 +2998,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '238';
+const APP_VER = '239';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3031,7 +3035,7 @@ function bindSync(){
       catch(e){ toast(e && e.code==='auth/requires-recent-login' ? 'Saia, entre de novo e tente outra vez.' : authMsg(e), 5000); }
     };
   });
-  a('#sOut', async () => { try{ await firebase.auth().signOut(); known = {}; knownSave(); toast('Saiu da sincronização. Seus dados continuam neste aparelho.'); closeAuth(); }catch(e){} });
+  a('#sOut', async () => { try{ await firebase.auth().signOut(); known = {}; knownSave(); syncCur = null; curZera(); toast('Saiu da sincronização. Seus dados continuam neste aparelho.'); closeAuth(); }catch(e){} });
 }
 async function changeEmail(newEmail, pass){
   const u = firebase.auth().currentUser; if(!u) throw {code:'auth/no-user'};
@@ -3434,12 +3438,30 @@ function seeCatalog(x, only){
 function stopListen(){ unsubs.forEach(f => { try{ f(); }catch(e){} }); unsubs = []; }
 function startListen(){
   stopListen();
-  const base = sync.db.collection('users').doc(sync.user.uid);
-  const onErr = e => { sync.err = 'Erro ao sincronizar (' + (e.code || '') + ').'; if(view==='list') renderList(); };
-  unsubs.push(base.collection('routes').onSnapshot(s => { applyRemote('r', s); syncPush(); }, onErr));
+  const uid_ = sync.user.uid, base = sync.db.collection('users').doc(uid_), SEMANA = 7*864e5;
+  const onErr = e => { sync.err = e.code==='resource-exhausted' ? 'O limite de uso do banco de dados foi atingido. Tente mais tarde.' : 'Erro ao sincronizar (' + (e.code || '') + ').'; if(view==='list') renderList(); };
+  if(!syncCur || syncCur.uid!==uid_ || !Object.keys(known).length) syncCur = {uid:uid_};
+  /* cada gravação leva a hora do servidor em "s": pede só o que veio depois do último recebido. A lista inteira, uma vez por semana:
+     pega o que foi gravado por uma versão antiga do app, que não marca a hora */
+  const escuta = (kind, nome) => {
+    const col = base.collection(nome), c = syncCur, f = 'f'+kind, idade = Date.now() - (c[f] || 0), tudo = !(idade >= 0 && idade < SEMANA);
+    let sai = () => {}, trocou = false;
+    const larga = () => sai(); unsubs.push(larga);
+    sai = (tudo ? col : col.where('s', '>', firebase.firestore.Timestamp.fromMillis(c[kind] || 0))).onSnapshot(snap => {
+      if(trocou) return;
+      applyRemote(kind, snap);
+      if(!snap.metadata.fromCache){
+        let m = c[kind] || 0; const antes = m;
+        snap.docChanges().forEach(ch => { const t = ch.doc.metadata.hasPendingWrites ? null : ch.doc.data().s; if(t && t.toMillis) m = Math.max(m, t.toMillis()); });
+        c[kind] = m; if(tudo) c[f] = Date.now();
+        if(tudo || m!==antes) curSalva();
+        if(tudo){ trocou = true; sai(); unsubs = unsubs.filter(x => x!==larga); escuta(kind, nome); }   /* já tem tudo: daqui em diante, só as mudanças */
+      }
+      syncPush();
+    }, onErr);
+  };
+  escuta('r', 'routes'); escuta('s', 'stops');
   unsubs.push(base.collection('profile').doc('me').onSnapshot(pullProfile, () => {}));
-  unsubs.push(base.collection('stops').onSnapshot(s => { applyRemote('s', s); syncPush(); }, onErr));
-
 }
 function syncPush(){ if(!sync.user) return; clearTimeout(pushTimer); pushTimer = setTimeout(doPush, 600); }
 async function doPush(){
@@ -3447,18 +3469,18 @@ async function doPush(){
   if(sync.busy){ syncPush(); return; }
   sync.busy = true;
   try{
-    const base = sync.db.collection('users').doc(sync.user.uid), jobs = [], seen = new Set();
+    const base = sync.db.collection('users').doc(sync.user.uid), jobs = [], seen = new Set(), agora = firebase.firestore.FieldValue.serverTimestamp();
     const put = (kind, item) => {
       const k = kind + ':' + item.id, str = JSON.stringify(item); seen.add(k);
       if(known[k] && !known[k].deleted && known[k].str===str) return;
       const u = Date.now();
-      jobs.push(base.collection(kind==='r' ? 'routes' : 'stops').doc(item.id).set({data:str, u, deleted:false}).then(() => { known[k] = {str, u}; }));
+      jobs.push(base.collection(kind==='r' ? 'routes' : 'stops').doc(item.id).set({data:str, u, deleted:false, s:agora}).then(() => { known[k] = {str, u}; }));
     };
     routes.forEach(r => put('r', r)); stopsLib.forEach(s => put('s', s));
     Object.keys(known).forEach(k => {
       if(seen.has(k) || known[k].deleted) return;
       const u = Date.now();
-      jobs.push(base.collection(k[0]==='r' ? 'routes' : 'stops').doc(k.slice(2)).set({data:'', u, deleted:true}).then(() => { known[k] = {deleted:true, u}; }));
+      jobs.push(base.collection(k[0]==='r' ? 'routes' : 'stops').doc(k.slice(2)).set({data:'', u, deleted:true, s:agora}).then(() => { known[k] = {deleted:true, u}; }));
     });
     await Promise.all(jobs); knownSave();
     if(sync.err){ sync.err=''; if(view==='list') renderList(); }
