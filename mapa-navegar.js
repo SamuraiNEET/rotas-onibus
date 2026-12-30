@@ -111,7 +111,7 @@ window.MapaNavegar = function(canvas, op){
     /* curvas de verdade: mudança de rumo num trecho curto */
     const cur = []; const dif = i => h[Math.min(n-1, i+14)] - h[Math.max(0, i-14)];
     for(let i = 5; i < n-5; i++){ const g = Math.abs(dif(i)); if(g < 26) continue; let melhor = i; while(i < n-5 && Math.abs(dif(i)) >= 26 && Math.sign(dif(i)) === Math.sign(dif(melhor))){ if(Math.abs(dif(i)) > Math.abs(dif(melhor))) melhor = i; i++; } const a = Math.max(0, melhor-22), b = Math.min(n-1, melhor+22); cur.push({d:melhor, g:h[b]-h[a]}); }
-    ro = {x, y, n, h, hc:gauss(h, 9), curvas:curvas(cur), ev:[], via:new Array(Math.ceil(n/10)+1), eixo:new Array(Math.ceil(n/10)+1), faltaNome:0, fx:new Float64Array(n), fy:new Float64Array(n), fm:new Float64Array(n), fc:new Float64Array(n)}; mao(0, n-1); desl.x = desl.y = 0; desl.novo = true;
+    ro = {x, y, n, h, hc:gauss(h, 9), curvas:curvas(cur), ev:[], via:new Array(Math.ceil(n/10)+1), eixo:new Array(Math.ceil(n/10)+1), faltaNome:0, fx:new Float64Array(n), fy:new Float64Array(n), fm:new Float64Array(n), fc:new Float64Array(n), mx:new Float64Array(n), my:new Float64Array(n), lx:new Float64Array(n), ly:new Float64Array(n)}; mao(0, n-1); desl.x = desl.y = 0; desl.novo = true;
     ro.ev = ro.curvas; versao++; pos.solto = null; cam.fora = 0; prontos(); pos.d = 0; pos.v = 0; pos.tem = false; cam.x = x[0]; cam.y = y[0]; cam.rumo = ro.hc[0]; cam.ang = angulo(0);
   }
   /* pontos, controles e desvios que a página manda junto com a rota */
@@ -145,6 +145,8 @@ window.MapaNavegar = function(canvas, op){
   }
   const giro = (a, b) => ((b-a)%360+540)%360 - 180, rumoDe = (a, b) => Math.atan2(b[0]-a[0], b[1]-a[1])/RAD;
   /* rotatórias e bifurcações: aparecem comparando a rota com as ruas em volta */
+  /* rodovia: pelo nome (BR, MS, Rodovia, Anel) ou pelo tipo, desde que não seja avenida ou rua da cidade */
+  const rodovia = e => /\b(BR|MS)[- ]?\d{3}\b|\brodovia\b|\banel rodovi/i.test(e.n || '') || (e.tp === 'auto' || e.tp === 'trunk') && !/^(avenida|av\.?|rua|r\.|travessa|alameda)\s/i.test(e.n || '');
   function topologia(){ if(ro.livre) return;
     const cel = new Map(), C = 24, ck = (x, y) => Math.floor(x/C) + ',' + Math.floor(y/C); for(let i = 0; i < ro.n; i += 4){ const k = ck(ro.x[i], ro.y[i]); if(!cel.has(k)) cel.set(k, []); cel.get(k).push(i); }
     /* índices da rota perto de um ponto; uma rota pode passar duas vezes pelo mesmo lugar */
@@ -173,7 +175,7 @@ window.MapaNavegar = function(canvas, op){
         const v = new Set(); for(const p of a){ const nb = nos.get(chave(p)); if(!nb) continue; if(!saidas(nb).some(x => x[0].tp !== 'serv' && !a.some(q => q === x[0].ls[x[1]+x[2]] || chave(q) === chave(x[0].ls[x[1]+x[2]])))) continue; const i = perto(p, 7).find(i => i > de+5 && i <= ate+9); if(i !== undefined) v.add(Math.round(i/7)); }
         novos.push({tipo:'rotatoria', de, ate, g:giro(ro.h[Math.max(0, de-22)], ro.h[Math.min(ro.n-1, ate+22)]), f:1, saida:Math.max(1, v.size)}); }
     }
-    for(const n of nos.values()){ const sd = saidas(n); if(sd.length < 2) continue;
+    for(const n of nos.values()){ const sd = saidas(n); if(sd.length < 2 || !sd.some(x => rodovia(x[0]))) continue;   /* "na bifurcação" só em rodovia: na cidade atrapalha */
       for(const i of perto(n.p, 6)){ if(i < 14 || i > ro.n-24 || novos.some(e => e.tipo === 'rotatoria' && i > e.de-28 && i < e.ate+28)) continue; const ent = ro.h[i-12], sai = rumoDe([ro.x[i], ro.y[i]], [ro.x[i+20], ro.y[i+20]]);
         const ops = sd.map(([e, j, s]) => { let q = 0, k = j; while(k+s >= 0 && k+s < e.ls.length && q < 20){ q += Math.hypot(e.ls[k+s][0]-e.ls[k][0], e.ls[k+s][1]-e.ls[k][1]); k += s; } return {tp:e.tp, r:rumoDe(e.ls[j], e.ls[k])}; }); ops.sort((a, b) => Math.abs(giro(sai, a.r)) - Math.abs(giro(sai, b.r)));
         const meu = ops[0]; if(Math.abs(giro(sai, meu.r)) > 22) continue; const outra = ops.slice(1).find(o => { const rel = Math.abs(giro(ent, o.r)), ab = Math.abs(giro(meu.r, o.r)); return o.tp !== 'serv' && rel < 38 && ab > 7 && ab < 48 && !(Math.abs(giro(ent, meu.r)) < 10 && ORDEM.indexOf(o.tp) < ORDEM.indexOf(meu.tp)-1); });
@@ -197,11 +199,13 @@ window.MapaNavegar = function(canvas, op){
   /* nome da rua em cada trecho da rota */
   /* a faixa do trajeto ocupa do meio da rua até perto do meio-fio direito. ro.eixo guarda, a cada 10 m, onde fica o meio da rua (c, metros à direita do traçado) e a meia largura dela (m) */
   const desl = {x:0, y:0, novo:true}, FOLGA = .35;
+  /* traçado da posição escolhida: direita (padrão), meio da rua (0) ou esquerda (negativo). A linha e o veículo usam o mesmo */
+  const FX = () => !ro.mx || op.faixa === undefined || op.faixa > 0 ? ro.fx : op.faixa < 0 ? ro.lx : ro.mx, FY = () => !ro.my || op.faixa === undefined || op.faixa > 0 ? ro.fy : op.faixa < 0 ? ro.ly : ro.my;
   function mao(i0, i1){
-    const n = ro.n, a = Math.max(0, i0-10), b = Math.min(n-1, i1+10), px = [], py = [], K = ro.eixo;
+    const n = ro.n, a = Math.max(0, i0-10), b = Math.min(n-1, i1+10), px = [[], [], []], py = [[], [], []], K = ro.eixo;
     for(let i = a; i <= b; i++){ const q = i/10; let c = 0, m = 0, t = 0; for(let k = Math.max(0, Math.floor(q)-4); k <= Math.min(K.length-1, Math.floor(q)+5); k++){ const e = K[k]; if(!e) continue; const g = Math.exp(-(k-q)*(k-q)/2.6); c += e.c*g; m += e.m*g; t += g; } if(t > 0){ c /= t; m /= t; } else { c = 0; m = 4; }
-      const w = Math.max(1.6, m-FOLGA), h = ro.h[i]*RAD, d = c + w/2; ro.fc[i] = c; ro.fm[i] = w/2; px.push(ro.x[i]+Math.cos(h)*d); py.push(ro.y[i]-Math.sin(h)*d); }
-    const sx = gauss(px, 2.6), sy = gauss(py, 2.6); for(let i = i0 === 0 ? 0 : a+8; i <= (b === n-1 ? b : b-8); i++){ ro.fx[i] = sx[i-a]; ro.fy[i] = sy[i-a]; }
+      const w = Math.max(1.6, m-FOLGA), h = ro.h[i]*RAD, ch = Math.cos(h), sh = Math.sin(h); ro.fc[i] = c; ro.fm[i] = w/2; for(let q = 0; q < 3; q++){ const d = c + (1-q)*w/2; px[q].push(ro.x[i]+ch*d); py[q].push(ro.y[i]-sh*d); } }
+    [[ro.fx, ro.fy], [ro.mx, ro.my], [ro.lx, ro.ly]].forEach(([ax, ay], q) => { const sx = gauss(px[q], 2.6), sy = gauss(py[q], 2.6); for(let i = i0 === 0 ? 0 : a+8; i <= (b === n-1 ? b : b-8); i++){ ax[i] = sx[i-a]; ay[i] = sy[i-a]; } });
   }
   function nomeia(max){
     if(!ro || ro.livre) return; const fim = ro.via.length; let k0 = 1e9, k1 = -1;
@@ -276,7 +280,7 @@ window.MapaNavegar = function(canvas, op){
     const f = cam.fora, so = pos.solto; veic.x = em(ro.x, pos.d); veic.y = em(ro.y, pos.d); veic.h = em(ro.h, pos.d); let alvo = em(ro.hc, pos.d+5);
     if(f > 0){ veic.x += (so.x-veic.x)*f; veic.y += (so.y-veic.y)*f; veic.h += giro(veic.h, so.h)*f; alvo += giro(alvo, so.h)*f; }
     /* o veículo anda no meio da faixa; faixa 0: no meio da rua, faixa negativa: do lado esquerdo */
-    { let dx, dy; if(op.faixa === undefined || op.faixa > 0){ dx = em(ro.fx, pos.d) - em(ro.x, pos.d); dy = em(ro.fy, pos.d) - em(ro.y, pos.d); } else { const k = em(ro.fc, pos.d) - (op.faixa < 0 ? em(ro.fm, pos.d) : 0), a = em(ro.h, pos.d)*RAD; dx = Math.cos(a)*k; dy = -Math.sin(a)*k; }
+    { const dx = em(FX(), pos.d) - em(ro.x, pos.d), dy = em(FY(), pos.d) - em(ro.y, pos.d);
       const k = desl.novo ? 1 : 1-Math.exp(-dt*5); desl.novo = false; desl.x += (dx-desl.x)*k; desl.y += (dy-desl.y)*k; veic.x += desl.x*(1-f); veic.y += desl.y*(1-f); }
     cam.x = veic.x; cam.y = veic.y; cam.ang += (((f > 0 ? rampa(dt) : 0)*f + angulo(pos.d)*(1-f)) - cam.ang)*Math.min(1, dt*3); cam.rumo += (cam.norte ? giro(cam.rumo, 0) : giro(cam.rumo, alvo))*Math.min(1, dt*5);
     quadro();
@@ -313,7 +317,7 @@ window.MapaNavegar = function(canvas, op){
     const q = [[-.5,-.16],[.08,-.16],[.08,-.5],[.5,0],[.08,.5],[.08,.16],[-.5,.16]], p = new Float32Array(14); q.forEach(([a, b], i) => { p[2*i] = x + ux*a*L - uy*b*l; p[2*i+1] = y + uy*a*L + ux*b*l; }); chao(p);
   }
   function fitaRota(a, b, meia){   /* pedaço da rota entre as distâncias a e b */
-    const L = [], R = []; const poe = d => { const x = em(ro.fx, d), y = em(ro.fy, d), h = em(ro.h, d)*RAD, m = meia(d), s = Math.sin(h)*m, c = Math.cos(h)*m; L.push(x-c, y+s); R.push(x+c, y-s); };
+    const L = [], R = []; const poe = d => { const x = em(FX(), d), y = em(FY(), d), h = em(ro.h, d)*RAD, m = meia(d), s = Math.sin(h)*m, c = Math.cos(h)*m; L.push(x-c, y+s); R.push(x+c, y-s); };
     poe(a); for(let i = Math.ceil(a+.01); i < b; i += (i - pos.d < 130 ? 1 : 4 - i%4)) poe(i); poe(b);
     const p = new Float32Array(L.length*2); p.set(L); for(let i = 0; i < R.length; i += 2){ p[L.length+i] = R[R.length-2-i]; p[L.length+i+1] = R[R.length-1-i]; } chao(p);
   }
@@ -355,7 +359,8 @@ window.MapaNavegar = function(canvas, op){
     const pr = {ponto:0, terminal:0, rua:1, semaforo:2, local:3}, ocup = []; lista.sort((a, b) => pr[a.tipo]-pr[b.tipo] || a.p[3]-b.p[3]);
     /* nome da via atual: preso à rota, sempre à mesma distância à frente */
     const nv = ro.livre ? frente.via : viaEm(pos.d+12); if(nv && nv !== nomeVia){ nomeAnt = nomeVia; nomeVia = nv; trocaNome = 0; } trocaNome = Math.min(1, trocaNome + dt*2.5);
-    let pn = null; if(nomeVia && (cam.fora < .5 || ro.livre)){ const df = Math.max(op.nomeAFrente, 95/S/co*.8), a = veic.h*RAD, q = ro.livre ? proj(veic.x+Math.sin(a)*df, veic.y+Math.cos(a)*df) : proj(em(ro.fx, pos.d+df), em(ro.fy, pos.d+df)); if(q){ const im = placa(nomeVia, true), w = im.w/2; pn = [lim(q[0], w+6, W-w-6), q[1]]; ocup.push([pn[0]-w, pn[1]-im.h, pn[0]+w, pn[1]]); } }
+    let pn = null; if(op.nomeFora) ocup.push(...op.nomeFora);   /* a página escreve o nome da via e o da próxima: aqui só se reserva o lugar deles [[x0, y0, x1, y1], ...] */
+    else if(nomeVia && (cam.fora < .5 || ro.livre)){ const df = Math.max(op.nomeAFrente, 95/S/co*.8), a = veic.h*RAD, q = ro.livre ? proj(veic.x+Math.sin(a)*df, veic.y+Math.cos(a)*df) : proj(em(FX(), pos.d+df), em(FY(), pos.d+df)); if(q){ const im = placa(nomeVia, true), w = im.w/2; pn = [lim(q[0], w+6, W-w-6), q[1]]; ocup.push([pn[0]-w, pn[1]-im.h, pn[0]+w, pn[1]]); } }
     ocup.push([CX-34, CY-40, CX+34, CY+34]);
     const bate = (b, f) => ocup.some(o => o[0] < b[2]-f && o[2] > b[0]+f && o[1] < b[3]-f && o[3] > b[1]+f);
     for(const m of lista){
@@ -398,9 +403,9 @@ window.MapaNavegar = function(canvas, op){
     if(pos.d - ini > 1){ ctx.beginPath(); fitaRota(ini, pos.d, d => larg(d)*.9); pinta(c[3], .8); }
     ctx.beginPath(); fitaRota(pos.d, fim, d => larg(d) + borda); pinta(c[1]); ctx.beginPath(); fitaRota(pos.d, fim, larg); pinta(c[0]);
     const pas = S > 9 ? 12 : S > 4.5 ? 24 : 48, prox = ro.ev.find(q => q.ate > pos.d-4); ctx.beginPath();
-    for(let q = Math.ceil((pos.d+30/S)/pas)*pas; q < Math.min(fim, pos.d+1500/S); q += pas){ if(prox && q > prox.de-24 && q < prox.ate+24) continue; const x = em(ro.fx, q), y = em(ro.fy, q), h = em(ro.h, q)*RAD, ux = Math.sin(h), uy = Math.cos(h), z = larg(q)*.6, p = []; for(const [a, b] of [[-.7,-1],[-.15,-1],[.75,0],[-.15,1],[-.7,1],[.2,0]]) p.push(x+ux*a*z*1.5-uy*b*z, y+uy*a*z*1.5+ux*b*z); chao(p); } pinta(c[2], .75);
-    if(prox && prox.de - pos.d < 220){ const a = Math.max(pos.d, prox.de-17), b = Math.min(ro.n-2, prox.ate+15), h = em(ro.h, b)*RAD, x = em(ro.fx, b), y = em(ro.fy, b), m = larg(b), al = suave((220-(prox.de-pos.d))/70)*suave((b-pos.d)/14); if(b > a+2){ ctx.beginPath(); fitaRota(a, b, d => larg(d)*.38); const u = Math.sin(h), v = Math.cos(h); chao([x-v*m*.95, y+u*m*.95, x+u*m*1.9, y+v*m*1.9, x+v*m*.95, y-u*m*.95]); pinta(c[2], al); } }
-    if(ro.n-pos.d < LONGE){ const p = proj(ro.fx[ro.n-1], ro.fy[ro.n-1]); if(p){ const r = 13*lim(.4+p[2]*.7, .5, 1.2); ctx.beginPath(); ctx.arc(p[0], p[1]-r*1.9, r, .75*Math.PI-.3, .25*Math.PI+.3); ctx.lineTo(p[0], p[1]); ctx.closePath(); pinta('#d93025'); ctx.beginPath(); ctx.arc(p[0], p[1]-r*1.9, r*.4, 0, 7); pinta('#fff'); } }
+    for(let q = Math.ceil((pos.d+30/S)/pas)*pas; q < Math.min(fim, pos.d+1500/S); q += pas){ if(prox && q > prox.de-24 && q < prox.ate+24) continue; const x = em(FX(), q), y = em(FY(), q), h = em(ro.h, q)*RAD, ux = Math.sin(h), uy = Math.cos(h), z = larg(q)*.6, p = []; for(const [a, b] of [[-.7,-1],[-.15,-1],[.75,0],[-.15,1],[-.7,1],[.2,0]]) p.push(x+ux*a*z*1.5-uy*b*z, y+uy*a*z*1.5+ux*b*z); chao(p); } pinta(c[2], .75);
+    if(prox && prox.de - pos.d < 220){ const a = Math.max(pos.d, prox.de-17), b = Math.min(ro.n-2, prox.ate+15), h = em(ro.h, b)*RAD, x = em(FX(), b), y = em(FY(), b), m = larg(b), al = suave((220-(prox.de-pos.d))/70)*suave((b-pos.d)/14); if(b > a+2){ ctx.beginPath(); fitaRota(a, b, d => larg(d)*.38); const u = Math.sin(h), v = Math.cos(h); chao([x-v*m*.95, y+u*m*.95, x+u*m*1.9, y+v*m*1.9, x+v*m*.95, y-u*m*.95]); pinta(c[2], al); } }
+    if(ro.n-pos.d < LONGE){ const p = proj(FX()[ro.n-1], FY()[ro.n-1]); if(p){ const r = 13*lim(.4+p[2]*.7, .5, 1.2); ctx.beginPath(); ctx.arc(p[0], p[1]-r*1.9, r, .75*Math.PI-.3, .25*Math.PI+.3); ctx.lineTo(p[0], p[1]); ctx.closePath(); pinta('#d93025'); ctx.beginPath(); ctx.arc(p[0], p[1]-r*1.9, r*.4, 0, 7); pinta('#fff'); } }
     }
     /* o fundo da cena clareia de leve, só para dar profundidade */
     const cc = mist(NEVOA.dia, NEVOA.noite), g = ctx.createLinearGradient(0, 0, 0, H*.2); g.addColorStop(0, cc + 'b0'); g.addColorStop(1, cc + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H*.2);
@@ -423,7 +428,9 @@ window.MapaNavegar = function(canvas, op){
     const custo = performance.now()-t0; est.quadros++; est.soma += custo; est.pior = Math.max(est.pior, custo); est.media = (est.media || 8)*.97 + bruto*.03; if(est.quadros > 90 && est.media > 24 && dprMax > 1.3 && bruto < 200){ dprMax = Math.max(1.25, dprMax*.8); est.media = 12; est.quadros = 0; refaz(); }
     if(op.aviso) op.aviso(estado());
   }
-  function estado(){ const p = ro.ev.find(c => c.ate > pos.d-3); return {d:pos.d, total:ro.n-1, vel:pos.v, zoom:cam.z, ang:cam.ang, via:viaEm(pos.d+12), nome:nomeXY, curva:p ? {tipo:p.tipo, em:Math.max(0, p.de-pos.d), dentro:pos.d > p.de, sai:Math.max(0, p.ate-pos.d), giro:p.g, saida:p.saida, via:viaEm(Math.min(ro.n-1, p.ate+35))} : null, eventos:ro.ev, versao, fora:cam.fora, tela:{x:CX, y:CY, giro:veic.h-cam.rumo, px:S, lente:F}, x:cam.x, y:cam.y, rumo:cam.rumo, est}; }
+  /* a rua em que se vai entrar: na próxima manobra em que o nome muda, com o lugar da esquina na tela */
+  function entrada(){ if(!ro || ro.livre || cam.fora >= .5) return null; const at = viaEm(pos.d+12); for(const e of ro.ev){ if(e.ate < pos.d+2) continue; if(e.de - pos.d > 400) return null; const v = viaEm(Math.min(ro.n-1, e.ate+35)); if(!v || v === at || v === 'Rotatória') continue; const d = e.tipo === 'rotatoria' ? e.ate : (e.de+e.ate)/2, q = proj(em(FX(), d), em(FY(), d)); return q && {via:v, em:Math.max(0, d-pos.d), x:q[0], y:q[1]}; } return null; }
+  function estado(){ const p = ro.ev.find(c => c.ate > pos.d-3); return {d:pos.d, total:ro.n-1, vel:pos.v, zoom:cam.z, ang:cam.ang, via:viaEm(pos.d+12), nome:nomeXY, entrada:entrada(), curva:p ? {tipo:p.tipo, em:Math.max(0, p.de-pos.d), dentro:pos.d > p.de, sai:Math.max(0, p.ate-pos.d), giro:p.g, saida:p.saida, via:viaEm(Math.min(ro.n-1, p.ate+35))} : null, eventos:ro.ev, versao, fora:cam.fora, tela:{x:CX, y:CY, giro:veic.h-cam.rumo, px:S, lente:F}, x:cam.x, y:cam.y, rumo:cam.rumo, est}; }
 
   /* gestos: pinça, roda do mouse e dois toques */
   const dedos = new Map(); let base = null; const abertura = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
