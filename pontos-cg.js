@@ -5,7 +5,7 @@
    Linhas que param no ponto: ed.linhas[id] vale no lugar das do arquivo ([] = nenhuma); saem no arquivo exportado. Por código: PontosCG.definirLinhas(id, ['061','080']). */
 (() => {
 'use strict';
-const CHAVE = 'pontosCG.v1', ZOOM_MIN = 16, ZOOM_3D = 18, RAD = Math.PI/180, FOLGA = 1;
+const CHAVE = 'pontosCG.v1', ZOOM_MIN = 16, ZOOM_3D = 18, RAD = Math.PI/180, ESTREITA = 6;   /* rua com menos de 6 m: o ponto fica em cima do meio-fio; nas outras, 1 m para fora */
 let o = null, base = new Map(), pontos = new Map(), camada = null, editando = false, somando = false, desfaz = [], painel = null, barra = null, escondidos = [], relogio = 0, livreEm = null, falhou = false;
 const vazio = () => ({mov:{}, del:[], novos:[], ok:[], linhas:{}, prox:0});
 let ed = vazio();
@@ -73,24 +73,31 @@ function abre(id){
 }
 
 /* ---------- calçada: 1 m para fora do meio-fio, à direita do sentido (mesma regra de pontos_cg.py) ---------- */
-async function calcada(lat, lng){
+async function ruas(lat, lng){
   const I = window.MapaBrasil && MapaBrasil.interno; if(!I) return null;
   const n = 2**14, fx = (lng+180)/360*n, fy = (1 - Math.asinh(Math.tan(lat*RAD))/Math.PI)/2*n, m = 40075016.7*Math.cos(lat*RAD)/n, bl = [];
   const f = 60/m; for(let x = Math.floor(fx-f); x <= Math.floor(fx+f); x++) for(let y = Math.floor(fy-f); y <= Math.floor(fy+f); y++) bl.push([x, y]);
   const ds = await Promise.all(bl.map(([x, y]) => I.visoes('base').tileCache.get({z:14, x, y}))), vias = [];   /* metros a partir do ponto; y para baixo */
   ds.forEach((d, i) => { for(const r of d.get('ruas') || []){ const tp = I.TIPO[r.props.k]; if(!tp || r.props.a) continue; const h = I.LARGURA[tp]*(r.props.l === 1 ? .65 : r.props.l === 2 ? .7 : 1)/2;
-    for(const g of r.geom){ const ls = g.map(p => [(bl[i][0] + p.x/512 - fx)*m, (bl[i][1] + p.y/512 - fy)*m]); if(ls.some((p, j) => j && Math.min(ls[j-1][0], p[0]) < 70 && Math.max(ls[j-1][0], p[0]) > -70 && Math.min(ls[j-1][1], p[1]) < 70 && Math.max(ls[j-1][1], p[1]) > -70)) vias.push({ls, h, o:r.props.o || 0, serv:tp === 'serv'}); } } });
-  const perto = (v, x, y) => { let r = null, ac = 0; for(let j = 1; j < v.ls.length; j++){ const a = v.ls[j-1], ux = v.ls[j][0]-a[0], uy = v.ls[j][1]-a[1], C = Math.hypot(ux, uy); if(C < .01) continue; const t = Math.max(0, Math.min(1, ((x-a[0])*ux + (y-a[1])*uy)/(C*C))), px = a[0]+ux*t, py = a[1]+uy*t, d = Math.hypot(px-x, py-y); if(!r || d < r.d) r = {d, x:px, y:py, dx:ux/C, dy:uy/C, em:ac + C*t}; ac += C; } return r; };
+    for(const g of r.geom){ const ls = g.map(p => [(bl[i][0] + p.x/512 - fx)*m, (bl[i][1] + p.y/512 - fy)*m]); if(ls.some((p, j) => j && Math.min(ls[j-1][0], p[0]) < 70 && Math.max(ls[j-1][0], p[0]) > -70 && Math.min(ls[j-1][1], p[1]) < 70 && Math.max(ls[j-1][1], p[1]) > -70)) vias.push({ls, h, f:h*2 < ESTREITA ? 0 : 1, o:r.props.o || 0, serv:tp === 'serv'}); } } });
+  return {vias, n, fx, fy, m};
+}
+const perto = (v, x, y) => { let r = null, ac = 0; for(let j = 1; j < v.ls.length; j++){ const a = v.ls[j-1], ux = v.ls[j][0]-a[0], uy = v.ls[j][1]-a[1], C = Math.hypot(ux, uy); if(C < .01) continue; const t = Math.max(0, Math.min(1, ((x-a[0])*ux + (y-a[1])*uy)/(C*C))), px = a[0]+ux*t, py = a[1]+uy*t, d = Math.hypot(px-x, py-y); if(!r || d < r.d) r = {d, x:px, y:py, dx:ux/C, dy:uy/C, em:ac + C*t}; ac += C; } return r; };
+/* quantos metros o ponto está para dentro da pista (0 = fora dela). null: não deu para saber */
+async function naRua(lat, lng){ const R = await ruas(lat, lng); return R && R.vias.length ? Math.max(0, ...R.vias.filter(w => !w.serv).map(w => { const c = perto(w, 0, 0); return c ? w.h - c.d : 0; })) : null; }
+/* b: rumo do ônibus, se já se sabe; escolhe a rua e o lado por ele. Sem b, vale o lado em que foi solto */
+async function calcada(lat, lng, b){
+  const R = await ruas(lat, lng); if(!R) return null; const {vias, n, fx, fy, m} = R, bx = Math.sin(b*RAD), by = -Math.cos(b*RAD);
   const em = (v, s) => { let ac = 0; for(let j = 1; j < v.ls.length; j++){ const a = v.ls[j-1], ux = v.ls[j][0]-a[0], uy = v.ls[j][1]-a[1], C = Math.hypot(ux, uy); if(C < .01) continue; if(s <= ac + C && s >= ac){ const t = (s-ac)/C; return {x:a[0]+ux*t, y:a[1]+uy*t, dx:ux/C, dy:uy/C}; } ac += C; } return null; };
-  let v = null, a = null, nota = 1e9; for(const w of vias){ const c = perto(w, 0, 0); if(!c || c.d > 45) continue; const s = Math.max(0, c.d - w.h) + (w.serv ? 15 : 0) + c.d*.001; if(s < nota){ nota = s; v = w; a = c; } }
+  let v = null, a = null, nota = 1e9; for(const w of vias){ const c = perto(w, 0, 0); if(!c || c.d > 45) continue; const s = Math.max(0, c.d - w.h) + (w.serv ? 15 : 0) + c.d*.001 + (b === undefined ? 0 : (w.o ? (c.dx*bx + c.dy*by)*w.o : Math.abs(c.dx*bx + c.dy*by)) < .7 ? 20 : 0); if(s < nota){ nota = s; v = w; a = c; } }
   if(!v) return null;
   /* tela: x para leste, y para o sul. direita de (dx,dy) = (-dy,dx) */
-  const lado = v.o || (a.x*a.dy - a.y*a.dx > 0 ? 1 : -1);   /* 1 = direita do traçado */
-  const poe = c => [c.x - c.dy*lado*(v.h+FOLGA), c.y + c.dx*lado*(v.h+FOLGA)];
-  const livre = q => vias.every(w => { const c = perto(w, q[0], q[1]); return !c || c.d >= w.h + (w === v ? FOLGA - .15 : .45); });
+  const lado = b !== undefined && Math.abs(a.dx*bx + a.dy*by) >= .7 ? (a.dx*bx + a.dy*by > 0 ? 1 : -1) : v.o || (a.x*a.dy - a.y*a.dx > 0 ? 1 : -1);   /* 1 = direita do traçado */
+  const poe = c => [c.x - c.dy*lado*(v.h+v.f), c.y + c.dx*lado*(v.h+v.f)];
+  const livre = q => vias.every(w => { const c = perto(w, q[0], q[1]); return !c || c.d >= w.h + (w === v ? v.f - .15 : .45); });
   let q = null, c = a; for(let k = 0; k <= 60 && !q; k++) for(const s of k ? [k, -k] : [0]){ const e = k ? em(v, a.em + s) : a; if(e){ const t = poe(e); if(livre(t)){ q = t; c = e; break; } } }
   if(!q) q = poe(a);
-  return {lat:Math.atan(Math.sinh(Math.PI*(1 - 2*(fy + q[1]/m)/n)))/RAD, lng:(fx + q[0]/m)/n*360 - 180, b:Math.round((Math.atan2(c.dx*lado, -c.dy*lado)/RAD + 360) % 360)};
+  return {guia:!v.f, lat:Math.atan(Math.sinh(Math.PI*(1 - 2*(fy + q[1]/m)/n)))/RAD, lng:(fx + q[0]/m)/n*360 - 180, b:Math.round((Math.atan2(c.dx*lado, -c.dy*lado)/RAD + 360) % 360)};
 }
 const arr = x => +x.toFixed(6);
 async function solta(id, lat, lng, novo){
@@ -98,7 +105,7 @@ async function solta(id, lat, lng, novo){
   const poe = p => muda(() => { const v = [arr(p.lat), arr(p.lng), p.b]; if(ed.novos.some(x => x[0] === id) || base.has(id)) ed.mov[id] = v; else { ed.novos.push([id, ...v]); ed.prox = id; } });
   poe(c || {lat, lng}); if(!c){ o.toast((novo ? nome({id}) + ' adicionado. ' : '') + 'Não achei rua perto: ficou onde você soltou.', 4000); return; }
   const cx = cria('div', 'pcgp'); L.DomEvent.disableClickPropagation(cx);
-  cx.append(cria('b', '', nome({id}) + (novo ? ' adicionado' : ' movido')), cria('div', 'sinfo', 'Ajustado: 1 m fora do meio-fio, à direita'), botao('Deixar onde eu soltei', () => { o.map.closePopup(); desfaz.pop(); poe({lat, lng, b:c.b}); }));
+  cx.append(cria('b', '', nome({id}) + (novo ? ' adicionado' : ' movido')), cria('div', 'sinfo', c.guia ? 'Ajustado: em cima do meio-fio (rua estreita)' : 'Ajustado: 1 m fora do meio-fio, à direita'), botao('Deixar onde eu soltei', () => { o.map.closePopup(); desfaz.pop(); poe({lat, lng, b:c.b}); }));
   L.popup({closeButton:false, offset:[0,-12]}).setLatLng([c.lat, c.lng]).setContent(cx).openOn(o.map);
 }
 
@@ -163,7 +170,7 @@ window.PontosCG = {
     try{ const r = await fetch('lib/pontos-cg.json'); if(!r.ok) throw 0; (await r.json()).pontos.forEach(p => base.set(p[0], p)); }catch(e){ falhou = true; pintaPainel(); return; }
     monta(); atualiza(); pintaPainel(); o.pronto();
   },
-  um:id => pontos.get(id), atualiza, mostra, corrigir:() => edicao(true), exportar:exporta, geojson, proximos, calcada,
+  um:id => pontos.get(id), atualiza, mostra, corrigir:() => edicao(true), exportar:exporta, geojson, proximos, calcada, naRua,
   get editando(){ return editando; },
   /* pontos já mostrados pela linha aberta: o ponto novo ao lado deles não aparece, para não ficar dobrado */
   esconder(l){ escondidos = l; },

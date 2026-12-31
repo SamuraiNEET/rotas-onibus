@@ -111,6 +111,7 @@
     'Esse ponto já existe no mapa. Marquei para esta rota.':'Ese punto ya existe en el mapa. Lo marqué para esta ruta.', 'Ponto do mapa marcado.':'Punto del mapa marcado.', 'Ponto do mapa marcado':'Punto del mapa marcado',
     'Aproxime o mapa para ver os pontos.':'Acerca el mapa para ver los puntos.', 'Toque num ponto do mapa para marcar ou desmarcar. Onde não existe, toque na rua para criar.':'Toca un punto del mapa para marcarlo o desmarcarlo. Donde no exista, toca la calle para crearlo.',
     'Não consegui salvar neste aparelho. Não feche o app: toque em Salvar backup no Perfil.':'No pude guardar en este dispositivo. No cierres la app: toca Guardar copia de seguridad en el Perfil.', 'Não consegui abrir suas linhas. Feche o app e abra de novo.':'No pude abrir tus líneas. Cierra la app y ábrela de nuevo.',
+    'Ajustado: 1 m fora do meio-fio, à direita':'Ajustado: 1 m fuera del brocal, a la derecha', 'Ajustado: em cima do meio-fio (rua estreita)':'Ajustado: sobre el brocal (calle angosta)', 'Deixar onde eu soltei':'Dejar donde la solté',
     'Fale e solte para terminar':'Habla y suelta para terminar', 'Um instante…':'Un momento…', 'Nenhuma linha encontrada.':'No se encontró ninguna línea.',
     'O banco de dados ainda pede login. Entre no Perfil para ver as Linhas.':'La base de datos todavía pide iniciar sesión. Entra en el Perfil para ver las Líneas.',
     'Banco de dados indisponível agora (sem internet?).':'Base de datos no disponible ahora (¿sin internet?).', 'Conectando ao banco de dados… Tente de novo em instantes.':'Conectando a la base de datos… Intenta de nuevo en un momento.',
@@ -123,6 +124,7 @@
     'início':'inicio', 'fim':'fin', 'agora':'ahora', 'min':'min', 'ajustado às ruas':'ajustado a las calles', 'suavizado':'suavizado'
   };
   const RULES = [
+    [/^1 ponto saiu da rua para a calçada\.$/, '1 parada pasó de la calle a la acera.'], [/^(\d+) pontos saíram da rua para a calçada\.$/, '$1 paradas pasaron de la calle a la acera.'],
     [/^Versão (\d+)$/, 'Versión $1'],
     [/^Chuva em (\d+) min$/, 'Lluvia en $1 min'], [/^Chuva forte em (\d+) min$/, 'Lluvia fuerte en $1 min'], [/^A chuva para em (\d+) min$/, 'La lluvia para en $1 min'],
     [/^Linha (.+)$/, 'Línea $1'],

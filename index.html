@@ -450,7 +450,9 @@ const uid = () => Math.random().toString(36).slice(2,9) + Date.now().toString(36
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDist = m => m < 1000 ? (Math.round(m/10)*10) + ' m' : (m/1000).toFixed(1).replace('.',',') + ' km';
 const stopRot = s => s && s.rot!==undefined ? s.rot : (s && s.b!==undefined ? (s.b+270)%360 : 0);   /* frente do abrigo para a rua (lado esquerdo do sentido) */
-const stopIcon = (st, s) => L.divIcon({className:'', iconSize:[0,0], html:'<div class="bsp' + (st===1 ? ' y' : st===0 ? ' n' : '') + '"' + (s ? ' data-id="' + s.id + '"' : '') + ' style="--r:' + Math.round(stopRot(s)-180) + 'deg"><img src="icones/ponto.png" alt="" draggable="false"><canvas width="256" height="256"></canvas></div>'});
+/* recuo do abrigo para trás, o mesmo dos pontos do mapa: os 3 tocos da frente ficam na calçada, virados para o meio-fio, e não na pista */
+const stopRecuo = s => { if(!s || s.b===undefined && s.rot===undefined) return ''; const f = stopRot(s)*Math.PI/180, k = v => `calc(var(--bsz,44px)*${v.toFixed(3)})`; return `${k(.13*Math.cos(f))} 0 0 ${k(-.13*Math.sin(f))}`; };
+const stopIcon = (st, s) => L.divIcon({className:'', iconSize:[0,0], html:'<div class="bsp' + (st===1 ? ' y' : st===0 ? ' n' : '') + '"' + (s ? ' data-id="' + s.id + '"' : '') + ' style="--r:' + Math.round(stopRot(s)-180) + 'deg;margin:' + (stopRecuo(s) || 0) + '"><img src="icones/ponto.png" alt="" draggable="false"><canvas width="256" height="256"></canvas></div>'});
 const TURN = {
   'straight':   {g:'Seguir', icon:'↑', label:'Em frente', text:'Siga em frente'},
   'keep-left':  {g:'Seguir', icon:'⇖', label:'Mantenha-se à esquerda', text:'Mantenha-se à esquerda'},
@@ -628,7 +630,7 @@ const angDiff = (a,b) => { const d=Math.abs(a-b)%360; return d>180 ? 360-d : d; 
 const cardinal = b => ['norte','nordeste','leste','sudeste','sul','sudoeste','oeste','noroeste'][Math.round(b/45)%8];
 /* pontos criados no desenho ou na gravação levam so:1: valem só para a rota que os marcou (sel), não entram nas outras linhas */
 function nearStop(lat,lng,maxM,b){ return stopsLib.find(s => !s.so && hav([s.lat,s.lng],[lat,lng])<=maxM && (b===undefined || s.b===undefined || angDiff(s.b,b)<75)); }
-function addToLib(s){ if(s.so ? stopsLib.some(x => x.id===s.id) : nearStop(s.lat,s.lng,12,s.b)) return false; const o={id:s.id||uid(), name:s.name||'Ponto', lat:s.lat, lng:s.lng}; if(s.b!==undefined) o.b=s.b; if(s.rot!==undefined) o.rot=s.rot; if(s.so) o.so=1; stopsLib.push(o); return true; }
+function addToLib(s){ if(s.so ? stopsLib.some(x => x.id===s.id) : nearStop(s.lat,s.lng,12,s.b)) return false; const o={id:s.id||uid(), name:s.name||'Ponto', lat:s.lat, lng:s.lng}; if(s.b!==undefined) o.b=s.b; if(s.rot!==undefined) o.rot=s.rot; if(s.so) o.so=1; if(s.fixo) o.fixo=1; stopsLib.push(o); return true; }
 /* tira os pontos só da rota que ninguém mais usa */
 function limpaSo(ids){ const uso = new Set(routes.flatMap(r => Object.keys(r.sel||{}))), n = stopsLib.length, f = new Set(ids); stopsLib = stopsLib.filter(s => !(s.so && f.has(s.id) && !uso.has(s.id))); if(stopsLib.length!==n) saveStops(); }
 /* pontos fixos de Campo Grande (cg...): atualiza lat, lng e o sentido "b" nos que já estão na biblioteca. Uma vez por versão do arquivo, em segundo plano; sem internet segue normal e tenta de novo depois. */
@@ -955,7 +957,7 @@ function stopsForFocus(list){
   return [...out.values()];
 }
 const stopMk = {}; let knob = null;
-function paintStop(s){ const m = stopMk[s.id], el = m && m.getElement(); const b = el && el.querySelector('.bsp'); if(b){ b.style.setProperty('--r', Math.round(stopRot(s)-180) + 'deg'); b._k = ''; } }
+function paintStop(s){ const m = stopMk[s.id], el = m && m.getElement(); const b = el && el.querySelector('.bsp'); if(b){ b.style.setProperty('--r', Math.round(stopRot(s)-180) + 'deg'); b.style.margin = stopRecuo(s); b._k = ''; } }
 function hideKnob(){ if(knob){ map.removeLayer(knob); knob = null; } }
 /* alça de giro: só aparece ao tocar no ponto (ou logo depois de colocá-lo); arraste com o dedo para girar livremente */
 function showKnob(s, m){
@@ -1009,10 +1011,29 @@ function drawStopsLayer(){
     const m = L.marker([s.lat,s.lng], {icon:stopIcon(editing ? (edit.sel||{})[s.id] : undefined, s), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
     if(editing){
       stopMk[s.id] = m;
-      m.on('dragstart', hideKnob); m.on('dragend', () => { const ll=m.getLatLng(); s.lat=ll.lat; s.lng=ll.lng; saveStops(); });
+      m.on('dragstart', hideKnob); m.on('dragend', () => soltaPonto(s, m.getLatLng()));
       m.on('click', () => { openStopPopup(s, m); showKnob(s, m); });
     } else if(view==='list') m.bindPopup(esc(s.name), {closeButton:false, offset:[0,-8]});
   });
+}
+/* ponto fora da pista: 1 m para fora do meio-fio (rua estreita, em cima dele). Depende do mapa: sem internet fica como está e é ajustado ao abrir a aba Pontos */
+const comPrazo = (p, ms = 7000) => Promise.race([p, new Promise(ok => setTimeout(() => ok(null), ms))]).catch(() => null);
+async function naCalcada(id, b){
+  const st = stopsLib.find(x => x.id===id); if(!st) return null; const de = [st.lat, st.lng], c = await comPrazo(PontosCG.calcada(st.lat, st.lng, b)), s = stopsLib.find(x => x.id===id);
+  if(!c || !s || s.lat!==de[0] || s.lng!==de[1]) return null;   /* apagado ou movido enquanto calculava */
+  s.lat = +c.lat.toFixed(6); s.lng = +c.lng.toFixed(6); saveStops(); return {s, c, de};
+}
+/* tira da pista os pontos que ficaram nela. fixo: o usuário quis deixar ali */
+async function arrumaPontos(l){
+  let n = 0; await Promise.all(l.filter(s => !s.fixo).map(async s => { if(await comPrazo(PontosCG.naRua(s.lat, s.lng)) > .3 && await naCalcada(s.id, s.b)) n++; }));
+  if(n){ if(view==='edit') hideKnob(); drawStopsLayer(); toast(n===1 ? '1 ponto saiu da rua para a calçada.' : `${n} pontos saíram da rua para a calçada.`, 3500); } return n;
+}
+async function soltaPonto(s, ll){
+  hideKnob(); s.lat = ll.lat; s.lng = ll.lng; delete s.fixo; saveStops(); const r = await naCalcada(s.id); if(!r || view!=='edit') return; drawStopsLayer();
+  const box = document.createElement('div'), t = document.createElement('div'), k = document.createElement('button'); L.DomEvent.disableClickPropagation(box); t.className = 'sinfo';
+  t.textContent = r.c.guia ? 'Ajustado: em cima do meio-fio (rua estreita)' : 'Ajustado: 1 m fora do meio-fio, à direita'; k.textContent = 'Deixar onde eu soltei';
+  k.onclick = () => { map.closePopup(); [r.s.lat, r.s.lng] = r.de; r.s.fixo = 1; saveStops(); drawStopsLayer(); }; box.append(t, k);
+  L.popup({closeButton:false, offset:[0,-8]}).setLatLng([r.s.lat, r.s.lng]).setContent(box).openOn(map);
 }
 function openStopPopup(s, m){
   const box = document.createElement('div'); L.DomEvent.disableClickPropagation(box);
@@ -1518,8 +1539,8 @@ $('#fileIn').onchange = async ev => {
     let n=0;
     list.forEach(r => { if(!r || !Array.isArray(r.points) || !Array.isArray(r.geometry)) return; const k = routes.findIndex(x => x.id===r.id);
       if(k < 0){ routes.push(r); n++; } else if((r.savedAt||0) > (routes[k].savedAt||0)){ routes[k] = r; n++; } });   /* já tenho: vale a que foi salva por último */
-    let m=0; (Array.isArray(j.stops) ? j.stops : []).forEach(s => { if(s && typeof s.lat==='number' && typeof s.lng==='number' && addToLib(s)) m++; });
-    if(m) saveStops();
+    let m=0; const n0 = stopsLib.length; (Array.isArray(j.stops) ? j.stops : []).forEach(s => { if(s && typeof s.lat==='number' && typeof s.lng==='number' && addToLib(s)) m++; });
+    if(m){ saveStops(); arrumaPontos(stopsLib.slice(n0)); }
     migrateRoutes(); saveRoutes(); renderList(); toast(n||m ? `${n} linha(s) e ${m} ponto(s) importados.` : 'Nada novo para importar.');
   }catch(e){ toast('Arquivo inválido.'); }
 };
@@ -1780,6 +1801,7 @@ function setMode(m){
   sheet.classList.toggle('sopts', m==='stops');
   if(m==='stops') pcgPara = new Set(pcgNaRota().para.map(p => p.id));
   syncRows(); drawEdit(); drawStopsLayer(); updateInfo();
+  if(m==='stops' && (edit.geometry.length>1 || edit.points.length>1)) arrumaPontos(stopsForFocus([{geometry:edit.geometry.length>1 ? edit.geometry : edit.points, sel:edit.sel}]));
 }
 function drawEdit(){
   editLayer.clearLayers(); if(!edit) return;
@@ -1895,7 +1917,8 @@ map.on('click', e => {
     if(nearStop(lat,lng,12,b) || stopsLib.some(x => x.so && edit.sel[x.id]===1 && hav([x.lat,x.lng],[lat,lng])<=12)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat, lng, so:1}; if(b!==undefined) s.b=b;
     else { toast('Toque mais perto da linha.'); return; }
-    stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); if(stopMk[s.id]) showKnob(s, stopMk[s.id]); return;
+    stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); if(stopMk[s.id]) showKnob(s, stopMk[s.id]);
+    naCalcada(s.id, b).then(r => { if(!r || view!=='edit') return; const k = knob; hideKnob(); drawStopsLayer(); if(k && stopMk[s.id]) showKnob(r.s, stopMk[s.id]); }); return;
   }
   if(edit.mode==='checks'){
     const g = edit.geometry.length>1 ? edit.geometry : edit.points;
@@ -2740,7 +2763,7 @@ function renderRec(){
     const ja = pcgAqui(me.lat, me.lng, bs); if(ja){ rc.sel[ja.id] = 1; toast('Ponto do mapa marcado.'); bub('Ponto do mapa marcado', 1500); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){} return; }
     if(rc.novos.some(id => { const x = stopsLib.find(y => y.id===id); return x && hav([x.lat,x.lng],[me.lat,me.lng])<=12; })){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat:me.lat, lng:me.lng, so:1}; if(bs!==undefined) s.b = bs;
-    stopsLib.push(s); rc.sel[s.id] = 1; rc.novos.push(s.id); saveStops(); L.marker([s.lat,s.lng], {icon:stopIcon(undefined, s), interactive:false}).addTo(navLayer);
+    stopsLib.push(s); rc.sel[s.id] = 1; rc.novos.push(s.id); saveStops(); const mk = L.marker([s.lat,s.lng], {icon:stopIcon(undefined, s), interactive:false}).addTo(navLayer); naCalcada(s.id, bs).then(r => { if(r) mk.setLatLng([r.s.lat, r.s.lng]); });
     toast('Ponto de ônibus marcado.'); bub('Ponto de ônibus marcado', 1500); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
   };
   $('#rPause').onclick = () => { rc.paused = !rc.paused; const p = $('#rPause'); p.innerHTML = rc.paused ? IC.play : IC.pause; p.setAttribute('aria-label', rc.paused ? 'Continuar' : 'Pausar'); p.title = rc.paused ? 'Continuar' : 'Pausar'; };
@@ -3074,7 +3097,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '248';
+const APP_VER = '249';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
