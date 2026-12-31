@@ -1037,7 +1037,7 @@ async function soltaPonto(s, ll){
 }
 function openStopPopup(s, m){
   const box = document.createElement('div'); L.DomEvent.disableClickPropagation(box);
-  const inp = document.createElement('input'); inp.type='text'; inp.value=s.name; inp.maxLength=50; inp.setAttribute('aria-label','Nome do ponto');
+  const inp = document.createElement('input'); inp.type='text'; inp.autocomplete='off'; inp.spellcheck=false; inp.value=s.name; inp.maxLength=50; inp.setAttribute('aria-label','Nome do ponto');
   const ok = document.createElement('button'); ok.textContent='Salvar nome'; ok.className='primary';
   ok.onclick = () => { s.name = inp.value.trim() || 'Ponto'; saveStops(); map.closePopup(); };
   const del = document.createElement('button'); del.textContent='Excluir ponto'; del.className='danger';
@@ -1665,10 +1665,9 @@ function renderEdit(){
     <header class="ehd"><h1>${edit.id?'Editar linha':'Nova linha'}</h1><div class="ebar" role="toolbar" aria-label="Ações do desenho">
       <button id="eUndo" class="eb" aria-label="Desfazer" title="Desfazer">${EB.undo}</button><button id="eRedoH" class="eb" aria-label="Refazer" title="Refazer">${EB.redo}</button><button id="eClear" class="eb" aria-label="Limpar" title="Limpar">${EB.clear}</button><button id="eCancel" class="eb x" aria-label="Cancelar" title="Cancelar">${EB.x}</button><button id="eSave" class="eb ok" aria-label="Salvar" title="Salvar">${EB.save}</button></div></header>
     <label class="lbl" for="eLine">Linha</label>
-    <div class="lrow"><div class="icsel" role="radiogroup" aria-label="Ícone">${[['home','Casa'],['bus','Ônibus'],['pin','Alfinete']].map(([k,n]) => `<button type="button" class="${(edit.icon||'bus')===k?'on':''}" data-lic="${k}" role="radio" aria-checked="${(edit.icon||'bus')===k}" aria-label="${n}" title="${n}">${LICONS[k]}</button>`).join('')}</div><input type="text" id="eLine" list="lineList" placeholder="Título" aria-label="Título" value="${esc(edit.line)}" maxlength="40"></div>
-    <datalist id="lineList">${groupLines().map(g => `<option value="${esc(g.name)}"></option>`).join('')}</datalist>
-    <div class="rnum"><span class="badge" id="eNum" title="Número da rota na lista da linha">${rotaNum()}</span><input type="text" id="eLabel" placeholder="Rota (ex.: T. Aero Rancho - T. General Osório)" value="${esc(edit.label)}" maxlength="60" aria-label="Rota"></div>
-    <div class="stoprow"><input type="text" id="eNA" placeholder="Início (ex.: Terminal)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Início"><input type="text" id="eNB" placeholder="Fim (ex.: Bairro)" value="${esc(edit.nameB)}" maxlength="40" aria-label="Fim"></div>
+    <div class="lrow"><div class="icsel" role="radiogroup" aria-label="Ícone">${[['home','Casa'],['bus','Ônibus'],['pin','Alfinete']].map(([k,n]) => `<button type="button" class="${(edit.icon||'bus')===k?'on':''}" data-lic="${k}" role="radio" aria-checked="${(edit.icon||'bus')===k}" aria-label="${n}" title="${n}">${LICONS[k]}</button>`).join('')}</div><input type="text" id="eLine" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Título" aria-label="Título" value="${esc(edit.line)}" maxlength="40"></div>
+    <div class="rnum"><span class="badge" id="eNum" title="Número da rota na lista da linha">${rotaNum()}</span><input type="text" id="eLabel" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Rota (ex.: T. Aero Rancho - T. General Osório)" value="${esc(edit.label)}" maxlength="60" aria-label="Rota"></div>
+    <div class="stoprow"><input type="text" id="eNA" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Início (ex.: Terminal)" value="${esc(edit.nameA)}" maxlength="40" aria-label="Início"><input type="text" id="eNB" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Fim (ex.: Bairro)" value="${esc(edit.nameB)}" maxlength="40" aria-label="Fim"></div>
     <div class="swatches" role="radiogroup" aria-label="Cor">${COLORS.map(c => `<label><input type="radio" name="col" value="${c}" ${c===edit.color?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>
     <div class="sw2"><label><span>Ajustar o desenho às ruas</span><input type="checkbox" role="switch" id="eSnap" ${edit.snap?'checked':''}><i></i></label><button type="button" id="eSnapInfo" class="eb inf" aria-label="Como funciona" title="Como funciona">ℹ</button></div>
     <div id="eTerms"></div><div id="eDets"></div>
@@ -1827,7 +1826,7 @@ function drawEdit(){
     const cm = L.marker([c.lat,c.lng], {icon:checkIcon(), interactive:edit.mode==='checks', zIndexOffset:450}).bindTooltip(esc(c.name), {direction:'top', offset:[0,-34]}).addTo(editLayer);
     cm.on('click', () => {
       const box = document.createElement('div'); L.DomEvent.disableClickPropagation(box);
-      const inp = document.createElement('input'); inp.type='text'; inp.value=c.name; inp.maxLength=40; inp.setAttribute('aria-label','Nome do ponto de controle');
+      const inp = document.createElement('input'); inp.type='text'; inp.autocomplete='off'; inp.spellcheck=false; inp.value=c.name; inp.maxLength=40; inp.setAttribute('aria-label','Nome do ponto de controle');
       const ok = document.createElement('button'); ok.textContent='Salvar nome'; ok.className='primary'; ok.onclick = () => { c.name = inp.value.trim() || 'Controle'; map.closePopup(); drawEdit(); };
       const del = document.createElement('button'); del.textContent='Excluir'; del.className='danger'; del.onclick = () => { map.closePopup(); push(); edit.checks.splice(i,1); drawEdit(); updateInfo(); };
       box.append(inp, ok, del); L.popup({closeButton:false, offset:[0,-34]}).setLatLng(cm.getLatLng()).setContent(box).openOn(map);
@@ -2812,7 +2811,7 @@ function syncHtml(){
   if(!sync.on) return '';
   if(!sync.ready) return '<div class="sync"><p class="info">Sincronização: conectando…</p></div>';
   if(!sync.db) return `<div class="sync"><p class="info">${esc(sync.err || 'Sincronização indisponível agora.')}</p></div>`;
-  if(sync.user) return `<div class="sync"><label class="lbl" for="sUser">Usuário</label><input type="text" id="sUser" maxlength="24" value="${esc(pref.get('nick',''))}" placeholder="Nome do usuário (aparece nas Linhas)" aria-label="Usuário"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sMail">Trocar e-mail</button><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div><div id="sMailBox"></div></div>`;
+  if(sync.user) return `<div class="sync"><label class="lbl" for="sUser">Usuário</label><input type="text" id="sUser" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" value="${esc(pref.get('nick',''))}" placeholder="Nome do usuário (aparece nas Linhas)" aria-label="Usuário"><p class="info">Sincronizado como <b>${esc(sync.user.email)}</b>.${sync.err ? '<br>' + esc(sync.err) : ''}</p><div class="foot"><button class="ghost" id="sMail">Trocar e-mail</button><button class="ghost" id="sReset">Trocar senha</button><button class="ghost" id="sOut">Sair</button></div><div id="sMailBox"></div></div>`;
   return `<div class="sync"><p class="info"><b>Sincronizar PC e celular.</b> Use o mesmo e-mail e senha nos dois. Na primeira vez, toque em Criar conta.</p>
     <input type="email" id="sEmail" placeholder="E-mail" autocomplete="email" aria-label="E-mail">
     <input type="password" id="sPass" placeholder="Senha (mínimo 6 caracteres)" autocomplete="current-password" aria-label="Senha">
@@ -3097,7 +3096,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '249';
+const APP_VER = '250';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3524,7 +3523,7 @@ async function renderCatalog(q, more){
   const draw = () => {
     const cq = $('#cQ'), dig = cq && {v:cq.value, f:document.activeElement===cq};
     sheet.innerHTML = `<div class="stick"><header><h1 class="ttl">${bellHtml()}${LICONS.bus}<span>Linhas</span></h1><div class="hdr-btns"><button id="cBack" class="bk" aria-label="Voltar" title="Voltar">↩︎</button></div></header>
-      <div class="stoprow"><input type="search" id="cQ" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary ci" id="cGo" aria-label="Buscar linha" title="Buscar linha"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button></div></div>
+      <div class="stoprow"><input type="search" id="cQ" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Número da linha (ex.: 313)" value="${esc(cat.q)}" aria-label="Buscar linha"><button class="primary ci" id="cGo" aria-label="Buscar linha" title="Buscar linha"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button></div></div>
       ${cat.busy ? '<p class="info">Buscando…</p>' : ''}${cat.err ? `<p class="info">${esc(cat.err)}</p>` + (catLoja.m ? '<p class="info">Mostrando as linhas guardadas neste aparelho.</p>' : '') : ''}
       ${cat.items.map(x => `<div class="card line" data-cid="${esc(x.id)}"><div class="top">${lineBadge({line:x.line, color:catColor(x), icon:catIcon(x)})}<div class="meta"><small style="font-size:14px">${x.nr} trajeto(s) · ${x.ns} ponto(s)</small></div><button class="ghost" data-cat="open" aria-expanded="${cat.open===x.id}" aria-label="${cat.open===x.id?'Fechar':'Abrir'} os trajetos da linha ${esc(x.line)}">${cat.open===x.id?'▴':'▾'}</button></div>${cat.open===x.id ? catRoutesHtml(x) : ''}
         <div class="sub cicons"><button class="ghost ci" data-cat="see" title="Ver no mapa" aria-label="Ver no mapa">${ICO_EYE}</button><button class="primary ci" data-cat="get" title="Adicionar linha" aria-label="Adicionar linha">${ICO_PLUS}</button>${sync.user && (x.fromUid===sync.user.uid || isAdmin()) ? (x.fromUid!==sync.user.uid ? '<button class="ghost" data-cat="rep">Substituir pela minha cópia</button>' : '') + `<button class="ghost ci del" data-cat="del" title="Apagar" aria-label="Apagar">${ICO_TRASH}</button>` : ''}</div></div>`).join('')}

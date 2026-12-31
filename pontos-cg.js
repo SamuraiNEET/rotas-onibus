@@ -63,7 +63,7 @@ function abre(id){
     const lv = daVez(), re = () => abre(p.id);
     if(lv){ const sim = p.linhas.includes(lv); cx.append(cria('div', 'sinfo' + (sim ? ' sim' : ''), sim ? 'A linha ' + lv + ' para aqui' : 'A linha ' + lv + ' não para aqui'), botao(sim ? 'Marcar que não para' : 'Marcar que para aqui', () => { troca(p, lv); re(); }, sim ? '' : 'primary')); }
     const fs = cria('div', 'fichas'); p.linhas.forEach(l => { const b = botao(l + ' ×', () => { troca(p, l); re(); }); b.setAttribute('aria-label', 'Tirar a linha ' + l + ' deste ponto'); fs.append(b); });
-    const f = cria('form', 'duo'), i = cria('input'); i.type = 'text'; i.maxLength = 12; i.placeholder = 'Linha (ex.: 061)'; i.setAttribute('aria-label', 'Linha que para neste ponto'); const ok = cria('button', '', 'Incluir'); ok.type = 'submit';
+    const f = cria('form', 'duo'), i = cria('input'); i.type = 'text'; i.maxLength = 12; i.autocomplete = 'off'; i.spellcheck = false; i.placeholder = 'Linha (ex.: 061)'; i.setAttribute('aria-label', 'Linha que para neste ponto'); const ok = cria('button', '', 'Incluir'); ok.type = 'submit';
     f.append(i, ok); f.onsubmit = e => { e.preventDefault(); const l = limpa(i.value); if(!l) return; if(!p.linhas.includes(l)) troca(p, l); re(); };
     cx.append(cria('div', 'sinfo', p.linhas.length ? 'Linhas que param aqui (toque para tirar)' : 'Nenhuma linha registrada'), fs, f);
     if(p.conferir) cx.append(cria('div', 'sinfo av', 'Confira o lugar e o lado da rua'), botao('Está certo', () => { o.map.closePopup(); muda(() => ed.ok.push(p.id)); }, 'primary'));
@@ -133,21 +133,42 @@ function vai(p){ o.sairDoLivre(); o.map.setView([p.lat, p.lng], Math.max(18, o.m
 
 /* ---------- painel: 5 mais próximos, corrigir e exportar ---------- */
 function proximos(n = 5){ const eu = o.eu(); return eu ? [...pontos.values()].map(p => ({p, d:metros(eu.lat, eu.lng, p.lat, p.lng)})).sort((a, b) => a.d-b.d).slice(0, n) : []; }
-function fecha(){ clearInterval(relogio); relogio = 0; if(painel) painel.hidden = true; }
+/* rua de cada ponto do arquivo (lib/pontos-ruas.json: {rua:[números]}), tirada do mapa; carrega ao abrir o painel */
+let ruaDe = null, ruasEm = null, busca = null, lista = null;
+const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ABREV = {av:'avenida', r:'rua', dr:'doutor', gen:'general', mal:'marechal', pres:'presidente', cel:'coronel', prof:'professor', trav:'travessa'};
+function carregaRuas(){ return ruasEm = ruasEm || fetch('lib/pontos-ruas.json').then(r => { if(!r.ok) throw 0; return r.json(); }).then(j => { ruaDe = new Map(); for(const n in j){ const s = semAcento(n); j[n].forEach(id => ruaDe.set(id, {n, s})); } pintaPainel(); }).catch(() => { ruasEm = null; }); }
+/* número: o ponto com esse número e os pontos da linha com esse número. Texto: nome da rua, em qualquer ordem e com abreviação. Os mais perto primeiro */
+function procura(q){
+  const t = semAcento(q).replace(/[.,]/g, ' ').trim(); if(!t) return null;
+  const num = (t.match(/^(?:(?:ponto|linha)\s+)?(\d{1,4}[a-z]?)$/) || [])[1], soLinha = /^linha/.test(t), soPonto = /^ponto/.test(t), eu = o.eu() || (c => ({lat:c.lat, lng:c.lng}))(o.map.getCenter()), r = [];
+  const ps = t.split(/\s+/).map(w => ABREV[w] || w), l = num && limpa(num);
+  for(const p of pontos.values()){ let k = -1; if(num){ if(!soLinha && String(p.id) === num) k = 0; else if(!soPonto && p.linhas.includes(l)) k = 1; } else { const s = ruaDe && ruaDe.get(p.id); if(s && ps.every(w => s.s.includes(w))) k = 1; } if(k >= 0) r.push({p, k, d:metros(eu.lat, eu.lng, p.lat, p.lng)}); }
+  return r.sort((a, b) => a.k-b.k || a.d-b.d);
+}
+function fecha(){ clearInterval(relogio); relogio = 0; if(painel){ painel.hidden = true; painel.classList.remove('alto'); painel.style.maxHeight = ''; } }
+/* com o teclado aberto, o painel sobe para o alto da tela e cabe no que sobrou */
+function cabe(){ if(painel && painel.classList.contains('alto')) painel.style.maxHeight = Math.max(180, (window.visualViewport ? visualViewport.height : innerHeight) - 20) + 'px'; }
 function mostra(){
   if(!podeCorrigir()){ o.toast('Abra Minhas linhas ou o desenho de uma linha para usar os pontos.'); return; }
   if(editando) edicao(false); o.map.closePopup();
-  if(!painel){ painel = cria('div'); painel.id = 'pcgPainel'; painel.setAttribute('role', 'dialog'); painel.setAttribute('aria-label', 'Pontos de ônibus'); document.body.append(painel); }
-  painel.hidden = false; o.gps(); pintaPainel(); clearInterval(relogio); relogio = setInterval(pintaPainel, 1500);
+  if(!painel){
+    painel = cria('div'); painel.id = 'pcgPainel'; painel.setAttribute('role', 'dialog'); painel.setAttribute('aria-label', 'Pontos de ônibus'); document.body.append(painel);
+    const cab = cria('div', 'cab'); cab.append(cria('b', '', 'Pontos de ônibus'), Object.assign(botao('×', fecha, 'ghost'), {ariaLabel:'Fechar'}));
+    busca = cria('input'); Object.assign(busca, {type:'search', placeholder:'Rua, linha ou número do ponto', autocomplete:'off', spellcheck:false, enterKeyHint:'search', maxLength:40}); busca.setAttribute('autocorrect', 'off'); busca.setAttribute('aria-label', 'Procurar ponto');
+    busca.oninput = () => { lista.scrollTop = 0; pintaPainel(); }; busca.onkeydown = e => { if(e.key === 'Enter') busca.blur(); }; busca.onfocus = () => { painel.classList.add('alto'); cabe(); }; if(window.visualViewport) visualViewport.addEventListener('resize', cabe);
+    lista = cria('div', 'lista'); const r = cria('div', 'lin'); r.append(botao('Corrigir pontos', () => edicao(true)), botao('Exportar arquivo', exporta)); painel.append(cab, busca, lista, r);
+  }
+  busca.value = ''; painel.hidden = false; o.gps(); carregaRuas(); pintaPainel(); clearInterval(relogio); relogio = setInterval(pintaPainel, 1500);
 }
+let ultimo = '';
 function pintaPainel(){
-  if(!painel || painel.hidden) return; if(!podeCorrigir()) return fecha(); painel.textContent = '';
-  const cab = cria('div', 'cab'); cab.append(cria('b', '', 'Pontos mais próximos'), Object.assign(botao('×', fecha, 'ghost'), {ariaLabel:'Fechar'})); painel.append(cab);
-  const l = proximos();
-  if(!pontos.size) painel.append(cria('p', '', falhou ? 'Não consegui carregar os pontos. Abra o app de novo com internet.' : 'Carregando os pontos…')); else if(!o.eu()) painel.append(cria('p', '', 'Procurando sua localização. Se pedir, permita o uso do GPS.'));
-  l.forEach(({p, d}) => { const b = botao('', () => { fecha(); vai(p); }, 'item'); b.append(cria('span', '', nome(p)), cria('span', 'd', dist(d))); painel.append(b); });
-  if(l.length) painel.append(cria('small', '', 'Distância em linha reta. Toque para ver no mapa.'));
-  const r = cria('div', 'lin'); r.append(botao('Corrigir pontos', () => edicao(true)), botao('Exportar arquivo', exporta)); painel.append(r);
+  if(!painel || painel.hidden) return; if(!podeCorrigir()) return fecha();
+  const r = procura(busca.value), l = r ? r.slice(0, 40) : proximos(), semRua = r && !ruaDe && !/\d/.test(busca.value);
+  const av = !pontos.size ? (falhou ? 'Não consegui carregar os pontos. Abra o app de novo com internet.' : 'Carregando os pontos…') : r ? (r.length ? '' : semRua ? 'Carregando as ruas…' : 'Nenhum ponto encontrado.') : o.eu() ? '' : 'Procurando sua localização. Se pedir, permita o uso do GPS.';
+  const ch = JSON.stringify([av, r && r.length, l.map(x => [x.p.id, dist(x.d), x.p.linhas.length]), !!ruaDe]); if(ch === ultimo && lista.firstChild) return; ultimo = ch;   /* igual: não redesenha, para não perder o toque nem a rolagem */
+  lista.textContent = ''; if(av) lista.append(cria('p', '', av)); else lista.append(cria('small', '', r ? (r.length === 1 ? '1 ponto encontrado' : r.length > l.length ? r.length + ' pontos encontrados, os ' + l.length + ' mais perto' : r.length + ' pontos encontrados') : 'Mais próximos de você, em linha reta'));
+  l.forEach(({p, d}) => { const b = botao('', () => { fecha(); vai(p); }, 'item'), t = cria('span', 'nm'), s = ruaDe && ruaDe.get(p.id); t.append(cria('b', '', nome(p))); if(s) t.append(cria('small', 'nt', s.n)); if(p.linhas.length) t.append(cria('small', 'nt', p.linhas.join(', '))); b.append(t, cria('span', 'd', dist(d))); lista.append(b); });
 }
 function geojson(){ return {type:'FeatureCollection', features:[...pontos.values()].sort((a, b) => a.id-b.id).map(p => ({type:'Feature', geometry:{type:'Point', coordinates:[p.lng, p.lat]}, properties:{id:p.id, nome:nome(p), linhas:p.linhas, ...(p.b !== undefined && {sentido:p.b})}}))}; }
 function exporta(){
@@ -161,7 +182,8 @@ const CSS = `.pcg{width:40px;height:40px;display:grid;place-items:center}.pcg sv
 #pcgPainel,#pcgBarra{position:fixed;left:10px;right:10px;margin:0 auto;max-width:440px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 26px #000a;font-size:15px}
 #pcgPainel[hidden],#pcgBarra[hidden]{display:none}#pcgPainel{z-index:1200;bottom:calc(12px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}#pcgBarra{z-index:1100;bottom:calc(12px + env(safe-area-inset-bottom))}
 #pcgPainel .cab{display:flex;justify-content:space-between;align-items:center;font-size:17px}#pcgPainel .cab button{min-width:44px;font-size:22px}#pcgPainel p{margin:4px 0}#pcgPainel small{color:var(--muted)}
-#pcgPainel .item{display:flex;justify-content:space-between;min-height:46px;align-items:center;width:100%}#pcgPainel .item .d{color:var(--accent);font-variant-numeric:tabular-nums}
+#pcgPainel.alto{bottom:auto;top:calc(10px + env(safe-area-inset-top))}#pcgPainel{overflow:hidden!important}#pcgPainel input{width:100%;font:inherit;font-size:16px;min-height:46px;flex:none;padding:0 12px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;color-scheme:dark}#pcgPainel .lista{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:60px;overscroll-behavior:contain}#pcgPainel .cab,#pcgPainel .lin{flex:none}#pcgPainel .nm{display:flex;flex-direction:column;text-align:left;min-width:0}#pcgPainel .nm small{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pcgPainel .item .d{flex:none;padding-left:8px}
+#pcgPainel .item{display:flex;justify-content:space-between;min-height:46px;align-items:center;width:100%;flex:none;padding:6px 12px}#pcgPainel .item .d{color:var(--accent);font-variant-numeric:tabular-nums}
 #pcgPainel .lin,#pcgBarra .lin{display:flex;gap:8px}#pcgPainel .lin button,#pcgBarra .lin button{flex:1;min-height:46px;padding:0 8px}#pcgBarra .larg{min-height:44px}#pcgBarra button:disabled{opacity:.45}
 body.pcg-ed #sheet,body.pcg-ed #fabs{visibility:hidden}body.pcg-ed .leaflet-marker-icon:not(.pcgm),body.pcg-ed .leaflet-overlay-pane path{pointer-events:none!important}`;
 window.PontosCG = {
@@ -170,7 +192,7 @@ window.PontosCG = {
     try{ const r = await fetch('lib/pontos-cg.json'); if(!r.ok) throw 0; (await r.json()).pontos.forEach(p => base.set(p[0], p)); }catch(e){ falhou = true; pintaPainel(); return; }
     monta(); atualiza(); pintaPainel(); o.pronto();
   },
-  um:id => pontos.get(id), atualiza, mostra, corrigir:() => edicao(true), exportar:exporta, geojson, proximos, calcada, naRua,
+  um:id => pontos.get(id), procura, atualiza, mostra, corrigir:() => edicao(true), exportar:exporta, geojson, proximos, calcada, naRua,
   get editando(){ return editando; },
   /* pontos já mostrados pela linha aberta: o ponto novo ao lado deles não aparece, para não ficar dobrado */
   esconder(l){ escondidos = l; },
