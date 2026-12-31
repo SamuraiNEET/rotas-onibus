@@ -127,6 +127,7 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #sheet .arow{display:flex;gap:10px;margin-top:8px}#sheet .arow button{flex:1;min-height:44px;border-radius:12px;border:0;font-weight:700;font-size:15px}#sheet .arow .ghost{background:var(--panel2);color:var(--text)}#sheet .arow .primary{background:var(--accent);color:#111}
 .tpk .tjr{display:flex;gap:6px;align-items:stretch}.tpk .tjr>button{flex:1;min-width:0}.tpk .tjr>select{flex:0 0 auto;width:5.3em;background:var(--panel2);color:var(--text);border:1px solid var(--line,#2a3a52);border-radius:12px;padding:0 2px 0 8px;font:inherit;font-size:13px}
 .leaflet-popup-content .duo{display:flex;gap:6px}.leaflet-popup-content .duo button{flex:1}
+.tcorte{display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px}.tcorte input{width:22px;height:22px;flex:none;accent-color:var(--accent,#ffb020)}
 .tpk .gh{font-size:11px;font-weight:700;color:var(--muted);margin:8px 2px 0}
 .tpk{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0;max-height:42vh;overflow:auto;padding-bottom:30px;-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}.tpk button,.tpl button{border:2px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:9px 10px;text-align:left;font-size:14px}.tpk button.on,.tpl button.on{border-color:var(--accent)}.tpk b{display:inline-block;min-width:26px}.tpl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.tpl button{min-width:44px;text-align:center}
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
@@ -1163,7 +1164,7 @@ function termTrecho(p, i, n){
   const T = TT(); if(!T || !p.term) return null;
   const role = termRole(i, n), tj = termList(p.term.t).find(x => x.n===p.term.n); if(!tj) return null;
   const par = role!=='passa' && p.term.par!=null && p.term.par>=0 && p.term.par<tj.paradas.length ? p.term.par : undefined;
-  return T.trecho(p.term.t, tj.n, role, par);
+  return T.trecho(p.term.t, tj.n, role, par, !!p.term.inteira);
 }
 /* escolhe o trajeto de cada terminal: o que deixa a linha inteira mais curta (rua + terminal); no empate, o mais curto por dentro. Escolha manual (auto:false) nunca é trocada */
 async function resolveTerms(points, free, signal, offline){
@@ -1180,10 +1181,10 @@ async function resolveTerms(points, free, signal, offline){
     const role = termRole(i, n), nx = points[i+1];
     let ids = termList(p.term.t).map(x => x.n);
     if(p.term.auto===false && ids.includes(p.term.n)) ids = [p.term.n];
-    else if(p.term.auto===false) p.term.auto = true;
+    else { if(p.term.auto===false) p.term.auto = true; ids = termList(p.term.t).filter(x => !x.manual).map(x => x.n); }
     const sc = await Promise.all(ids.map(async id => {
       const tj = termList(p.term.t).find(x => x.n===id), par = role!=='passa' && p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : undefined;
-      const tr = T.trecho(p.term.t, id, role, par), pts = tr.pontos, dentro = plen(pts);
+      const tr = T.trecho(p.term.t, id, role, par, !!p.term.inteira), pts = tr.pontos, dentro = plen(pts);
       let ent = 0, sai = 0;
       if(ids.length>1){
         if(role!=='comeca') ent = await legD(prev.p, prev.b, pts[0], tr.rumoIni, free[i]);
@@ -1749,7 +1750,7 @@ function renderTerms(){
   edit.points.forEach((p, i) => {
     if(p.term){
       const role = termRole(i, n), tj = termList(p.term.t).find(x => x.n===p.term.n);
-      h += `<div class="trm"><b class="tn" aria-label="Trajeto">${tj ? tj.n : '…'}</b><div class="tx"><b>Terminal ${esc(p.term.t)}</b>: ${tj ? `<span>trajeto ${tj.n}</span>, ${tjTxt(tj, role)}` : '…'}${p.term.auto ? ' <small>(automático)</small>' : ''}${role!=='passa' && tj && tj.paradas.length>1 ? ` <small>· plataforma ${(p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' ? tj.paradas.length-1 : 0)+1}</small>` : ''}</div><button type="button" data-tpick="${i}">Trocar</button></div>`;
+      h += `<div class="trm"><b class="tn" aria-label="Trajeto">${tj ? tj.n : '…'}</b><div class="tx"><b>Terminal ${esc(p.term.t)}</b>: ${tj ? `<span>trajeto ${tj.n}</span>, ${tjTxt(tj, role)}` : '…'}${p.term.auto ? ' <small>(automático)</small>' : ''}${role!=='passa' && tj && tj.paradas.length>1 ? ` <small>· plataforma ${(p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' ? tj.paradas.length-1 : 0)+1}</small>` : ''}${(termTrecho(p, i, n)||{}).corte ? ' <small>· cortando por dentro</small>' : ''}</div><button type="button" data-tpick="${i}">Trocar</button></div>`;
     }
   });
   el.innerHTML = h;
@@ -1764,16 +1765,21 @@ function openTermPick(i){
   const draw = () => {
     const sel = p.term.auto ? null : p.term.n, tj = lista.find(x => x.n===p.term.n), tr = termTrecho(p, i, n);
     const par = tj && p.term.par!=null && p.term.par<tj.paradas.length ? p.term.par : role==='comeca' && tj ? tj.paradas.length-1 : 0;
+    /* a linha que acaba nesta plataforma pode ter um atalho: ligado sozinho, e quem precisa da volta inteira desmarca */
+    const corte = tj ? (TT().trecho(p.term.t, tj.n, role, par) || {}).corte : 0;
     sheet.innerHTML = `<header class="ehd"><h1>Terminal ${esc(p.term.t)}</h1></header>
       <p class="info">Toque em um trajeto para ver no mapa. Os números são os das imagens. <b>${lista.length} trajetos</b>: role a lista até o fim.</p>
+      ${corte ? `<label class="tcorte"><input type="checkbox" id="tCorte" ${p.term.inteira ? '' : 'checked'}> <span>Cortar por dentro (${corte} m a menos)</span></label>` : ''}
       <div class="tpk"><button type="button" data-tj="auto" class="${p.term.auto ? 'on' : ''}">Automático (o mais curto)</button>${tjAgrupa(lista, role).map(g => `<div class="gh">${esc(tjCab(g, role))}</div>` + g.ts.map(t => `<div class="tjr ${sel===t.n ? 'on' : ''}"><button type="button" data-tj="${t.n}" class="${sel===t.n ? 'on' : ''}"><b>${t.n}</b> ${tjTxt(t, role) || ''}</button>${role!=='passa' && t.paradas.length>1 ? `<select data-pj="${t.n}" aria-label="Plataforma">${t.paradas.map((_, k) => `<option value="${k}" ${(sel===t.n ? par : (role==='comeca' ? t.paradas.length-1 : 0))===k ? 'selected' : ''}>Plat. ${k+1}</option>`).join('')}</select>` : ''}</div>`).join('')).join('')}</div>
       <div class="arow"><button type="button" class="ghost" id="tBack">Voltar</button><button type="button" class="primary" id="tOk">Confirmar</button></div>`;
     { const on = sheet.querySelector('.tpk .on'), box = sheet.querySelector('.tpk'); if(on && box && on.dataset.tj!=='auto') box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 40); }
+    { const c = $('#tCorte'); if(c) c.onchange = () => { if(c.checked) delete p.term.inteira; else p.term.inteira = true; recompute(); draw(); termShow(termTrecho(p, i, n)); }; }
     sheet.querySelectorAll('[data-tj]').forEach(b => b.onclick = () => {
+      delete p.term.inteira;
       if(b.dataset.tj==='auto'){ p.term.auto = true; p.term.n = null; p.term.par = null; recompute(); draw(); }
       else { p.term.n = +b.dataset.tj; p.term.auto = false; if(p.term.par!=null && p.term.par>=lista.find(x => x.n===p.term.n).paradas.length) p.term.par = null; recompute(); draw(); termShow(termTrecho(p, i, n)); }
     });
-    sheet.querySelectorAll('[data-pj]').forEach(sl => sl.onchange = () => { p.term.n = +sl.dataset.pj; p.term.par = +sl.value; p.term.auto = false; recompute(); draw(); termShow(termTrecho(p, i, n)); });
+    sheet.querySelectorAll('[data-pj]').forEach(sl => sl.onchange = () => { delete p.term.inteira; p.term.n = +sl.dataset.pj; p.term.par = +sl.value; p.term.auto = false; recompute(); draw(); termShow(termTrecho(p, i, n)); });
     $('#tBack').onclick = () => { hist.pop(); p.term = antes; fim(); recompute(); };
     $('#tOk').onclick = () => fim();
     if(tr && !draw.once){ draw.once = 1; termShow(tr); }
@@ -3096,7 +3102,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '250';
+const APP_VER = '251';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
