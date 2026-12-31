@@ -59,7 +59,7 @@
     'Mostrar ou ocultar pontos de ônibus':'Mostrar u ocultar paradas de autobús', 'Norte para cima':'Norte arriba', 'Rumo à frente (2D)':'Rumbo al frente (2D)', 'Visão 3D':'Vista 3D',
     'O mapa não carregou. Confira a internet do celular.':'El mapa no cargó. Revisa el internet del celular.',
     'Arrastar para esconder ou mostrar a lista':'Arrastra para ocultar o mostrar la lista',
-    'Nenhuma linha ainda. Toque em':'Aún no hay líneas. Toca en', '+ Nova':'+ Nueva',
+    'Sua lista.':'Tu lista.', 'Toque em':'Toca', 'para criar uma linha,':'para crear una línea,', 'em':'', 'para adicionar uma linha à sua lista':'para agregar una línea a tu lista', 'ou em':'o', 'para gravar seu trajeto.':'para grabar tu trayecto.',
     'e marque no mapa os pontos por onde o ônibus passa, ou em':'y marca en el mapa los puntos por donde pasa el autobús, o en',
     'para o app desenhar enquanto você anda a linha.':'para que la app dibuje mientras haces la línea.',
     'Nenhuma linha encontrada. Para publicar a sua, abra a linha em Minhas linhas e toque em':'No se encontró ninguna línea. Para publicar la tuya, abre la línea en Mis líneas y toca en',

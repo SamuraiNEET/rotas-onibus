@@ -106,7 +106,7 @@ button[disabled]{opacity:.45}
 .card .sub{display:flex;gap:2px;margin-top:8px;flex-wrap:wrap}
 .var .sub{gap:clamp(8px,2.5vw,12px);align-items:center}.var .sub .detb{flex:1 0 100%}/* modo Pontos do desenho: só as abas e os botões dos pontos, para sobrar mapa */
 body[data-view=edit] #sheet.sopts>:is(.lbl,.lrow,.rnum,.stoprow,.swatches,.sw2,#eTerms,#eDets){display:none}
-.empty{color:var(--muted);line-height:1.5;margin:8px 0 14px}
+.empty{color:var(--muted);line-height:1.5;margin:8px 0 14px}.vazia{line-height:2.1}.vazia b{color:var(--text)}.vazia .mi{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;vertical-align:middle;background:var(--panel2)}.vazia .mi svg{width:17px;height:17px}.vazia .mi.p{background:var(--accent);color:#111}.vazia .mi.b{background:#fff;color:#111}.vazia .recdot{width:12px;height:12px}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .row>button{flex:1;min-width:92px}
@@ -1445,7 +1445,7 @@ function renderList(){
     </div>`; }).join('');
   sheet.innerHTML = `
     <div class="stick"><header><h1 class="ttl"><span id="bellSlot">${bellHtml()}</span><span>Minhas linhas</span></h1><div class="hdr-btns h4"><button id="bRec" class="sq" aria-label="Gravar" title="Gravar"><i class="recdot"></i></button><button class="primary sq" id="bNew" aria-label="Nova linha" title="Nova linha">${ICO_PLUS}</button><button id="bCat" class="sq catbtn" aria-label="Linhas" title="Linhas">${LICONS.bus}</button><button id="bMic" class="sq mic" aria-label="Comando de voz" title="Comando de voz">${ICO_MIC}</button></div></header></div>
-    ${cards || '<p class="empty">Nenhuma linha ainda. Toque em <b>+ Nova</b> e marque no mapa os pontos por onde o ônibus passa, ou em <b>Gravar</b> para o app desenhar enquanto você anda a linha.</p>'}
+    ${cards || `<p class="empty vazia"><b>Sua lista.</b> <span>Toque em</span> <i class="mi p" role="img" aria-label="Nova linha">${ICO_PLUS}</i> <span>para criar uma linha,</span> <span>em</span> <i class="mi b" role="img" aria-label="Linhas">${LICONS.bus}</i> <span>para adicionar uma linha à sua lista</span> <span>ou em</span> <i class="mi" role="img" aria-label="Gravar"><i class="recdot"></i></i> <span>para gravar seu trajeto.</span></p>`}
     <p class="ver">Versão ${APP_VER}</p>`;
   $('#bNew').onclick = () => startEdit(null);
   $('#bMic').onclick = () => vozAbre(); $('#bRec').onclick = startRec; $('#bCat').onclick = () => renderCatalog('');
@@ -3102,7 +3102,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '251';
+const APP_VER = '252';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
