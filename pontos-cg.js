@@ -40,19 +40,29 @@ const podeCorrigir = () => o.view() === 'list' || o.desenhando();   /* Minhas li
 const icPonto = (conf, para) => L.divIcon({className:'pcgm', iconSize:[40,40], iconAnchor:[20,20], html:'<div class="pcg' + (conf ? ' conf' : '') + (para ? ' para' : '') + (editando ? ' ed' : '') + '">' + SVG + '</div>'});
 /* de perto, o abrigo em 3D, desenhado por st3Paint (index.html), virado para a rua e recuado para a calçada; na correção continua o ícone, que mostra as cores */
 const icAbrigo = p => L.divIcon({className:'pcgm', iconSize:[40,40], iconAnchor:[20,20], html:'<div class="pcg">' + SVG + '<div class="bsp" data-id="cg" data-cg="' + p.id + '"' + (p.b === undefined ? '' : ' style="margin:calc(var(--bsz,44px)*' + (.13*Math.sin(p.b*RAD)).toFixed(3) + ') 0 0 calc(var(--bsz,44px)*' + (.13*Math.cos(p.b*RAD)).toFixed(3) + ')"') + '><canvas width="256" height="256"></canvas></div></div>'});
+/* marcadores na tela, por número: só troca o que mudou, senão todos piscam a cada movimento do mapa */
+const postos = new Map();
 function atualiza(){
-  if(!camada) return; const map = o.map; camada.clearLayers();
-  const v = o.view(); if(editando && !podeCorrigir()) return edicao(false);
-  const mk = !editando && o.marcando(); if(!editando && !mk && !o.visiveis() || !['list','combo','edit','det'].includes(v) || !pontos.size) return;
-  if(map.getZoom() < ZOOM_MIN) return;   /* de longe não aparece nada, nem agrupado (pedido do Renato) */
+  if(!camada) return; const fica = poeNaTela(); if(fica === false) return;
+  postos.forEach((v, id) => { if(!fica || !fica.has(id)){ camada.removeLayer(v.m); postos.delete(id); } });
+  if(window.st3Paint && [...postos.values()].some(v => v.t3)) st3Paint();
+}
+/* devolve os números que devem ficar; null = nenhum; false = a correção acabou de fechar e já redesenhou */
+function poeNaTela(){
+  const map = o.map, fica = new Set();
+  const v = o.view(); if(editando && !podeCorrigir()){ edicao(false); return false; }
+  const mk = !editando && o.marcando(); if(!editando && !mk && !o.visiveis() || !['list','combo','edit','det'].includes(v) || !pontos.size) return null;
+  if(map.getZoom() < ZOOM_MIN) return null;   /* de longe não aparece nada, nem agrupado (pedido do Renato) */
   const q = map.getBounds().pad(.15), s = q.getSouth(), n = q.getNorth(), w = q.getWest(), e = q.getEast(), lv = daVez(), toque = v === 'list' || editando || mk;
   const vis = []; for(const p of pontos.values()) if(p.lat > s && p.lat < n && p.lng > w && p.lng < e && !(escondidos.length && !editando && escondidos.some(k => metros(k.lat, k.lng, p.lat, p.lng) < 25))) vis.push(p);
   const solto = p => {
-    const m = L.marker([p.lat, p.lng], {icon:!editando && !mk && map.getZoom() >= ZOOM_3D ? icAbrigo(p) : icPonto(editando && p.conferir, mk ? o.para(p.id) : lv && p.linhas.includes(lv)), interactive:toque, draggable:editando, keyboard:toque, title:nome(p), alt:nome(p), zIndexOffset:300}).addTo(camada);
+    const t3 = !editando && !mk && map.getZoom() >= ZOOM_3D, conf = editando && p.conferir, para = !!(mk ? o.para(p.id) : lv && p.linhas.includes(lv)), ch = [p.lat, p.lng, p.b, t3, conf, para, editando, mk, toque].join(), tem = postos.get(p.id);
+    fica.add(p.id); if(tem){ if(tem.ch === ch) return; camada.removeLayer(tem.m); }
+    const m = L.marker([p.lat, p.lng], {icon:t3 ? icAbrigo(p) : icPonto(conf, para), interactive:toque, draggable:editando, keyboard:toque, title:nome(p), alt:nome(p), zIndexOffset:300}).addTo(camada); postos.set(p.id, {m, ch, t3});
     if(toque) m.on('click', () => mk ? o.marcar(p.id) : abre(p.id));   /* no modo Pontos do desenho, um toque marca ou desmarca */
     if(editando) m.on('dragstart', () => map.closePopup()).on('dragend', () => { const l = m.getLatLng(); solta(p.id, l.lat, l.lng); });
   };
-  vis.forEach(solto);
+  vis.forEach(solto); return fica;
 }
 function abre(id){
   const p = pontos.get(id); if(!p) return; const cx = cria('div'); cx.className = 'pcgp'; L.DomEvent.disableClickPropagation(cx);

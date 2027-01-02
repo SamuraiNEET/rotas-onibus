@@ -975,7 +975,11 @@ window.girarPonto = (id, cmd) => { const s = stopsLib.find(x => x.id===id); if(!
   if(typeof cmd==='number') s.rot = ((cmd%360)+360)%360; else if(cmd==='esquerda') s.rot = (stopRot(s)+270)%360; else if(cmd==='direita') s.rot = (stopRot(s)+90)%360; else if(cmd==='tras') s.rot = (stopRot(s)+180)%360; else if(cmd==='auto') delete s.rot; else return false;
   saveStops(); paintStop(s); return true; };
 /* pontos de Campo Grande (pontos-cg.js): a linha aberta continua mostrando os pontos dela */
-function pontosCG(){ PontosCG.esconder(showStops && stopFocus.length ? stopsForFocus(stopFocus) : []); PontosCG.atualiza(); }
+/* ponto do mapa some quando um seu, à vista, está no mesmo lugar. No desenho vale a rota em edição, e não a linha aberta antes; na aba Pontos aparecem todos */
+function pontosCG(){
+  const de = view==='edit' && edit ? (edit.mode==='stops' ? [] : [{geometry:edit.geometry.length>1 ? edit.geometry : edit.points, sel:edit.sel}]) : stopFocus;
+  PontosCG.esconder(showStops && de.length ? stopsForFocus(de) : []); PontosCG.atualiza();
+}
 /* pontos do mapa na rota em desenho. sel['pcg'+número]: 1 = para, 0 = não para; sem escolha, vale a linha registrada no ponto */
 function pcgNaRota(){
   const g = edit.geometry.length>1 ? edit.geometry : edit.points, r = {na:[], para:[]}; if(g.length<2) return r;
@@ -1016,6 +1020,7 @@ function drawStopsLayer(){
       m.on('click', () => { openStopPopup(s, m); showKnob(s, m); });
     } else if(view==='list') m.bindPopup(esc(s.name), {closeButton:false, offset:[0,-8]});
   });
+  if(list.length) st3Paint();   /* já com o desenho 3D: sem piscar */
 }
 /* ponto fora da pista: 1 m para fora do meio-fio (rua estreita, em cima dele). Depende do mapa: sem internet fica como está e é ajustado ao abrir a aba Pontos */
 const comPrazo = (p, ms = 7000) => Promise.race([p, new Promise(ok => setTimeout(() => ok(null), ms))]).catch(() => null);
@@ -1919,7 +1924,8 @@ map.on('click', e => {
     if(geom.length>1){ const pr = project(geom, cumulative(geom), [lat,lng], 0, geom.length-1); if(pr.d<=45) b = Math.round(bearing(geom[pr.i], geom[pr.i+1])); }
     if(geom.length<2){ toast('Desenhe o trajeto antes de marcar os pontos.'); return; }
     const ja = pcgAqui(lat, lng, b); if(ja){ if(pcgPara.has(ja.id)) toast('Já existe um ponto aqui.'); else { pcgToca(+ja.id.slice(3)); toast('Esse ponto já existe no mapa. Marquei para esta rota.', 3500); } return; }
-    if(nearStop(lat,lng,12,b) || stopsLib.some(x => x.so && edit.sel[x.id]===1 && hav([x.lat,x.lng],[lat,lng])<=12)){ toast('Já existe um ponto aqui.'); return; }
+    const meu = nearStop(lat,lng,12,b); if(meu && edit.sel[meu.id]!==1 && !stopMk[meu.id]?._map){ edit.sel[meu.id] = 1; drawStopsLayer(); updateInfo(); toast('Esse ponto já existe. Marquei para esta rota.', 3500); return; }   /* estava oculto nesta rota */
+    if(meu || stopsLib.some(x => x.so && edit.sel[x.id]===1 && hav([x.lat,x.lng],[lat,lng])<=12)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat, lng, so:1}; if(b!==undefined) s.b=b;
     else { toast('Toque mais perto da linha.'); return; }
     stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); if(stopMk[s.id]) showKnob(s, stopMk[s.id]);
@@ -2259,7 +2265,8 @@ function navStops(r, g, cum, sel){
   return fixos.concat(reg.filter(p => p.para && !fixos.some(m => perto(m, p)) && (sel[p.id]===1 || !stopsLib.some(m => sel[m.id]===0 && hav([m.lat,m.lng],[p.lat,p.lng]) < 25 && (m.b===undefined || angDiff(m.b, p.rb) < 75))))).sort((a,b) => a.along-b.along);
 }
 /* zoom escolhido pelo motorista na navegação: vale para a próxima rota, para a troca (manual ou automática) e ao abrir de novo */
-let navZ = Math.max(17.5, Math.min(22, parseFloat(pref.get('navzoom','19')) || 19)), navZT = 0;
+const ZOOM_PADRAO = 21;   /* de quem nunca mexeu e do botão que volta os ajustes */
+let navZ = Math.max(17.5, Math.min(22, parseFloat(pref.get('navzoom','')) || ZOOM_PADRAO)), navZT = 0;
 function navZoomGuarda(z, fora){ if(!fora && (!nav || !nav.started)) return; z = Math.max(17.5, Math.min(22, z)); if(nav) nav.userZoom = z; if(Math.abs(z - navZ) < .01) return; navZ = z; clearTimeout(navZT); navZT = setTimeout(() => pref.set('navzoom', navZ.toFixed(2)), 300); }
 function ajZoom(z){ z = Math.max(nav ? 17.5 : 10, Math.min(22, z)); if(nav || z>=17.5) navZoomGuarda(z, true); if(motorOn()) motor.zoomPara(z); else map.setZoom(z, {animate:false}); return z; }
 /* "Na bifurcação" só em rodovia: a via da bifurcação ou a de onde se vem tem de ser BR, MS ou Rodovia. As curvas marcadas à mão ficam */
@@ -2945,7 +2952,9 @@ async function st3Load(){
     const T = V3.T || (V3.T = await import('three'));
     const [{GLTFLoader}, {MeshoptDecoder}, {RoomEnvironment}] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/environments/RoomEnvironment.js')]);
     const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:true}); ren.setPixelRatio(1); ren.setSize(S, S, false); ren.setClearColor(0,0); ren.shadowMap.enabled = true; ren.toneMapping = T.ACESFilmicToneMapping;
+    const ren = new T.WebGLRenderer({canvas:cv, alpha:true, antialias:true}); ren.setPixelRatio(1); ren.setSize(S, S, false); ren.setClearColor(0,0); ren.shadowMap.enabled = true;
+    /* o aparelho pode derrubar o 3D por falta de memória, e aí o abrigo sairia em branco: volta o ícone comum e tenta de novo (até 3 vezes) */
+    cv.addEventListener('webglcontextlost', () => { ST3.ready = false; ST3.cache.clear(); ST3.failed = (ST3.failed||0) + 1; document.querySelectorAll('.bsp.rdy').forEach(el => { el.classList.remove('rdy'); el._k = ''; }); setTimeout(() => { ST3.loading = false; }, 3000); }); ren.toneMapping = T.ACESFilmicToneMapping;
     const sc = new T.Scene(); sc.environment = new T.PMREMGenerator(ren).fromScene(new RoomEnvironment(), .04).texture;
     const hemi = new T.HemisphereLight(0x9fb4e0, 0x2a2d38, .8), key = new T.DirectionalLight(0xfff1dd, 1.7); key.position.set(-4,8,-3); key.castShadow = true; key.shadow.mapSize.set(512,512);
     Object.assign(key.shadow.camera, {left:-5,right:5,top:5,bottom:-5,near:1,far:30}); sc.add(hemi, key);
@@ -2974,7 +2983,7 @@ async function st3Load(){
       ST3.cache.set(k, hit); if(ST3.cache.size > 160) ST3.cache.delete(ST3.cache.keys().next().value);
       return hit;
     };
-    ST3.ready = true;
+    ST3.ready = !ren.getContext().isContextLost();
   }catch(e){ ST3.loading = false; ST3.failed = (ST3.failed||0) + 1; }
 }
 function st3Paint(){
@@ -3058,7 +3067,7 @@ function bindAjuste(onIcon){
   const oi = $('#oIcon'); if(oi) oi.onclick = onIcon;
   gpsTxt(); updLogin(); { const l = $('#ajLogin'); if(l) l.onclick = () => { ajFecha(); openAuth(); }; }
   { const R = $('#aReta'), C = $('#aCurva'), ver = a => { R.value = a.reta; C.value = a.curva; $('#oReta').textContent = a.reta + '°'; $('#oCurva').textContent = a.curva + '°'; };
-    R.oninput = () => ver(MapaNavegar.angulos({reta:R.value, curva:C.value})); C.oninput = () => ver(MapaNavegar.angulos({reta:Math.min(R.value, C.value), curva:C.value})); $('#aRec').onclick = () => ver(MapaNavegar.angulos({})); ver(MapaNavegar.angulos()); }
+    R.oninput = () => ver(MapaNavegar.angulos({reta:R.value, curva:C.value})); C.oninput = () => ver(MapaNavegar.angulos({reta:Math.min(R.value, C.value), curva:C.value})); $('#aRec').onclick = () => { ver(MapaNavegar.angulos({})); const Z = $('#aZoom'); if(Z){ Z.value = ZOOM_PADRAO; $('#oZoom').textContent = ZOOM_PADRAO.toFixed(1); ajZoom(ZOOM_PADRAO); } }; ver(MapaNavegar.angulos()); }
   { const Z = $('#aZoom'); if(Z){ if(!nav) Z.min = 10; const z0 = Math.max(+Z.min, Math.min(22, (nav && nav.userZoom) || map.getZoom() || 19)); Z.value = z0; $('#oZoom').textContent = (+Z.value).toFixed(1);
     Z.oninput = () => { const z = +Z.value; $('#oZoom').textContent = z.toFixed(1); ajZoom(z); }; } }
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; laneMuda(b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
@@ -3102,7 +3111,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '252';
+const APP_VER = '253';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
