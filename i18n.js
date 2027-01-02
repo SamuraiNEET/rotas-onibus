@@ -114,6 +114,8 @@
     'Ajustado: 1 m fora do meio-fio, à direita':'Ajustado: 1 m fuera del brocal, a la derecha', 'Ajustado: em cima do meio-fio (rua estreita)':'Ajustado: sobre el brocal (calle angosta)', 'Deixar onde eu soltei':'Dejar donde la solté',
     'Rua, linha ou número do ponto':'Calle, línea o número de la parada', 'Procurar ponto':'Buscar parada', 'Pontos de ônibus':'Paradas de autobús', 'Carregando as ruas…':'Cargando las calles…', 'Nenhum ponto encontrado.':'No se encontró ninguna parada.', '1 ponto encontrado':'1 parada encontrada', 'Mais próximos de você, em linha reta':'Más cercanas a ti, en línea recta',
     'Esse ponto já existe. Marquei para esta rota.':'Esa parada ya existe. La marqué para esta ruta.',
+    'Dentro do terminal não precisa de ponto.':'Dentro del terminal no hace falta parada.', 'Créditos':'Créditos', 'Demonstração':'Demostración', 'Em breve':'Próximamente',
+    'Último ponto passou. Posição: Esquerda':'Pasó la última parada. Posición: Izquierda',
     'Fale e solte para terminar':'Habla y suelta para terminar', 'Um instante…':'Un momento…', 'Nenhuma linha encontrada.':'No se encontró ninguna línea.',
     'O banco de dados ainda pede login. Entre no Perfil para ver as Linhas.':'La base de datos todavía pide iniciar sesión. Entra en el Perfil para ver las Líneas.',
     'Banco de dados indisponível agora (sem internet?).':'Base de datos no disponible ahora (¿sin internet?).', 'Conectando ao banco de dados… Tente de novo em instantes.':'Conectando a la base de datos… Intenta de nuevo en un momento.',

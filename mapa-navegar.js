@@ -332,15 +332,25 @@ window.MapaNavegar = function(canvas, op){
     c.width = (w+8)*e; c.height = (h+8)*e; x.scale(e, e); x.translate(4, 3); x.font = f; x.shadowColor = '#0006'; x.shadowBlur = 3*e; x.shadowOffsetY = e; x.beginPath(); x.roundRect(0, 0, w, h, forte ? h/2 : 6); x.fillStyle = forte ? mist('#1558c9', '#2f6fe0', nv) : mist('#ffffff', '#24364d', nv); x.fill(); x.shadowColor = 'transparent';
     x.fillStyle = forte ? '#fff' : nv >= .65 ? '#f2f6ff' : '#1b1e23'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, w/2, h/2 + .5); i = {c, w:w+8, h:h+8}; imgs.set(ch, i); return i;
   }
+  /* nome de rua: balão de conversa com a ponta em cima da rua de que ele fala. Perto da borda o balão se afasta dela e a ponta fica. Devolve [x0, y0, x1, y1, im] */
+  const PONTA = 13;
+  /* o corpo do balão escorrega para o lado (dx) quando falta lugar; a ponta continua na rua, até no cantinho */
+  function caixaRua(m, dx = m.dx || 0){ const im = placa(m.n), e = m.e, [x, y] = m.p, w = im.w*e/2, cx = w*2 > W-12 ? W/2 : lim(x+dx, w+6, W-w-6); return [cx-w, y-PONTA*e-(im.h-5)*e, cx+w, y, im]; }
+  function balaoRua(m){
+    const [x0, y0, x1, y, im] = caixaRua(m), e = m.e, x = m.p[0], b = y-PONTA*e-.6, bx = lim(x, x0+14*e, x1-14*e);
+    ctx.strokeStyle = mist('#5f6b7a', '#a9bedb', nv); ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.roundRect(x0+4*e, y0+3*e, (im.w-8)*e, (im.h-8)*e, 6*e); ctx.moveTo(bx-7*e, b); ctx.lineTo(x, y); ctx.lineTo(bx+7*e, b); ctx.stroke();   /* contorno: a ponta aparece também em cima de rua clara */
+    ctx.drawImage(im.c, x0, y0, im.w*e, im.h*e);
+    ctx.fillStyle = mist('#ffffff', '#24364d', nv); ctx.beginPath(); ctx.moveTo(bx-7*e, b); ctx.lineTo(bx+7*e, b); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
+  }
   function simbolo(k){ const ch = 'i' + k + noite; let i = imgs.get(ch); if(i) return i; const e = dprMax*1.6, c = document.createElement('canvas'), x = c.getContext('2d');
     if(k === 'semaforo'){ c.width = 14*e; c.height = 30*e; x.scale(e, e); x.fillStyle = '#20262f'; x.strokeStyle = '#ffffffd0'; x.lineWidth = 1.2; x.beginPath(); x.roundRect(1, 1, 12, 28, 4); x.fill(); x.stroke(); ['#ff5a52','#ffc531','#35c759'].forEach((q, j) => { x.fillStyle = q; x.beginPath(); x.arc(7, 7+j*8, 3, 0, 7); x.fill(); }); i = {c, w:14, h:30}; }
     else if(k === 'controle'){ c.width = c.height = 28*e; x.scale(e, e); x.beginPath(); x.arc(14, 14, 12.5, 0, 7); x.fillStyle = '#7c3aed'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.stroke(); x.beginPath(); x.moveTo(8.5, 14.5); x.lineTo(12.5, 18.5); x.lineTo(19.5, 10); x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; x.stroke(); i = {c, w:28, h:28}; }
     else { c.width = c.height = 28*e; x.scale(e, e); x.translate(14, 14); icone(x, k, 12.5, noite); i = {c, w:28, h:28}; } imgs.set(ch, i); return i; }
   function escolhe(){   /* 4 vezes por segundo: o que merece placa agora. A posição de cada uma no mundo é fixa. */
     const atual = cam.fora < .5 ? viaEm(pos.d+12) : ro.livre ? frente.via : '', quer = new Set(), alc = lim(3200/S, 70, 420), porNome = new Map();
-    for(const [id, m] of marcas) if(m.tipo === 'rua'){ const f = RY(m.x, m.y), p = f > -4 && f < alc && m.n !== atual && proj(m.x, m.y); if(p && p[0] > 30 && p[0] < W-30){ quer.add(id); porNome.set(m.n, {m, s:-1e9}); } }
+    for(const [id, m] of marcas) if(m.tipo === 'rua'){ const f = RY(m.x, m.y), p = f > -4 && f < alc && m.n !== atual && proj(m.x, m.y); if(p && p[0] > 6 && p[0] < W-6){ quer.add(id); porNome.set(m.n, {m, s:-1e9}); } }
     for(const b of blocos.values()){ if(!b.pronto) continue;
-      if(b.nomes) for(const a of b.nomes){ if(a.n === atual) continue; const f = RY(a.x, a.y); if(f < 12 || f > alc*.9) continue; const r = Math.abs(RX(a.x, a.y)); if(r > 70 && r > f*.8) continue; const c = porNome.get(a.n), s = Math.abs(r-20) + f*.35; if(!c || s < c.s) { const p = proj(a.x, a.y); if(p && p[0] > 50 && p[0] < W-50) porNome.set(a.n, {m:{tipo:'rua', n:a.n, x:a.x, y:a.y}, s}); } }
+      if(b.nomes) for(const a of b.nomes){ if(a.n === atual) continue; const f = RY(a.x, a.y); if(f < 12 || f > alc*.9) continue; const r = Math.abs(RX(a.x, a.y)); if(r > 70 && r > f*.8) continue; const c = porNome.get(a.n), s = Math.abs(r-20) + f*.35; if(!c || s < c.s) { const p = proj(a.x, a.y); if(p && p[0] > 14 && p[0] < W-14) porNome.set(a.n, {m:{tipo:'rua', n:a.n, x:a.x, y:a.y}, s}); } }
       if(b.pts) for(const a of b.pts) pt(a); }
     for(const a of proprios) pt(a);
     function pt(a){ const f = RY(a.x, a.y); if(f < -20 || f > (a.tipo === 'local' ? alc*.55 : alc*.8)) return; const p = proj(a.x, a.y); if(!p || p[0] < -20 || p[0] > W+20) return; quer.add(a.id); if(!marcas.has(a.id)) marcas.set(a.id, {...a, a:0, an:0}); }
@@ -367,7 +377,8 @@ window.MapaNavegar = function(canvas, op){
     const bate = (b, f) => ocup.some(o => o[0] < b[2]-f && o[2] > b[0]+f && o[1] < b[3]-f && o[3] > b[1]+f);
     for(const m of lista){
       const e = lim(.45 + m.p[2]*.6, .55, 1.25); m.e = e; const em3d = m.em3d = abrigo(m), [x, y] = m.p; let some = 1 - suave((m.p[3]*S/H - 2.4)/1.2);
-      if(m.tipo === 'rua'){ const im = placa(m.n), w = im.w*e/2, b = [x-w, y-im.h*e, x+w, y]; m.ok = m.quer && !bate(b, m.a > .3 ? 6 : -4); if(m.ok) ocup.push(b); }
+      if(m.tipo === 'rua'){ const desvio = l => l*Math.max(0, placa(m.n).w*e/2 - 9*e), folga = m.a > .3 ? 6 : -4, l = m.quer ? [m.vira || 0, 0, 1, -1].find(l => !bate(caixaRua(m, desvio(l)), folga)) : undefined;
+        m.ok = l !== undefined; if(m.ok){ m.vira = l; ocup.push(caixaRua(m, desvio(l))); } const alvo = desvio(m.vira || 0); m.dx = m.a > 0 ? (m.dx || 0) + (alvo-(m.dx || 0))*Math.min(1, dt*6) : alvo; }
       else if(em3d){ const s = m.lado*.36, b = [x-s, y-s, x+s, y+s*.4]; m.ok = m.quer; m.alto = m.lado*.36 + 5; if(m.ok) ocup.push(b);
         const it = m.ok && m.n && m.p[3] < 2600/S && placa(m.n); let okn = false; if(it){ const w = it.w*e*.45, t = y-m.alto, c = [x-w, t-it.h*e*.9, x+w, t]; okn = !bate(c, m.an > .3 ? 6 : -3); if(okn) ocup.push(c); } m.an = lim(m.an + (okn ? dt : -dt)*3.5, 0, 1); }
       else { const im = simbolo(m.k), alto = (m.tipo === 'local' ? 4 : 20)*e, r = im.w*e/2, b = [x-r, y-alto-im.h*e, x+r, y]; m.alto = alto; m.ok = m.quer && !bate(b, m.a > .3 ? 7 : 0); if(m.ok) ocup.push(b);
@@ -376,7 +387,7 @@ window.MapaNavegar = function(canvas, op){
     }
     lista.sort((a, b) => b.p[3]-a.p[3]);
     for(const m of lista){ const a = suave(m.a)*m.some, [x, y] = m.p, e = m.e; if(a <= .01) continue; ctx.globalAlpha = a;
-      if(m.tipo === 'rua'){ const im = placa(m.n); ctx.drawImage(im.c, x-im.w*e/2, y-im.h*e, im.w*e, im.h*e); continue; }
+      if(m.tipo === 'rua'){ balaoRua(m); continue; }
       if(m.em3d){ const l = m.lado; ctx.drawImage(m.img3d, x-l/2, y-l/2-l*se/6.4, l, l); if(m.an > 0){ const it = placa(m.n), q = e*.9; ctx.globalAlpha = a*suave(m.an); ctx.drawImage(it.c, x-it.w*q/2, y-m.alto-it.h*q, it.w*q, it.h*q); } continue; }
       const im = simbolo(m.k); if(m.alto > 6){ ctx.strokeStyle = mist('#4a5361', '#8fa2bb'); ctx.lineWidth = 2.4*e; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y-m.alto); ctx.stroke(); }
       ctx.drawImage(im.c, x-im.w*e/2, y-m.alto-im.h*e, im.w*e, im.h*e);

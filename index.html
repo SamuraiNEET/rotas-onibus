@@ -160,8 +160,8 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 #fabs button.pill{width:auto;border-radius:22px;padding:0 14px 0 10px;grid-auto-flow:column;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}#fabs button.pill svg{width:20px;height:20px}
 #fabs button[hidden]{display:none}
 #viaNome{position:absolute;left:0;right:0;bottom:calc(var(--sheetH,120px) + 10px);margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:900;padding:7px 14px;border-radius:999px;background:#1558c9;color:#fff;font:700 15px/1.1 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px #0006;pointer-events:none}body.night #viaNome{background:#2f6fe0}#viaNome[hidden],#viaEntra[hidden],#stage:not(.motor)~#viaNome,#stage:not(.motor)~#viaEntra{display:none}
-#viaEntra{position:absolute;left:0;top:0;z-index:901;max-width:min(240px,calc(100% - 16px));padding:8px 13px;border-radius:14px;background:#ffb020;color:#1a1200;font:800 15px/1.15 system-ui,sans-serif;box-shadow:0 3px 10px #0007;pointer-events:none}#viaEntra span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#viaEntra::after{content:'';position:absolute;left:var(--px,50%);bottom:-11px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top:12px solid #ffb020}#viaEntra.baixo::after{bottom:auto;top:-11px;border-top:0;border-bottom:12px solid #ffb020}
+#viaEntra{position:absolute;left:0;top:0;z-index:901;opacity:0;transition:opacity .35s;max-width:min(240px,calc(100% - 16px));padding:8px 13px;border-radius:14px;background:#ffb020;color:#1a1200;font:800 15px/1.15 system-ui,sans-serif;box-shadow:0 3px 10px #0007;pointer-events:none}#viaEntra span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#viaEntra::after{content:'';position:absolute;left:var(--px,50%);bottom:-11px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top:12px solid #ffb020;transform-origin:50% 0;transform:skewX(var(--sk,0rad))}
 /* na navegação, o nome da rua tem uma faixa só dele entre o painel e a velocidade */
 @media (max-width:819px){body[data-view=nav] #fabs{bottom:calc(var(--sheetH,120px) + 50px)}}
 @media (min-width:820px){#viaNome{bottom:18px}}
@@ -288,7 +288,9 @@ body.m3d.farol .dk{filter:invert(1) hue-rotate(180deg) brightness(2.05) contrast
 .lg.av svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
 .lg[hidden],body[data-view=nav] #bLogin{display:none}#bLogin{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;box-shadow:0 2px 10px #0006}
 #authModal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
-#authModal[hidden]{display:none}
+#authModal[hidden]{display:none}#authModal.soic .amh>:not(h2){display:none!important}
+/* janelas que abrem por cima do mapa: 50% transparentes, com o fundo um pouco desfocado para dar para ler */
+#authModal .box,#ajBubble,#vozBox .vz,#pcgPainel,#colPop{background:color-mix(in srgb,var(--panel) 50%,transparent)!important;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}:is(#authModal .box,#ajBubble,#vozBox .vz,#pcgPainel){--muted:#d5deea;text-shadow:0 1px 2px #000c}#ajBubble::after{background:color-mix(in srgb,var(--panel) 50%,transparent)!important;clip-path:polygon(0 0,0 100%,100% 100%)}
 #authModal .box{position:relative;width:100%;max-width:380px;max-height:90%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 18px 18px;box-shadow:0 12px 40px #000a}
 #rain{position:absolute;inset:0;width:100%;height:100%;z-index:860;pointer-events:none;display:none}
 body.rain #rain{display:block}
@@ -322,9 +324,10 @@ body.rain1 #wxL{background:#a8dcff;color:#06304f}body.rain2 #wxL{background:#2a6
 .lgm button:hover,.lgm button:focus{background:#ffffff14}
 .amh{display:flex;align-items:center;gap:10px;margin:0 36px 10px 0}
 .upb{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--panel2,#1f2a3d);border:1px solid var(--line);color:var(--fg,#e8eefc);flex:none}.upb svg{width:20px;height:20px}.upb.spin svg{animation:upspin .8s linear infinite}@keyframes upspin{to{transform:rotate(360deg)}}
-.amver{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}.amver a{color:inherit}
+.amver{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}.amver a{color:inherit}.amx{margin-top:12px;flex-direction:column}.amx button{min-height:44px;background:var(--panel2)}
 .amh h2{margin:0!important}
 .avb{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--accent);background:var(--panel2)}
+.avb[hidden]{display:none}.amh>.lg{padding:0;border:0;background:none}
 .avb img,.lg.av img{width:100%;height:100%;object-fit:cover;display:block}
 .avb svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
 .lg.av{overflow:hidden}
@@ -530,7 +533,7 @@ function passes(line, cum, p, maxD){
 /* onde (em metros desde o A) o ponto de ônibus fica na linha, ou null se ele não é desta linha/sentido.
    sel: 1 sempre mostra, 0 sempre esconde. Com "b": só a passagem cujo rumo difere até 75°. Sem "b": só à direita, até 35 m. */
 function stopAlong(st, g, cum, sel, maxD){
-  const v = (sel||{})[st.id]; if(v===0 || st.so && v!==1) return null;
+  const v = (sel||{})[st.id]; if(v===0 || st.so && v!==1 || noTerminal(st.lat, st.lng)) return null;
   const p = [st.lat, st.lng], near = a => a.reduce((x,y) => !x || y.d<x.d ? y : x, null);
   const okB = q => angDiff(st.b, q.rb) <= 75;
   if(v===1){ const ps = passes(g, cum, p, 60); if(!ps.length) return null; const ok = st.b===undefined ? ps : ps.filter(okB); return near(ok.length ? ok : ps); }
@@ -754,23 +757,27 @@ function motorLiga(on){
   $('#stage').classList.toggle('motor', on); motor.ligar(on); if(!on){ $('#navVeh').replaceChildren(); applyMeIcon(); } return on;
 }
 /* nome da rua atual: na navegação fica atrás do veículo, pouco acima do painel de baixo */
-let viaT = 0, viaCx = null, entT = {w:0, h:0, top:0};
+let viaT = 0, viaCx = null, viaBt = [], entT = {w:0, h:0, top:0}, entS = {x:0, y:0, on:false, t:0};
 function viaMostra(e){
-  const b = $('#viaNome'), en = $('#viaEntra'), n = nav && e.fora < .5 ? e.via || '' : ''; if(!nav){ if(!b.hidden) b.hidden = true; if(!en.hidden) en.hidden = true; viaCx = null; return null; }
+  const b = $('#viaNome'), en = $('#viaEntra'), n = nav && e.fora < .5 ? e.via || '' : ''; if(!nav){ if(!b.hidden) b.hidden = true; if(!en.hidden) en.hidden = true; if(entS.on){ entS.on = false; en.style.opacity = 0; } viaCx = null; return null; }
   const muda = b.textContent !== n; if(n && muda) b.textContent = n; if(b.hidden === !!n) b.hidden = !n;
   /* rua em que vai entrar: balão de conversa com a ponta na esquina */
   const q = e.entrada, tx = en.firstElementChild, novo = !!q && tx.textContent !== q.via; if(novo) tx.textContent = q.via;
   if(muda || novo || !viaCx || performance.now()-viaT > 500){ viaT = performance.now(); if(q) en.hidden = false; const r = b.getBoundingClientRect(), wx = $('#wxL'), hud = $('#hud'); viaCx = [r.left, r.top, r.right, r.bottom];
+    viaBt = [...document.querySelectorAll('#stage ~ * button, #stage ~ button')].map(x => x.getBoundingClientRect()).filter(c => c.width > 30 && c.width < 80 && (c.right < 90 || c.left > innerWidth - 90) && c.top < r.top).map(c => [c.left, c.top, c.right, c.bottom]);   /* botões dos cantos */
     entT = {w:en.offsetWidth, h:en.offsetHeight, top:Math.max(hud.hidden ? 0 : hud.getBoundingClientRect().bottom, wx.hidden ? 0 : wx.getBoundingClientRect().bottom) + 6}; }
-  const base = n ? viaCx[1] - 6 : innerHeight, ve = !!q && q.x > 0 && q.x < innerWidth && q.y > entT.top + 4 && q.y < base; let cx = null;
-  if(ve){ const w = entT.w, h = entT.h, baixo = q.y - 12 - h < entT.top, x = Math.max(8, Math.min(innerWidth - 8 - w, q.x - w/2)), y = baixo ? q.y + 12 : q.y - 12 - h;
-    en.classList.toggle('baixo', baixo); en.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; en.style.setProperty('--px', Math.max(16, Math.min(w - 16, q.x - x)).toFixed(1) + 'px'); cx = [x, Math.min(y, q.y), x + w, Math.max(y + h, q.y)]; }
-  if(en.hidden === ve) en.hidden = !ve; return cx ? [viaCx, cx] : [viaCx];
+  /* sempre acima da esquina: aparece quando cabe embaixo do aviso de cima e desce junto com ela, sem trocar de lado (era o que dava o pulo). Entra e sai aos poucos */
+  /* a ponta é móvel: a esquina pode estar no cantinho (ou um pouco fora da tela) e o balão desvia dos botões, com a ponta inclinada até ela */
+  const W = innerWidth, base = n ? viaCx[1] - 6 : innerHeight, w = entT.w, h = entT.h, agora = performance.now(), ve = !!q && q.x > -40 && q.x < W + 40 && q.y - 12 - h > entT.top - (entS.on ? 16 : 0) && q.y < base; let cx = null;
+  if(ve){ const qx = Math.max(6, Math.min(W - 6, q.x)), y = q.y - 12 - h; let a = 8, b = W - 8; for(const o of viaBt) if(o[1] < y + h + 6 && o[3] > y - 6){ if(o[0] > W/2) b = Math.min(b, o[0] - 6); else a = Math.max(a, o[2] + 6); }
+    if(b - a < w){ a = 8; b = W - 8; } const x = Math.max(a, Math.min(b - w, qx - w/2)), k = entS.on && !novo ? 1 - Math.exp(-Math.min(.1, (agora - entS.t)/1000)/.08) : 1;
+    entS.x += (x - entS.x)*k; entS.y += (y - entS.y)*k; en.style.transform = `translate(${entS.x.toFixed(1)}px,${entS.y.toFixed(1)}px)`; const px = Math.max(20, Math.min(w - 20, qx - entS.x)); en.style.setProperty('--px', px.toFixed(1) + 'px'); en.style.setProperty('--sk', Math.atan(Math.max(-36, Math.min(36, qx - entS.x - px))/12).toFixed(3) + 'rad'); cx = [entS.x, entS.y, entS.x + w, entS.y + h + 12]; }
+  if(ve !== entS.on){ entS.on = ve; en.style.opacity = ve ? 1 : 0; } entS.t = agora; return cx ? [viaCx, cx, ...viaBt] : [viaCx, ...viaBt];
 }
 /* a cada quadro: veículo escolhido no Perfil no lugar certo da tela, e curvas novas no aviso de cima */
 function motorQuadro(e){
   const box = $('#navVeh'), k = vehKind(), dom = !simples(k), el = meMarker && meMarker._icon && meMarker._icon.firstElementChild;
-  const cr = vehColor(); if(nav && nav.sigOk) SIG = sinalEm(e.d/e.total*nav.total); motor.opcoes({nomeFora:viaMostra(e), veiculo:!dom, bolinha:k==='dot', pisca:performance.now()%1400 < 700 ? SIG : 0, meia:dom && V3SPEC[k] ? V3SPEC[k].w/2*vehPxm(k, e.zoom) : 0, alto:dom && V3SPEC[k] ? V3SPEC[k].alt*vehPxm(k, e.zoom) : 0, cor:cr ? [cr, simples(k) ? setaCor2(cr, vehColor2()) : cr] : null, faixa:+pref.get('lane','3') || 0}); if(el){ if(dom) box.replaceChildren(el); else el.id = ''; } if(!dom && box.firstChild) box.replaceChildren();
+  const cr = vehColor(); if(nav && nav.sigOk) SIG = sinalEm(e.d/e.total*nav.total); motor.opcoes({nomeFora:viaMostra(e), veiculo:!dom, bolinha:k==='dot', pisca:performance.now()%1400 < 700 ? SIG : 0, meia:dom && V3SPEC[k] ? V3SPEC[k].w/2*vehPxm(k, e.zoom) : 0, alto:dom && V3SPEC[k] ? V3SPEC[k].alt*vehPxm(k, e.zoom) : 0, cor:cr ? [cr, simples(k) ? setaCor2(cr, vehColor2()) : cr] : null, faixa:+laneDe() || 0}); if(el){ if(dom) box.replaceChildren(el); else el.id = ''; } if(!dom && box.firstChild) box.replaceChildren();
   if(dom){ const st = box.style, g = e.tela.giro.toFixed(1); st.left = e.tela.x + 'px'; st.top = e.tela.y + 'px'; st.setProperty('--hd', 0); st.setProperty('--isy', 1); st.setProperty('--mh', g); const zv = zvOf(e.zoom).toFixed(4); [st, $('#map').style].forEach(q => q.setProperty('--zv', zv)); $('#map').style.setProperty('--mh', g); }
   if(nav) navZoomGuarda(motor.zoomAlvo);
   if(e.versao !== motorVer){ motorVer = e.versao; motorPassos(e); }
@@ -860,6 +867,9 @@ const TERM_R = 220;   /* raio do terminal: dentro dele não conta desvio nem "fo
 const termLayer = L.layerGroup().addTo(map);
 TERMINALS.forEach(t => L.marker([t.lat,t.lng], {icon:L.divIcon({className:'termIc', html:'<b>T</b><span>'+t.n+'</span>', iconSize:[26,26], iconAnchor:[13,13]}), interactive:false, keyboard:false, zIndexOffset:300}).addTo(termLayer));
 function nearTerminal(p, r){ r = r || TERM_R; for(const t of TERMINALS){ if(hav(p,[t.lat,t.lng])<=r) return t; } return null; }
+/* dentro do terminal não tem ponto: o T já marca. As plataformas ficam a até 44 m do centro e o ponto de rua mais perto, a 136 m */
+const SEM_PT = 'Dentro do terminal não precisa de ponto.';
+function noTerminal(lat, lng){ return !!nearTerminal([lat, lng], 70); }
 function termZoom(){ const z = map.getZoom(); document.getElementById('map').classList.toggle('term-names', z>=15); if(z>=12){ if(!map.hasLayer(termLayer)) termLayer.addTo(map); } else if(map.hasLayer(termLayer)) map.removeLayer(termLayer); }
 map.on('zoomend', termZoom); termZoom();
 const arrowLayer = L.layerGroup().addTo(map);
@@ -948,7 +958,7 @@ function stopsForFocus(list){
     let a=90,b=-90,c=180,d=-180; g.forEach(q => { if(q[0]<a)a=q[0]; if(q[0]>b)b=q[0]; if(q[1]<c)c=q[1]; if(q[1]>d)d=q[1]; });
     const sel = r.sel || {};
     stopsLib.forEach(st => {
-      if(out.has(st.id)) return;
+      if(out.has(st.id) || noTerminal(st.lat, st.lng)) return;
       const v = sel[st.id];
       if(v===1) { out.set(st.id, st); return; }
       if(v===0 || st.so || st.lat<a-.0006 || st.lat>b+.0006 || st.lng<c-.0006 || st.lng>d+.0006) return;
@@ -1035,6 +1045,7 @@ async function arrumaPontos(l){
   if(n){ if(view==='edit') hideKnob(); drawStopsLayer(); toast(n===1 ? '1 ponto saiu da rua para a calçada.' : `${n} pontos saíram da rua para a calçada.`, 3500); } return n;
 }
 async function soltaPonto(s, ll){
+  if(noTerminal(ll.lat, ll.lng)){ toast(SEM_PT); drawStopsLayer(); return; }
   hideKnob(); s.lat = ll.lat; s.lng = ll.lng; delete s.fixo; saveStops(); const r = await naCalcada(s.id); if(!r || view!=='edit') return; drawStopsLayer();
   const box = document.createElement('div'), t = document.createElement('div'), k = document.createElement('button'); L.DomEvent.disableClickPropagation(box); t.className = 'sinfo';
   t.textContent = r.c.guia ? 'Ajustado: em cima do meio-fio (rua estreita)' : 'Ajustado: 1 m fora do meio-fio, à direita'; k.textContent = 'Deixar onde eu soltei';
@@ -1919,7 +1930,7 @@ map.on('click', e => {
   if(Date.now()-lastPopupClose<400) return;
   if(edit.detDraw){ addDetPt(e.latlng); return; }
   if(edit.mode==='stops'){
-    const {lat,lng} = e.latlng;
+    const {lat,lng} = e.latlng; if(noTerminal(lat, lng)){ toast(SEM_PT); return; }
     let b; const geom = edit.geometry.length>1 ? edit.geometry : edit.points;
     if(geom.length>1){ const pr = project(geom, cumulative(geom), [lat,lng], 0, geom.length-1); if(pr.d<=45) b = Math.round(bearing(geom[pr.i], geom[pr.i+1])); }
     if(geom.length<2){ toast('Desenhe o trajeto antes de marcar os pontos.'); return; }
@@ -2237,8 +2248,18 @@ document.addEventListener('visibilitychange', () => { if(nav && document.visibil
 
 /* linha da navegação: fixa na rota desenhada, grossa (≈ metade da rua: do centro até o meio-fio) e deslocada para a direita do sentido de marcha */
 const NAV_W = 3.4;
-const navOg = g => { const f = +pref.get('lane','3') || 0; return offsetRight(g, f > 0 ? NAV_W/2 : f < 0 ? -NAV_W/2 : 0); };   /* a linha fica do lado escolhido em Posição */
-function laneMuda(v){ pref.set('lane', v); if(!nav) return; nav.og = navOg(nav.route.geometry); setArrows([{g:nav.og}]); nav.rest.setLatLngs(nav.og); if(me) navUpdate(); }
+const navOg = g => { const f = +laneDe() || 0; return offsetRight(g, f > 0 ? NAV_W/2 : f < 0 ? -NAV_W/2 : 0); };   /* a linha fica do lado escolhido em Posição */
+function laneMuda(v){ pref.set('lane', v); if(!nav) return; nav.laneMao = nav.laneAuto!=null; nav.laneAuto = null; laneLinha(); if(me) navUpdate(); }
+function laneLinha(){ nav.og = navOg(nav.route.geometry); setArrows([{g:nav.og}]); nav.rest.setLatLngs(nav.og); }
+/* posição que vale agora: a automática do fim da linha ou a escolhida */
+function laneDe(){ return nav && nav.laneAuto!=null ? nav.laneAuto : pref.get('lane','3'); }
+/* passou o último ponto e só falta o terminal: vai para o meio (30 m depois do ponto) e para a esquerda (80 m). Não muda a posição guardada, e se o motorista escolher outra vale a dele */
+function laneFim(){
+  if(nav.ultPonto===undefined){ const g = nav.route.geometry, l = nearTerminal(g[g.length-1]) ? nav.stops : []; nav.ultPonto = l.length ? Math.max(...l.map(s => s.along)) : null; }
+  if(nav.ultPonto===null) return; const d = nav.along - nav.ultPonto; if(d < 0) nav.laneMao = false;
+  const meu = +pref.get('lane','3') || 0, v = nav.laneMao || meu < 0 ? null : d > 80 ? '-3' : d > 30 && meu > 0 ? '0' : null;
+  if(v === (nav.laneAuto ?? null)) return; nav.laneAuto = v; laneLinha(); ajIcones(); if(v==='-3') toast('Último ponto passou. Posição: Esquerda', 3500);
+}
 function offsetRight(g, d){
   const n = g.length, K = 111320, dirs = []; let prev = null;
   for(let i=0;i<n-1;i++){ const a = g[i], b = g[i+1], k = Math.cos(a[0]*Math.PI/180), dn = (b[0]-a[0])*K, de = (b[1]-a[1])*K*k, m = Math.hypot(dn, de); const v = m < .05 ? prev : [dn/m, de/m]; dirs.push(v); if(v) prev = v; }
@@ -2413,7 +2434,7 @@ function glideTick(ts){
     nav.dispRoute = nav.route; nav.dispT = now; nav.dispRaw = null;
     pos = pointAt(g, nav.cum, nav.disp);
     { /* anda na beirada direita da pista: desloca o ícone para a direita do sentido da via */
-      const lane = +pref.get('lane','3') || 0;
+      const lane = +laneDe() || 0;
       if(lane !== 0){
         const a0 = pointAt(g, nav.cum, nav.disp-6), b0 = pointAt(g, nav.cum, nav.disp+6);
         if(hav(a0,b0) > 4){
@@ -2508,7 +2529,7 @@ function navUpdate(){
   if(!nav || !me) return;
   const r=nav.route, g=r.geometry, p=[me.lat,me.lng];
   let pr = projectNav(g, p);
-  nav.idx=pr.i; nav.along=pr.along; if(pr.d<=60) nav.good = pr.along;
+  nav.idx=pr.i; nav.along=pr.along; if(pr.d<=60){ nav.good = pr.along; laneFim(); }
   if(!nav.started){ const z = navZ; nav.userZoom = z; nav.lockZ = true; setNavView(pref.get('navview','3d')==='n3d' ? 'n3d' : '3d'); if(motorOn()) motor.zoomPara(z); map.setView(p, z, {animate:false}); map.setMinZoom(17.5); nav.lockZ = false; nav.started = true; }
   {
     let tgt = null;
@@ -2768,6 +2789,7 @@ function renderRec(){
   $('#rStop').onclick = () => {
     if(held){ held = false; return; }
     if(!me){ toast('Ainda sem sinal de GPS.'); return; }
+    if(noTerminal(me.lat, me.lng)){ toast(SEM_PT); return; }
     let b;
     if((me.speed||0)>1.5 && me.heading!=null && !isNaN(me.heading)) b = me.heading;
     else if(rc.pts.length>1) b = bearing(rc.pts.at(-2), rc.pts.at(-1));
@@ -2834,7 +2856,7 @@ function syncHtml(){
 function updLogin(){ for(const b of [$('#bLogin'), $('#ajLogin')]){ if(!b) continue; b.hidden = !sync.on; b.classList.toggle('av', !!sync.user);
   if(sync.user){ b.innerHTML = avHtml(); b.setAttribute('aria-label','Perfil'); b.title='Perfil'; }
   else { b.textContent = 'Login'; b.removeAttribute('aria-label'); b.title=''; } } }
-function laneVal(){ const v = pref.get('lane','3'); return v==='5' ? '3' : v; }
+function laneVal(){ const v = laneDe(); return v==='5' ? '3' : v; }
 function laneBtns(){
   const k = vehKind(), c = vehColor(), d = vehColor2();
   const ic = simples(k) ? vehSvg(k, c||ORIG[k][0], c ? setaCor2(c, d) : ORIG[k][1], .85) : `<img src="${vehSrc(k, c, d)}" alt="" style="height:34px;width:auto">`;
@@ -3041,11 +3063,12 @@ function placeBub(anchor, txt){
 
 function iconThumb(){ const k = vehKind(), c = vehColor(), d = vehColor2(); return simples(k) ? vehSvg(k, c||ORIG[k][0], c ? setaCor2(c, d) : ORIG[k][1], 1.2) : `<img src="${vehSrc(k, c, d, true)}" alt="" style="height:34px;width:auto">`; }
 function openIcons(){
-  $('#amT').textContent = 'Ícone'; setAv(false);
+  $('#amT').textContent = 'Ícone'; setAv(false); $('#authModal').classList.add('soic');
   $('#amBody').innerHTML = `<div id="icBox">${iconPickerHtml()}<div class="row" style="margin-top:14px"><button class="primary" id="icOk">Pronto</button></div></div>`;
   bindIconPicker($('#amBody'), openIcons); $('#icOk').onclick = () => { const vm = iconDeBalao; if(vm){ closeAuth(); ajAbre(); } else openAuth(); };
 }
 function bindSets(){
+  { const c = $('#bCred'), d = $('#bDemo'); if(c) c.onclick = () => { const l = $('#amCred'), abre = l.hidden; l.hidden = !abre; c.setAttribute('aria-expanded', abre); if(abre) l.scrollIntoView({block:'nearest', behavior:'smooth'}); }; if(d) d.onclick = () => toast('Em breve'); }
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
 }
 /* balão de ajustes na navegação: posição, ícone e ângulo, sobe do botão ">" acima da voz */
@@ -3111,7 +3134,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '253';
+const APP_VER = '254';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3124,7 +3147,7 @@ async function updateApp(){
 $('#amUp').onclick = updateApp;
 /* pede ao navegador para não apagar o mapa e as linhas quando faltar espaço no aparelho */
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); }catch(e){}
-function openAuth(){ $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<p class="amver">Versão ${APP_VER}</p><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhonete 3D:</span> <a href="https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3" target="_blank" rel="noopener">Lightbody Lifted '85 - Low poly model</a>, Daniel Zhabotinsky, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Chopper 3D:</span> <a href="https://sketchfab.com/3d-models/motorcycle-chopper-bobber-8d28f58332f144d283f586853144c4cf" target="_blank" rel="noopener">Motorcycle Chopper / bobber</a>, UnforgettableName, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Lamborghini 3D:</span> <a href="https://sketchfab.com/3d-models/vehicle-lamborghini-huracan-liberty-walk-7370a156fc3747fab5082be8163b1cc2" target="_blank" rel="noopener">VEHICLE - LAMBORGHINI HURACAN (Liberty Walk)</a>, thcyrax, <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-NC 4.0</a>, <span>modificado</span></p><p class="amver"><span>Ponto 3D:</span> <a href="https://sketchfab.com/3d-models/standard-bus-stop-32cc4c5f6aa147acabdb173e2d2373fa" target="_blank" rel="noopener">Standard Bus Stop</a>, Pukka Films, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Luminária 3D:</span> <a href="https://sketchfab.com/3d-models/hanging-light-d5c6dac20c40430e9a534f0535f314ff" target="_blank" rel="noopener">Hanging light</a>, Sousinho, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function openAuth(){ $('#authModal').classList.remove('soic'); $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<div class="foot amx"><button class="ghost" id="bCred" aria-expanded="false" aria-controls="amCred">Créditos</button><button class="ghost" id="bDemo">Demonstração</button></div><div id="amCred" hidden><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhonete 3D:</span> <a href="https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3" target="_blank" rel="noopener">Lightbody Lifted '85 - Low poly model</a>, Daniel Zhabotinsky, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Chopper 3D:</span> <a href="https://sketchfab.com/3d-models/motorcycle-chopper-bobber-8d28f58332f144d283f586853144c4cf" target="_blank" rel="noopener">Motorcycle Chopper / bobber</a>, UnforgettableName, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Lamborghini 3D:</span> <a href="https://sketchfab.com/3d-models/vehicle-lamborghini-huracan-liberty-walk-7370a156fc3747fab5082be8163b1cc2" target="_blank" rel="noopener">VEHICLE - LAMBORGHINI HURACAN (Liberty Walk)</a>, thcyrax, <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-NC 4.0</a>, <span>modificado</span></p><p class="amver"><span>Ponto 3D:</span> <a href="https://sketchfab.com/3d-models/standard-bus-stop-32cc4c5f6aa147acabdb173e2d2373fa" target="_blank" rel="noopener">Standard Bus Stop</a>, Pukka Films, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Luminária 3D:</span> <a href="https://sketchfab.com/3d-models/hanging-light-d5c6dac20c40430e9a534f0535f314ff" target="_blank" rel="noopener">Hanging light</a>, Sousinho, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p></div><p class="amver">Versão ${APP_VER}</p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; iconDeBalao = false; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
@@ -3870,7 +3893,7 @@ lojaInicia().catch(() => { loja.pronta = true; loja.perdida = true; }).then(() =
   setTimeout(syncPontosFixos, 1500); syncInit();
 });
 $('#bPerto').onclick = () => { $('#optsPanel').hidden = true; $('#bOpts').classList.remove('on'); PontosCG.mostra(); };
-PontosCG.ligar({map, toast, view:() => view, linha:() => view==='edit' && edit ? edit.line : '', desenhando:() => view==='edit' && !!edit && !edit.picking && !edit.detDraw, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:() => { motorPontosLivre(); if(view==='edit' && edit && edit.mode==='stops') pcgMuda(); }, marcando:() => view==='edit' && !!edit && edit.mode==='stops' && !edit.picking && !edit.detDraw, para:id => pcgPara.has('pcg'+id), marcar:pcgToca});
+PontosCG.ligar({map, toast, noTerminal, semPt:SEM_PT, view:() => view, linha:() => view==='edit' && edit ? edit.line : '', desenhando:() => view==='edit' && !!edit && !edit.picking && !edit.detDraw, visiveis:() => showStops, eu:() => me, gps:startGPS, sairDoLivre:free3dOff, pronto:() => { motorPontosLivre(); if(view==='edit' && edit && edit.mode==='stops') pcgMuda(); }, marcando:() => view==='edit' && !!edit && edit.mode==='stops' && !edit.picking && !edit.detDraw, para:id => pcgPara.has('pcg'+id), marcar:pcgToca});
 map.on('zoomend', () => { if(view==='edit' && edit && edit.mode==='stops') updateInfo(); });
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>

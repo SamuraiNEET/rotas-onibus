@@ -20,7 +20,7 @@ const dist = m => m < 1000 ? Math.round(m) + ' m' : (m/1000).toFixed(1).replace(
 function grava(){ try{ localStorage.setItem(CHAVE, JSON.stringify(ed)); return true; }catch(e){ o.toast('Não consegui salvar a correção: a memória do app está cheia.'); return false; } }
 function monta(){
   pontos = new Map(); const fora = new Set(ed.del);
-  const poe = (id, lat, lng, b, conf, ls) => { if(!fora.has(id)) pontos.set(id, {id, lat, lng, b, conferir:!!conf, linhas:ed.linhas[id] || ls || []}); };
+  const poe = (id, lat, lng, b, conf, ls) => { if(!fora.has(id) && !o.noTerminal(lat, lng)) pontos.set(id, {id, lat, lng, b, conferir:!!conf, linhas:ed.linhas[id] || ls || []}); };
   base.forEach(([id, lat, lng, b, c, ls]) => { const m = ed.mov[id]; m ? poe(id, m[0], m[1], m[2], 0, ls) : poe(id, lat, lng, b === null ? undefined : b, c && !ed.ok.includes(id), ls); });
   ed.novos.forEach(([id, lat, lng, b]) => { const m = ed.mov[id]; poe(id, ...(m || [lat, lng, b]), 0); });
 }
@@ -111,6 +111,7 @@ async function calcada(lat, lng, b){
 }
 const arr = x => +x.toFixed(6);
 async function solta(id, lat, lng, novo){
+  if(o.noTerminal(lat, lng)){ o.toast(o.semPt); const v = postos.get(id), p = pontos.get(id); if(v && p) v.m.setLatLng([p.lat, p.lng]); return; }   /* o T já marca o terminal; arrastado volta para o lugar */
   let c = null; try{ c = await calcada(lat, lng); }catch(e){}
   const poe = p => muda(() => { const v = [arr(p.lat), arr(p.lng), p.b]; if(ed.novos.some(x => x[0] === id) || base.has(id)) ed.mov[id] = v; else { ed.novos.push([id, ...v]); ed.prox = id; } });
   poe(c || {lat, lng}); if(!c){ o.toast((novo ? nome({id}) + ' adicionado. ' : '') + 'Não achei rua perto: ficou onde você soltou.', 4000); return; }
