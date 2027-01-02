@@ -324,7 +324,7 @@ body.rain1 #wxL{background:#a8dcff;color:#06304f}body.rain2 #wxL{background:#2a6
 .lgm button:hover,.lgm button:focus{background:#ffffff14}
 .amh{display:flex;align-items:center;gap:10px;margin:0 36px 10px 0}
 .upb{width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--panel2,#1f2a3d);border:1px solid var(--line);color:var(--fg,#e8eefc);flex:none}.upb svg{width:20px;height:20px}.upb.spin svg{animation:upspin .8s linear infinite}@keyframes upspin{to{transform:rotate(360deg)}}
-.amver{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}.amver a{color:inherit}.amx{margin-top:12px;flex-direction:column}.amx button{min-height:44px;background:var(--panel2)}
+.amver{color:var(--muted);font-size:12px;text-align:center;margin:14px 0 0}.amver a{color:inherit}.instb{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-items:center;padding:12px;margin:12px 0;border:1px solid var(--accent);border-radius:14px}.instb img{width:44px;height:44px;border-radius:11px}.instb b,.instb span{display:block}.instb span{font-size:13px;color:var(--muted)}.instb .foot{grid-column:1/-1}.instb button{flex:1;min-height:44px}.amx{margin-top:12px;flex-direction:column}.amx button{min-height:44px;background:var(--panel2)}
 .amh h2{margin:0!important}
 .avb{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--accent);background:var(--panel2)}
 .avb[hidden]{display:none}.amh>.lg{padding:0;border:0;background:none}
@@ -2414,7 +2414,7 @@ function glideFix(pr){
   const now = Date.now(), prev = nav.fix;
   let sp = me.speed!=null && !isNaN(me.speed) && me.speed>=0 ? me.speed : null;
   if(sp===null && prev && now>prev.t) sp = Math.max(0, (nav.along - prev.along) / ((now-prev.t)/1000));
-  sp = sp || 0; if(sp < 0.8) sp = 0;
+  sp = sp || 0; if(sp < 0.8) sp = 0; nav.sp = sp;
   nav.v = nav.v==null ? sp : nav.v*0.4 + sp*0.6;
   nav.fix = {t:now, along:pr.along, on:pr.d<=25, lat:me.lat, lng:me.lng, hd:me.heading};
   if(motor) motor.sinal({andou:pr.along, total:nav.total, na:pr.d<=25, lat:me.lat, lng:me.lng, vel:nav.v, rumo:me.heading==null ? NaN : me.heading});
@@ -2508,20 +2508,31 @@ function navLog(){
   nav.log.forEach(x => parts.push(x.name + ' ' + hhmm(x.t)));
   el.textContent = parts.join(' · ');
 }
+/* tempo que falta. O ritmo tem duas partes, esquecidas aos poucos conforme a distância: andando (s por metro) e paradas (s parado por metro, em semáforo e ponto).
+   Parado, o tempo que falta fica congelado: a parada já está na média. Cada parada conta no máximo 90 s, para um descanso longo não estragar a conta. Começa pelo ritmo da última viagem neste aparelho ou, na primeira, com uns 20 km/h */
+function etaNovo(t, a){ const [m, p] = (pref.get('ritmo','') + '').split(',').map(Number), ok = m >= .06 && m <= .4 && p >= 0 && p <= .3; return {t, a, a0:a, dm:600, tm:600*(ok ? m : .133), dp:1500, tp:1500*(ok ? p : .05), par:0, seg:null, min:null, tg:null}; }
+function etaAnda(e, now, along, parado, fora, rest, tg){
+  const dt = Math.max(0, (now - e.t)/1000), d = along - e.a; e.t = now; e.a = along; parado = parado && d < 8;
+  if(!fora){
+    if(parado){ const c = Math.max(0, Math.min(dt, 90 - e.par)); e.par += dt; e.tp += c; }
+    else if(d >= 0 && d <= dt*35){ const k = Math.exp(-d/2500), q = Math.exp(-d/5000); e.dm = e.dm*k + d; e.tm = e.tm*k + dt; e.dp = e.dp*q + d; e.tp *= q; e.par = 0; }
+  }
+  if(along - e.a0 >= 2000){ e.a0 = along; pref.set('ritmo', (e.tm/e.dm).toFixed(3) + ',' + (e.tp/e.dp).toFixed(3)); }
+  const alvo = rest*Math.min(.4, Math.max(1/16, e.tm/e.dm + e.tp/e.dp));
+  if(e.seg === null || e.tg !== tg){ e.seg = alvo; e.min = null; e.tg = tg; }
+  else if(!parado && !fora){ e.seg = Math.max(0, e.seg - dt); e.seg += (alvo - e.seg)*(1 - Math.exp(-dt/20)); }
+  const m = e.seg/60; if(e.min === null || Math.abs(m - e.min) > .65) e.min = Math.max(1, Math.round(m));   /* sem ficar trocando entre dois números */
+}
 /* previsão: da saída (A) até o próximo ponto de controle, depois até o seguinte e por fim até B */
 function showEta(remaining){
-  const now = Date.now(); nav.tr = nav.tr || [];
+  const now = Date.now();
   if(nav.along0===undefined) nav.along0 = nav.along;
   if(!nav.dep && nav.along0 < 150 && nav.along - nav.along0 >= 20){ nav.dep = now; navLog(); }
   nav.targets.forEach(t => { if(!t.final && !t.said && nav.along >= t.at - 12){ t.said = true; nav.log.push({name:t.name, t:now}); say('Ponto de controle ' + t.name); navLog(); } });
-  if(!nav.tr.length || now - nav.tr.at(-1).t >= 5000) nav.tr.push({t:now, a:nav.along});
-  while(nav.tr.length > 2 && now - nav.tr[0].t > 180000) nav.tr.shift();
-  const f = nav.tr[0]; let v = null;
-  if(now - f.t >= 30000 && nav.along - f.a >= 60) v = (nav.along - f.a) / ((now - f.t)/1000);
-  const est = v!==null, spd = Math.min(16, Math.max(2.5, v!==null ? v : ((me && me.speed>2) ? me.speed : 6)));
-  const tg = nav.targets.find(t => t.at > nav.along + 12) || nav.targets.at(-1);
-  const rest = Math.max(0, tg.at - nav.along), sec = rest / spd, min = Math.max(1, Math.round(sec/60));
-  $('#nEta').textContent = (est ? '' : '~') + hhmm(now + sec*1000);
+  const tg = nav.targets.find(t => t.at > nav.along + 12) || nav.targets.at(-1), rest = Math.max(0, tg.at - nav.along);
+  const e = nav.et = nav.et || etaNovo(now, nav.along); etaAnda(e, now, nav.along, nav.sp === 0, nav.off > 0, rest, tg);
+  const est = nav.along - nav.along0 >= 300, min = e.min;
+  $('#nEta').textContent = (est ? '' : '~') + hhmm(now + e.seg*1000);
   $('#nEtaS').textContent = (min>=60 ? Math.floor(min/60) + ' h ' + (min%60) + ' min' : min + ' min') + ' - ' + tg.name;
   $('#nWait').hidden = true; $('#nDat').hidden = false;
 }
@@ -2868,6 +2879,20 @@ function ajusteHtml(){
     <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button>
     <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><label for="aZoom">Zoom</label><input id="aZoom" type="range" min="17.5" max="22" step="0.1"><output id="oZoom"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div>`;
 }
+/* instalar o site como app: só aparece para quem abriu pelo navegador */
+let instPede = null;
+const ehApp = () => navigator.standalone === true || ['standalone','fullscreen','minimal-ui'].some(m => matchMedia('(display-mode: ' + m + ')').matches);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instPede = e; });
+addEventListener('appinstalled', () => { instPede = null; const b = $('#instBox'); if(b) b.remove(); toast('App instalado. Abra pelo ícone na tela inicial.', 4000); });
+const instHtml = () => ehApp() ? '' : '<div class="instb" id="instBox"><img src="icon-192.png" alt=""><div><b>Instale como um aplicativo</b><span>Abre em tela cheia, direto do ícone.</span></div><div class="foot"><button class="primary" id="bInst">Instalar</button><button class="ghost" id="bAtalho">Criar atalho</button></div></div>';
+function instPassos(){
+  const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || /Macintosh/.test(u) && navigator.maxTouchPoints > 1;
+  return askBox(ios ? 'Toque em Compartilhar (o quadrado com a seta para cima) e depois em Adicionar à Tela de Início.' : /Android/.test(u) ? 'Abra o menu do navegador (⋮) e toque em Adicionar à tela inicial ou Instalar app.' : 'No computador, clique no ícone de instalar na barra de endereço. Se não aparecer, abra o menu do navegador e procure Instalar ou Criar atalho.', 'Entendi', null);
+}
+function bindInst(){
+  const a = $('#bInst'), b = $('#bAtalho'); if(!a) return; b.onclick = instPassos;
+  a.onclick = async () => { const p = instPede; if(!p) return instPassos(); instPede = null; try{ await p.prompt(); await p.userChoice; }catch(e){ instPassos(); } };
+}
 function setsHtml(){
   return `<div class="sets"><h3>Dados</h3><div class="foot"><button class="ghost" id="bExp">Salvar backup</button><button class="ghost" id="bImp">Importar backup</button></div></div>`;
 }
@@ -3068,6 +3093,7 @@ function openIcons(){
   bindIconPicker($('#amBody'), openIcons); $('#icOk').onclick = () => { const vm = iconDeBalao; if(vm){ closeAuth(); ajAbre(); } else openAuth(); };
 }
 function bindSets(){
+  bindInst();
   { const c = $('#bCred'), d = $('#bDemo'); if(c) c.onclick = () => { const l = $('#amCred'), abre = l.hidden; l.hidden = !abre; c.setAttribute('aria-expanded', abre); if(abre) l.scrollIntoView({block:'nearest', behavior:'smooth'}); }; if(d) d.onclick = () => toast('Em breve'); }
   $('#bExp').onclick = exportBackup; $('#bImp').onclick = () => $('#fileIn').click();
 }
@@ -3134,7 +3160,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '254';
+const APP_VER = '255';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3147,7 +3173,7 @@ async function updateApp(){
 $('#amUp').onclick = updateApp;
 /* pede ao navegador para não apagar o mapa e as linhas quando faltar espaço no aparelho */
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); }catch(e){}
-function openAuth(){ $('#authModal').classList.remove('soic'); $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = syncHtml() + setsHtml() + `<div class="foot amx"><button class="ghost" id="bCred" aria-expanded="false" aria-controls="amCred">Créditos</button><button class="ghost" id="bDemo">Demonstração</button></div><div id="amCred" hidden><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhonete 3D:</span> <a href="https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3" target="_blank" rel="noopener">Lightbody Lifted '85 - Low poly model</a>, Daniel Zhabotinsky, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Chopper 3D:</span> <a href="https://sketchfab.com/3d-models/motorcycle-chopper-bobber-8d28f58332f144d283f586853144c4cf" target="_blank" rel="noopener">Motorcycle Chopper / bobber</a>, UnforgettableName, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Lamborghini 3D:</span> <a href="https://sketchfab.com/3d-models/vehicle-lamborghini-huracan-liberty-walk-7370a156fc3747fab5082be8163b1cc2" target="_blank" rel="noopener">VEHICLE - LAMBORGHINI HURACAN (Liberty Walk)</a>, thcyrax, <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-NC 4.0</a>, <span>modificado</span></p><p class="amver"><span>Ponto 3D:</span> <a href="https://sketchfab.com/3d-models/standard-bus-stop-32cc4c5f6aa147acabdb173e2d2373fa" target="_blank" rel="noopener">Standard Bus Stop</a>, Pukka Films, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Luminária 3D:</span> <a href="https://sketchfab.com/3d-models/hanging-light-d5c6dac20c40430e9a534f0535f314ff" target="_blank" rel="noopener">Hanging light</a>, Sousinho, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p></div><p class="amver">Versão ${APP_VER}</p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
+function openAuth(){ $('#authModal').classList.remove('soic'); $('#amT').textContent = sync.user ? 'Perfil' : 'Login'; setAv(!!sync.user); langBtn(); $('#amLangMenu').hidden = true; $('#amBody').innerHTML = instHtml() + syncHtml() + setsHtml() + `<div class="foot amx"><button class="ghost" id="bCred" aria-expanded="false" aria-controls="amCred">Créditos</button><button class="ghost" id="bDemo">Demonstração</button></div><div id="amCred" hidden><p class="amver"><span>Clima:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></p><p class="amver"><span>Ônibus 3D:</span> <a href="https://sketchfab.com/3d-models/torino-byd-7395e1d063c14bbb8c246220373a0de7" target="_blank" rel="noopener">Torino BYD</a>, lael.eugenio, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Moto 3D:</span> <a href="https://sketchfab.com/3d-models/xyz-school-course-work-yamaha-yzf-r1-draft-c9a0a8711ed044098816f93fe64762ab" target="_blank" rel="noopener">[XYZ School] Course work Yamaha YZF-R1 Draft</a>, F1re_L1ne, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Carro 3D:</span> <a href="https://sketchfab.com/3d-models/nissan-gtr-50-bd7848e1e3de479e873c27ca11bcf573" target="_blank" rel="noopener">Nissan Gtr-50</a>, LagzDesign, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhão 3D:</span> <a href="https://sketchfab.com/3d-models/low-poly-daf-xf105-51f67c0bd11440dcbe0d1141f5d3508f" target="_blank" rel="noopener">low poly DAF xf105</a>, Alvin.Woodly, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Caminhonete 3D:</span> <a href="https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3" target="_blank" rel="noopener">Lightbody Lifted '85 - Low poly model</a>, Daniel Zhabotinsky, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Chopper 3D:</span> <a href="https://sketchfab.com/3d-models/motorcycle-chopper-bobber-8d28f58332f144d283f586853144c4cf" target="_blank" rel="noopener">Motorcycle Chopper / bobber</a>, UnforgettableName, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Lamborghini 3D:</span> <a href="https://sketchfab.com/3d-models/vehicle-lamborghini-huracan-liberty-walk-7370a156fc3747fab5082be8163b1cc2" target="_blank" rel="noopener">VEHICLE - LAMBORGHINI HURACAN (Liberty Walk)</a>, thcyrax, <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-NC 4.0</a>, <span>modificado</span></p><p class="amver"><span>Ponto 3D:</span> <a href="https://sketchfab.com/3d-models/standard-bus-stop-32cc4c5f6aa147acabdb173e2d2373fa" target="_blank" rel="noopener">Standard Bus Stop</a>, Pukka Films, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Luminária 3D:</span> <a href="https://sketchfab.com/3d-models/hanging-light-d5c6dac20c40430e9a534f0535f314ff" target="_blank" rel="noopener">Hanging light</a>, Sousinho, <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>, <span>modificado</span></p><p class="amver"><span>Bandeiras:</span> <a href="https://commons.wikimedia.org/wiki/Category:SVG_flags_of_states_of_Brazil" target="_blank" rel="noopener">Wikimedia Commons</a></p></div><p class="amver">Versão ${APP_VER}</p>`; bindSync(); bindSets(); $('#authModal').hidden = false; const f=$('#sEmail'); if(f) setTimeout(()=>f.focus(),50); }
 function closeAuth(){ $('#authModal').hidden = true; iconDeBalao = false; }
 $('#bLogin').onclick = openAuth; $('#amX').onclick = closeAuth;
 $('#authModal').addEventListener('click', e => { if(e.target.id==='authModal') closeAuth(); });
@@ -3238,7 +3264,7 @@ function renderIcon(){
 /* ler o banco de linhas e trazer para o aparelho não pede conta. Publicar, sugerir e apagar pedem */
 const catErro = e => e && e.code==='resource-exhausted' ? 'O limite de uso do banco de dados foi atingido. Tente mais tarde.' : e && e.code==='permission-denied' ? (sync.user ? 'O Firebase ainda não liberou as Linhas (falta atualizar as regras).' : 'O banco de dados ainda pede login. Entre no Perfil para ver as Linhas.') : 'Não consegui carregar (sem internet?).';
 const semBanco = () => sync.db ? '' : !sync.on || sync.ready ? 'Banco de dados indisponível agora (sem internet?).' : 'Conectando ao banco de dados… Tente de novo em instantes.';
-function needLogin(){ if(sync.user && sync.db) return false; toast('Entre na sincronização (no fim da lista) para usar as Linhas compartilhadas.', 4500); return true; }
+function needLogin(){ if(sync.user && sync.db) return false; openAuth(); return true; }
 function stopsOf(items){
   const ids = new Set(); items.forEach(r => Object.keys(r.sel||{}).forEach(k => ids.add(k)));
   return stopsLib.filter(st => ids.has(st.id) || !st.so && items.some(r => r.geometry.some(g => hav([st.lat,st.lng], g) <= 35)));
