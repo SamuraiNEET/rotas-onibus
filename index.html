@@ -370,6 +370,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
 .seg button{font-size:14px}
 .pal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .pal.one{grid-template-columns:1fr}
+.pega::before{content:'';position:absolute;inset:-10px;border-radius:50%}
 #turnPal{display:block}#turnPal[hidden]{display:none}.tsel{display:flex;align-items:center;gap:10px}.tsel select{flex:1;min-width:0}.tsel .trn{flex:none;width:44px;height:44px;font-size:22px;display:grid;place-items:center}
 #tuPop{position:fixed;z-index:1300;display:flex;flex-direction:column;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 8px 30px #000a}
 #tuPop button{display:flex;align-items:center;gap:10px;justify-content:flex-start;min-width:210px;font-size:16px}
@@ -979,10 +980,11 @@ function showKnob(s, m){
   const R = () => Math.max(16, Math.min(250, 6.4/(156543.03*Math.cos(s.lat*Math.PI/180)/Math.pow(2, map.getZoom()))))/2 + 18;
   const pos = () => { const p = map.latLngToLayerPoint([s.lat,s.lng]), a = stopRot(s)*Math.PI/180, r = R(); return map.layerPointToLatLng(L.point(p.x + Math.sin(a)*r, p.y - Math.cos(a)*r)); };
   knob = L.marker(pos(), {draggable:true, zIndexOffset:2000, icon:L.divIcon({className:'', iconSize:[30,30], iconAnchor:[15,15], html:'<div class="rotk">⟳</div>'})}).addTo(map);
+  knob.on('dragstart', () => pushPt(s.id));
   knob.on('drag', () => { const p = map.latLngToLayerPoint([s.lat,s.lng]), q = map.latLngToLayerPoint(knob.getLatLng()); s.rot = Math.round((Math.atan2(q.x-p.x, -(q.y-p.y))*180/Math.PI + 360) % 360); paintStop(s); });
   knob.on('dragend', () => { saveStops(); knob.setLatLng(pos()); });
 }
-function turnStop(s, delta){ s.rot = Math.round((stopRot(s) + delta + 360) % 360); saveStops(); paintStop(s); const m = stopMk[s.id]; if(m && knob) showKnob(s, m); }
+function turnStop(s, delta){ pushPt(s.id); s.rot = Math.round((stopRot(s) + delta + 360) % 360); saveStops(); paintStop(s); const m = stopMk[s.id]; if(m && knob) showKnob(s, m); }
 /* comando para girar: window.girarPonto(id, 'esquerda' | 'direita' | 'frente' | 'tras' | graus) */
 window.girarPonto = (id, cmd) => { const s = stopsLib.find(x => x.id===id); if(!s) return false;
   if(typeof cmd==='number') s.rot = ((cmd%360)+360)%360; else if(cmd==='esquerda') s.rot = (stopRot(s)+270)%360; else if(cmd==='direita') s.rot = (stopRot(s)+90)%360; else if(cmd==='tras') s.rot = (stopRot(s)+180)%360; else if(cmd==='auto') delete s.rot; else return false;
@@ -1004,14 +1006,14 @@ function pcgMuda(){ pcgPara = new Set(pcgNaRota().para.map(p => p.id)); PontosCG
 let pcgPara = new Set();
 function pcgToca(id){
   const k = 'pcg'+id, p = PontosCG.um(id), g = edit.geometry.length>1 ? edit.geometry : edit.points; if(!p) return; if(g.length<2){ toast('Desenhe o trajeto antes de marcar os pontos.'); return; }
-  if(pcgPara.has(k)){ if(PontosCG.daLinha(edit.line).pontos.some(x => x.id===k && x.para)) edit.sel[k] = 0; else delete edit.sel[k]; toast('Ponto ' + id + ': não para aqui.'); }
+  if(pcgPara.has(k)){ push(); if(PontosCG.daLinha(edit.line).pontos.some(x => x.id===k && x.para)) edit.sel[k] = 0; else delete edit.sel[k]; toast('Ponto ' + id + ': não para aqui.'); }
   else {
     const cum = cumulative(g), st = {id:k, lat:p.lat, lng:p.lng, b:p.b}; if(!stopAlong(st, g, cum, {[k]:1}, 60)){ toast('Este ponto está longe do trajeto.'); return; }
-    edit.sel[k] = 1; toast('Ponto ' + id + (stopAlong(st, g, cum, {}, 60) ? ': para aqui.' : ': para aqui. Confira, parece do outro lado da rua.'), 3200);
+    push(); edit.sel[k] = 1; toast('Ponto ' + id + (stopAlong(st, g, cum, {}, 60) ? ': para aqui.' : ': para aqui. Confira, parece do outro lado da rua.'), 3200);
   }
   pcgMuda();
 }
-function pcgTodos(){ const r = pcgNaRota(), f = r.na.filter(p => !pcgPara.has(p.id)); if(f.length) f.forEach(p => { edit.sel[p.id] = 1; }); else r.para.forEach(p => { if(p.para) edit.sel[p.id] = 0; else delete edit.sel[p.id]; }); pcgMuda(); }
+function pcgTodos(){ const r = pcgNaRota(), f = r.na.filter(p => !pcgPara.has(p.id)); if(!f.length && !r.para.length) return; push(); if(f.length) f.forEach(p => { edit.sel[p.id] = 1; }); else r.para.forEach(p => { if(p.para) edit.sel[p.id] = 0; else delete edit.sel[p.id]; }); pcgMuda(); }
 /* ponto do mapa já existente neste lugar e sentido */
 const pcgAqui = (lat, lng, b, m = 25) => PontosCG.daLinha('').pontos.map(p => [hav([lat,lng],[p.lat,p.lng]), p]).filter(([d, p]) => d<=m && (b===undefined || p.b===undefined || angDiff(p.b, b)<75)).sort((x,y) => x[0]-y[0]).map(x => x[1])[0];
 function drawStopsLayer(){
@@ -1023,7 +1025,7 @@ function drawStopsLayer(){
   if(view==='edit' && edit){
     const g = edit.geometry.length>1 ? edit.geometry : edit.points;
     list = stopsForFocus([{geometry:g, sel:edit.sel}]);
-    (edit.recent||[]).forEach(id => { const st = stopsLib.find(x => x.id===id); if(st && !list.includes(st)) list.push(st); });
+    (edit.recent||[]).forEach(id => { const st = stopsLib.find(x => x.id===id); if(st && !list.includes(st) && (!st.so || edit.sel[id]===1)) list.push(st); });
   } else list = stopsForFocus(stopFocus);
   list.forEach(s => {
     const m = L.marker([s.lat,s.lng], {icon:stopIcon(editing ? (edit.sel||{})[s.id] : undefined, s), interactive: editing || view==='list', draggable:editing, zIndexOffset:500}).addTo(stopsLayer);
@@ -1049,7 +1051,7 @@ async function arrumaPontos(l){
 }
 async function soltaPonto(s, ll){
   if(noTerminal(ll.lat, ll.lng)){ toast(SEM_PT); drawStopsLayer(); return; }
-  hideKnob(); s.lat = ll.lat; s.lng = ll.lng; delete s.fixo; saveStops(); const r = await naCalcada(s.id); if(!r || view!=='edit') return; drawStopsLayer();
+  hideKnob(); pushPt(s.id); s.lat = ll.lat; s.lng = ll.lng; delete s.fixo; saveStops(); const r = await naCalcada(s.id); if(!r || view!=='edit') return; drawStopsLayer();
   const box = document.createElement('div'), t = document.createElement('div'), k = document.createElement('button'); L.DomEvent.disableClickPropagation(box); t.className = 'sinfo';
   t.textContent = r.c.guia ? 'Ajustado: em cima do meio-fio (rua estreita)' : 'Ajustado: 1 m fora do meio-fio, à direita'; k.textContent = 'Deixar onde eu soltei';
   k.onclick = () => { map.closePopup(); [r.s.lat, r.s.lng] = r.de; r.s.fixo = 1; saveStops(); drawStopsLayer(); }; box.append(t, k);
@@ -1059,9 +1061,9 @@ function openStopPopup(s, m){
   const box = document.createElement('div'); L.DomEvent.disableClickPropagation(box);
   const inp = document.createElement('input'); inp.type='text'; inp.autocomplete='off'; inp.spellcheck=false; inp.value=s.name; inp.maxLength=50; inp.setAttribute('aria-label','Nome do ponto');
   const ok = document.createElement('button'); ok.textContent='Salvar nome'; ok.className='primary';
-  ok.onclick = () => { s.name = inp.value.trim() || 'Ponto'; saveStops(); map.closePopup(); };
+  ok.onclick = () => { pushPt(s.id); s.name = inp.value.trim() || 'Ponto'; saveStops(); map.closePopup(); };
   const del = document.createElement('button'); del.textContent='Excluir ponto'; del.className='danger';
-  del.onclick = () => { stopsLib = stopsLib.filter(x => x.id!==s.id); if(edit && edit.sel) delete edit.sel[s.id]; saveStops(); map.closePopup(); drawStopsLayer(); updateInfo(); };
+  del.onclick = () => { pushPt(s.id); stopsLib = stopsLib.filter(x => x.id!==s.id); if(edit && edit.sel) delete edit.sel[s.id]; saveStops(); map.closePopup(); drawStopsLayer(); updateInfo(); };
   const info = document.createElement('div'); info.className='sinfo';
   info.textContent = (s.so ? 'Só desta rota. ' : '') + (s.b===undefined ? 'Vale para qualquer sentido' : `Sentido: ${Math.round(s.b)}° (${cardinal(s.b)})`);
   box.append(info, inp, ok);
@@ -1069,20 +1071,20 @@ function openStopPopup(s, m){
   [['⟲ 90°',-90],['‹ 15°',-15],['15° ›',15],['90° ⟳',90]].forEach(([t,d]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => turnStop(s, d); rot.append(b); });
   const q0 = document.createElement('div'); q0.className = 'sinfo'; q0.textContent = 'Girar o ponto (ou arraste a alça ⟳ no mapa)';
   box.append(q0, rot);
-  if(s.rot!==undefined){ const au = document.createElement('button'); au.textContent = 'Giro automático (frente para a rua)'; au.onclick = () => { delete s.rot; saveStops(); paintStop(s); const m2 = stopMk[s.id]; if(m2 && knob) showKnob(s, m2); }; box.append(au); }
+  if(s.rot!==undefined){ const au = document.createElement('button'); au.textContent = 'Giro automático (frente para a rua)'; au.onclick = () => { pushPt(s.id); delete s.rot; saveStops(); paintStop(s); const m2 = stopMk[s.id]; if(m2 && knob) showKnob(s, m2); }; box.append(au); }
   const eg = edit && (edit.geometry.length>1 ? edit.geometry : edit.points);
   if(!s.so && eg && eg.length>1 && project(eg, cumulative(eg), [s.lat,s.lng], 0, eg.length-1).d<=40){
     const cur = (edit.sel||{})[s.id], q = document.createElement('div'); q.className='sinfo';
     q.textContent = cur===1 ? 'Nesta linha: PARA aqui' : cur===0 ? 'Nesta linha: IGNORA (oculto)' : 'Nesta linha: automático';
-    const set = (v, label, cls) => { const b = document.createElement('button'); b.textContent = label; if(cls) b.className = cls; b.onclick = () => { if(v===undefined) delete edit.sel[s.id]; else edit.sel[s.id] = v; map.closePopup(); drawStopsLayer(); updateInfo(); }; return b; };
+    const set = (v, label, cls) => { const b = document.createElement('button'); b.textContent = label; if(cls) b.className = cls; b.onclick = () => { push(); if(v===undefined) delete edit.sel[s.id]; else edit.sel[s.id] = v; map.closePopup(); drawStopsLayer(); updateInfo(); }; return b; };
     box.append(q, set(1,'Para nesta linha','primary'), set(0,'Ignorar nesta linha'), set(undefined,'Automático'));
   }
   if(edit && edit.geometry.length>1){
     const fix = document.createElement('button'); fix.textContent='Sentido pela linha em edição';
-    fix.onclick = () => { const g=edit.geometry, pr=project(g, cumulative(g), [s.lat,s.lng], 0, g.length-1); if(pr.d>60){ toast('O ponto está longe da linha em edição.'); return; } s.b=Math.round(bearing(g[pr.i], g[pr.i+1])); saveStops(); map.closePopup(); };
+    fix.onclick = () => { const g=edit.geometry, pr=project(g, cumulative(g), [s.lat,s.lng], 0, g.length-1); if(pr.d>60){ toast('O ponto está longe da linha em edição.'); return; } pushPt(s.id); s.b=Math.round(bearing(g[pr.i], g[pr.i+1])); saveStops(); map.closePopup(); };
     box.append(fix);
   }
-  if(s.b!==undefined){ const any = document.createElement('button'); any.textContent='Valer para qualquer sentido'; any.onclick = () => { delete s.b; saveStops(); map.closePopup(); }; box.append(any); }
+  if(s.b!==undefined){ const any = document.createElement('button'); any.textContent='Valer para qualquer sentido'; any.onclick = () => { pushPt(s.id); delete s.b; saveStops(); map.closePopup(); }; box.append(any); }
   box.append(del);
   L.popup({closeButton:false, offset:[0,-8]}).setLatLng(m.getLatLng()).setContent(box).openOn(map);
 }
@@ -1711,7 +1713,7 @@ function renderEdit(){
   $('#eRedoH').onclick = redo;
   $('#eSnapInfo').onclick = () => askBox('Ativado: desenha seguindo a rua.\n(Dá para deixar um trecho em linha reta sem desativar: toque no ponto A, no B ou no número do ponto.)\n\nDesativado: desenha em linha reta.\n(Também funciona tocando nos pontos, mas a linha fica reta.)', 'Entendi', null);
   $('#eUndo').onclick = undo;
-  $('#eClear').onclick = () => { if(edit.mode==='checks'){ if(edit.checks.length){ push(); edit.checks=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='turns'){ if(edit.turns.length){ push(); edit.turns=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='stops'){ toast('Para excluir um ponto de ônibus, toque nele no mapa.'); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
+  $('#eClear').onclick = () => { if(edit.mode==='checks'){ if(edit.checks.length){ push(); edit.checks=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='turns'){ if(edit.turns.length){ push(); edit.turns=[]; drawEdit(); updateInfo(); } return; } if(edit.mode==='stops'){ limpaPontos(); return; } if(edit.points.length){ push(); edit.points=[]; edit.free=[]; edit.geometry=[]; edit.steps=[]; edit.dist=0; drawEdit(); } };
   $('#eCancel').onclick = () => { abortRoute(); const n = edit.recent || []; edit=null; limpaSo(n); renderList(); };
   $('#eSave').onclick = saveEdit;
   $('#mRoute').onclick = () => setMode('route');
@@ -1728,11 +1730,11 @@ function updateInfo(msg){
     return;
   }
   if(edit.mode==='checks'){
-    el.innerHTML = `<b>${edit.checks.length} ponto(s) de controle</b>`;
+    el.innerHTML = `<b>${edit.checks.length} ponto(s) de controle</b><br>Toque na linha para marcar. Arraste para mover.`;
     return;
   }
   if(edit.mode==='turns'){
-    el.innerHTML = `<b>${edit.turns.length} curva(s) marcada(s)</b>`;
+    el.innerHTML = `<b>${edit.turns.length} curva(s) marcada(s)</b><br>Toque na linha para marcar. Arraste para mover.`;
     return;
   }
   const n = edit.points.length;
@@ -1807,12 +1809,30 @@ function openTermPick(i){
   map.fitBounds(L.latLngBounds([[p[0]-.002, p[1]-.002], [p[0]+.002, p[1]+.002]]), {paddingBottomRight:[0, 260]});
   draw();
 }
-const snapState = () => ({points:edit.points.map(cpPt), free:edit.free.slice(), turns:edit.turns.map(t => ({...t})), checks:edit.checks.map(c => ({...c})), snap:edit.snap});
+const snapState = () => ({points:edit.points.map(cpPt), free:edit.free.slice(), turns:edit.turns.map(t => ({...t})), checks:edit.checks.map(c => ({...c})), snap:edit.snap, sel:{...edit.sel}, st:new Map([...origPt().keys()].map(id => { const s = stopsLib.find(x => x.id===id); return [id, s ? {...s} : null]; }))});
+/* pontos de ônibus mexidos neste desenho e como eram antes do primeiro toque (null = não existia). O desfazer só mexe nestes, nunca no resto da biblioteca */
+function origPt(){ return edit.orig = edit.orig || new Map(); }
+function pushPt(id){ if(view!=='edit' || !edit) return; if(id!==undefined && !origPt().has(id)){ const s = stopsLib.find(x => x.id===id); edit.orig.set(id, s ? {...s} : null); } push(); }
+function voltaPt(h){
+  let m = false;
+  origPt().forEach((o, id) => { const q = h.st && h.st.has(id) ? h.st.get(id) : o, i = stopsLib.findIndex(x => x.id===id), s = stopsLib[i];
+    if(!q){ if(s){ stopsLib.splice(i, 1); m = true; } } else if(!s){ stopsLib.push({...q}); m = true; }
+    else if(JSON.stringify(s)!==JSON.stringify(q)){ Object.keys(s).forEach(k => delete s[k]); Object.assign(s, q); m = true; } });
+  if(h.sel) edit.sel = {...h.sel}; if(m) saveStops();
+}
+/* tira todos os pontos desta rota. Os só dela saem da biblioteca ao salvar; os outros ficam marcados como "não para" */
+function limpaPontos(){
+  const g = edit.geometry.length>1 ? edit.geometry : edit.points, l = stopsForFocus([{geometry:g, sel:edit.sel}]), r = pcgNaRota().para; if(!l.length && !r.length) return;
+  push(); l.forEach(s => { if(s.so) delete edit.sel[s.id]; else edit.sel[s.id] = 0; }); r.forEach(p => { if(p.para) edit.sel[p.id] = 0; else delete edit.sel[p.id]; });
+  map.closePopup(); drawStopsLayer(); pcgMuda(); toast('Pontos desta rota limpos. Para voltar, toque em Desfazer.', 3500);
+}
 let fut = [];
 function push(){ hist.push(snapState()); fut = []; if(hist.length>60) hist.shift(); }
 function applyState(h){
+  const tr = (q, f, sn) => JSON.stringify([q, q.map(p => p.term || 0), f, sn]), refaz = tr(edit.points, edit.free, edit.snap) !== tr(h.points, h.free, h.snap);   /* só recalcula as ruas se o traçado mudou */
+  map.closePopup(); hideKnob(); voltaPt(h);
   edit.points = h.points.map(cpPt); edit.free = h.free || h.points.map(() => false); edit.snap = h.snap; edit.turns = h.turns || []; edit.checks = h.checks || []; const s=$('#eSnap'); if(s) s.checked = edit.snap;
-  syncRows(); recompute();
+  syncRows(); if(refaz) recompute(); else { drawEdit(); updateInfo(); } if(edit.mode==='stops') pcgMuda();
 }
 function redo(){ const h = fut.pop(); if(!h) return; hist.push(snapState()); applyState(h); }
 function undo(){
@@ -1827,6 +1847,15 @@ function setMode(m){
   syncRows(); drawEdit(); drawStopsLayer(); updateInfo();
   if(m==='stops' && (edit.geometry.length>1 || edit.points.length>1)) arrumaPontos(stopsForFocus([{geometry:edit.geometry.length>1 ? edit.geometry : edit.points, sel:edit.sel}]));
 }
+/* curva e controle: arraste, e ele corre em cima da linha. Procura perto de onde estava, para não pular para outra passada na mesma rua */
+function correNaLinha(m, o){
+  const g = edit.geometry.length>1 ? edit.geometry : edit.points, el = m.getElement(); if(el) el.classList.add('pega'); if(g.length<2) return;
+  const cum = cumulative(g), fim = g.length-1; let along = null, q = null;
+  m.on('dragstart', () => { map.closePopup(); along = project(g, cum, [o.lat, o.lng], 0, fim).along; q = null; });
+  m.on('drag', () => { const ll = m.getLatLng(), p = [ll.lat, ll.lng]; let i = 0, j = fim; while(i < fim-1 && cum[i+1] < along-300) i++; while(j > i+1 && cum[j-1] > along+300) j--;
+    let r = project(g, cum, p, i, j); if(r.d > 40) r = project(g, cum, p, 0, fim); q = null; if(r.d > 80) return; along = r.along; q = pointAt(g, cum, along); m.setLatLng(q); });
+  m.on('dragend', () => { if(!q){ m.setLatLng([o.lat, o.lng]); toast('Solte mais perto da linha.'); return; } push(); o.lat = q[0]; o.lng = q[1]; drawEdit(); updateInfo(); });
+}
 function drawEdit(){
   editLayer.clearLayers(); if(!edit) return;
   const line = edit.geometry.length ? edit.geometry : edit.points;
@@ -1840,7 +1869,7 @@ function drawEdit(){
   if(edit.snap) edit.points.forEach((p,i) => { if(i>0 && edit.free[i]) L.polyline([edit.points[i-1], p], {color:'#fff', weight:3, dashArray:'2 9', opacity:.95, interactive:false}).addTo(editLayer); });
   setArrows([{g: line.length>1 ? offsetRight(line, OV_W/2) : line}]); drawStopsLayer();
   edit.turns.forEach((t,i) => {
-    const tm = L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:edit.mode==='turns', zIndexOffset:400}).addTo(editLayer);
+    const tm = L.marker([t.lat,t.lng], {icon:turnIcon(t.k), interactive:edit.mode==='turns', draggable:edit.mode==='turns', zIndexOffset:400}).addTo(editLayer); if(edit.mode==='turns') correNaLinha(tm, t);
     tm.on('click', () => {
       const box = document.createElement('div'), b = document.createElement('button'); b.textContent = 'Excluir curva'; b.className = 'danger';
       b.onclick = () => { map.closePopup(); push(); edit.turns.splice(i,1); drawEdit(); updateInfo(); };
@@ -1848,11 +1877,11 @@ function drawEdit(){
     });
   });
   edit.checks.forEach((c,i) => {
-    const cm = L.marker([c.lat,c.lng], {icon:checkIcon(), interactive:edit.mode==='checks', zIndexOffset:450}).bindTooltip(esc(c.name), {direction:'top', offset:[0,-34]}).addTo(editLayer);
+    const cm = L.marker([c.lat,c.lng], {icon:checkIcon(), interactive:edit.mode==='checks', draggable:edit.mode==='checks', zIndexOffset:450}).bindTooltip(esc(c.name), {direction:'top', offset:[0,-34]}).addTo(editLayer); if(edit.mode==='checks') correNaLinha(cm, c);
     cm.on('click', () => {
       const box = document.createElement('div'); L.DomEvent.disableClickPropagation(box);
       const inp = document.createElement('input'); inp.type='text'; inp.autocomplete='off'; inp.spellcheck=false; inp.value=c.name; inp.maxLength=40; inp.setAttribute('aria-label','Nome do ponto de controle');
-      const ok = document.createElement('button'); ok.textContent='Salvar nome'; ok.className='primary'; ok.onclick = () => { c.name = inp.value.trim() || 'Controle'; map.closePopup(); drawEdit(); };
+      const ok = document.createElement('button'); ok.textContent='Salvar nome'; ok.className='primary'; ok.onclick = () => { push(); c.name = inp.value.trim() || 'Controle'; map.closePopup(); drawEdit(); };
       const del = document.createElement('button'); del.textContent='Excluir'; del.className='danger'; del.onclick = () => { map.closePopup(); push(); edit.checks.splice(i,1); drawEdit(); updateInfo(); };
       box.append(inp, ok, del); L.popup({closeButton:false, offset:[0,-34]}).setLatLng(cm.getLatLng()).setContent(box).openOn(map);
     });
@@ -1938,11 +1967,11 @@ map.on('click', e => {
     if(geom.length>1){ const pr = project(geom, cumulative(geom), [lat,lng], 0, geom.length-1); if(pr.d<=45) b = Math.round(bearing(geom[pr.i], geom[pr.i+1])); }
     if(geom.length<2){ toast('Desenhe o trajeto antes de marcar os pontos.'); return; }
     const ja = pcgAqui(lat, lng, b); if(ja){ if(pcgPara.has(ja.id)) toast('Já existe um ponto aqui.'); else { pcgToca(+ja.id.slice(3)); toast('Esse ponto já existe no mapa. Marquei para esta rota.', 3500); } return; }
-    const meu = nearStop(lat,lng,12,b); if(meu && edit.sel[meu.id]!==1 && !stopMk[meu.id]?._map){ edit.sel[meu.id] = 1; drawStopsLayer(); updateInfo(); toast('Esse ponto já existe. Marquei para esta rota.', 3500); return; }   /* estava oculto nesta rota */
+    const meu = nearStop(lat,lng,12,b); if(meu && edit.sel[meu.id]!==1 && !stopMk[meu.id]?._map){ push(); edit.sel[meu.id] = 1; drawStopsLayer(); updateInfo(); toast('Esse ponto já existe. Marquei para esta rota.', 3500); return; }   /* estava oculto nesta rota */
     if(meu || stopsLib.some(x => x.so && edit.sel[x.id]===1 && hav([x.lat,x.lng],[lat,lng])<=12)){ toast('Já existe um ponto aqui.'); return; }
     const s = {id:uid(), name:'Ponto '+(stopsLib.length+1), lat, lng, so:1}; if(b!==undefined) s.b=b;
     else { toast('Toque mais perto da linha.'); return; }
-    stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); if(stopMk[s.id]) showKnob(s, stopMk[s.id]);
+    pushPt(s.id); stopsLib.push(s); (edit.recent = edit.recent || []).push(s.id); edit.sel[s.id] = 1; saveStops(); drawStopsLayer(); updateInfo(); if(stopMk[s.id]) showKnob(s, stopMk[s.id]);
     naCalcada(s.id, b).then(r => { if(!r || view!=='edit') return; const k = knob; hideKnob(); drawStopsLayer(); if(k && stopMk[s.id]) showKnob(r.s, stopMk[s.id]); }); return;
   }
   if(edit.mode==='checks'){
@@ -2013,9 +2042,9 @@ function saveEditNow(){
     points: edit.points.map(p => [p[0], p[1]]), terms: termsOut(edit.points), free: edit.free, turns: edit.turns, sel: edit.sel, nameA: (edit.nameA||'').trim(), nameB: (edit.nameB||'').trim(), checks: edit.checks.map(c => ({...c, name:(c.name||'').trim() || 'Controle'})), geometry: edit.geometry.length ? edit.geometry : edit.points, steps: edit.steps, dist: edit.dist, savedAt: Date.now(),
     detours: edit.detours || [], detUsed: (routes.find(x => x.id===edit.id) || {}).detUsed
   };
-  const i = routes.findIndex(x => x.id===rec.id);
+  const i = routes.findIndex(x => x.id===rec.id), eram = Object.keys(i>=0 && routes[i].sel || {}).concat(edit.recent || []);
   if(i>=0) routes[i]=rec; else routes.push(rec);
-  openLine = lineKey(rec);
+  openLine = lineKey(rec); limpaSo(eram);
   saveRoutes(); abortRoute();
   const warn = edit.snap && !edit.snapped; edit=null; renderList();
   toast(warn ? 'Salva sem as ruas ajustadas. Edite com internet para guiar as curvas.' : 'Linha salva.');
@@ -3163,7 +3192,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '256';
+const APP_VER = '257';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
