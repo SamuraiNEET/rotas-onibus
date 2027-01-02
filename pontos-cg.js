@@ -96,10 +96,15 @@ const perto = (v, x, y) => { let r = null, ac = 0; for(let j = 1; j < v.ls.lengt
 /* quantos metros o ponto está para dentro da pista (0 = fora dela). null: não deu para saber */
 async function naRua(lat, lng){ const R = await ruas(lat, lng); return R && R.vias.length ? Math.max(0, ...R.vias.filter(w => !w.serv).map(w => { const c = perto(w, 0, 0); return c ? w.h - c.d : 0; })) : null; }
 /* b: rumo do ônibus, se já se sabe; escolhe a rua e o lado por ele. Sem b, vale o lado em que foi solto */
+/* ponto da rua não pode ser puxado para dentro do terminal: se cair lá, procura de novo sem as pistas internas */
 async function calcada(lat, lng, b){
+  const c = await naGuia(lat, lng, b); if(!c || !o.noTerminal(c.lat, c.lng) || o.noTerminal(lat, lng)) return c;
+  const d = await naGuia(lat, lng, b, true); return d && !o.noTerminal(d.lat, d.lng) ? d : null;
+}
+async function naGuia(lat, lng, b, soRua){
   const R = await ruas(lat, lng); if(!R) return null; const {vias, n, fx, fy, m} = R, bx = Math.sin(b*RAD), by = -Math.cos(b*RAD);
   const em = (v, s) => { let ac = 0; for(let j = 1; j < v.ls.length; j++){ const a = v.ls[j-1], ux = v.ls[j][0]-a[0], uy = v.ls[j][1]-a[1], C = Math.hypot(ux, uy); if(C < .01) continue; if(s <= ac + C && s >= ac){ const t = (s-ac)/C; return {x:a[0]+ux*t, y:a[1]+uy*t, dx:ux/C, dy:uy/C}; } ac += C; } return null; };
-  let v = null, a = null, nota = 1e9; for(const w of vias){ const c = perto(w, 0, 0); if(!c || c.d > 45) continue; const s = Math.max(0, c.d - w.h) + (w.serv ? 15 : 0) + c.d*.001 + (b === undefined ? 0 : (w.o ? (c.dx*bx + c.dy*by)*w.o : Math.abs(c.dx*bx + c.dy*by)) < .7 ? 20 : 0); if(s < nota){ nota = s; v = w; a = c; } }
+  let v = null, a = null, nota = 1e9; for(const w of vias){ if(soRua && w.serv) continue; const c = perto(w, 0, 0); if(!c || c.d > 45) continue; const s = Math.max(0, c.d - w.h) + (w.serv ? 15 : 0) + c.d*.001 + (b === undefined ? 0 : (w.o ? (c.dx*bx + c.dy*by)*w.o : Math.abs(c.dx*bx + c.dy*by)) < .7 ? 20 : 0); if(s < nota){ nota = s; v = w; a = c; } }
   if(!v) return null;
   /* tela: x para leste, y para o sul. direita de (dx,dy) = (-dy,dx) */
   const lado = b !== undefined && Math.abs(a.dx*bx + a.dy*by) >= .7 ? (a.dx*bx + a.dy*by > 0 ? 1 : -1) : v.o || (a.x*a.dy - a.y*a.dx > 0 ? 1 : -1);   /* 1 = direita do traçado */

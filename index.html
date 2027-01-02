@@ -867,9 +867,12 @@ const TERM_R = 220;   /* raio do terminal: dentro dele não conta desvio nem "fo
 const termLayer = L.layerGroup().addTo(map);
 TERMINALS.forEach(t => L.marker([t.lat,t.lng], {icon:L.divIcon({className:'termIc', html:'<b>T</b><span>'+t.n+'</span>', iconSize:[26,26], iconAnchor:[13,13]}), interactive:false, keyboard:false, zIndexOffset:300}).addTo(termLayer));
 function nearTerminal(p, r){ r = r || TERM_R; for(const t of TERMINALS){ if(hav(p,[t.lat,t.lng])<=r) return t; } return null; }
-/* dentro do terminal não tem ponto: o T já marca. As plataformas ficam a até 44 m do centro e o ponto de rua mais perto, a 136 m */
+/* dentro do terminal não tem ponto: o T já marca. Vale o contorno real (OpenStreetMap), recuado 6 m do meio das ruas: a calçada colada no terminal continua aceitando ponto, para o ônibus que passa na rua e não entra */
+const AREA_TERM = Object.values({"Júlio de Castilho":[[-20.444705,-54.666596],[-20.444715,-54.666564],[-20.444707,-54.666531],[-20.444295,-54.665783],[-20.445258,-54.665166],[-20.445239,-54.665125],[-20.445517,-54.664937],[-20.445486,-54.665878],[-20.444849,-54.66626],[-20.444971,-54.6665],[-20.444732,-54.666644]],"Bandeirantes":[[-20.493633,-54.648163],[-20.494165,-54.64858],[-20.494124,-54.648657],[-20.493588,-54.649374],[-20.493074,-54.649212],[-20.492906,-54.649175]],"Aero Rancho":[[-20.515966,-54.656763],[-20.51576,-54.65679],[-20.515571,-54.656795],[-20.515331,-54.65676],[-20.515052,-54.656656],[-20.514933,-54.656586],[-20.514777,-54.656475],[-20.514473,-54.656131],[-20.514471,-54.655949],[-20.514497,-54.655865],[-20.514564,-54.655814],[-20.515575,-54.656124],[-20.516225,-54.656344],[-20.516225,-54.656526],[-20.516209,-54.656588],[-20.516156,-54.656691]],"Morenão":[[-20.487235,-54.614461],[-20.489598,-54.614001],[-20.489636,-54.614207],[-20.486624,-54.614783],[-20.486619,-54.614756],[-20.48726,-54.614632],[-20.487285,-54.61461],[-20.487261,-54.614544],[-20.487258,-54.61447]],"Guaicurus":[[-20.523075,-54.600042],[-20.524584,-54.599521],[-20.524656,-54.599758],[-20.523147,-54.600281]],"Moreninhas":[[-20.554606,-54.575568],[-20.554767,-54.575673],[-20.554718,-54.575702],[-20.554688,-54.575743],[-20.554672,-54.575822],[-20.55399,-54.575414],[-20.553678,-54.575212],[-20.553715,-54.575173],[-20.553733,-54.575132],[-20.553735,-54.575056],[-20.553868,-54.575151]],"General Osório":[[-20.432477,-54.593023],[-20.433849,-54.594257],[-20.433927,-54.594334],[-20.433258,-54.594469],[-20.432675,-54.593895],[-20.432613,-54.593654],[-20.432547,-54.593309]],"Nova Bahia":[[-20.41167,-54.57402],[-20.410699,-54.57312],[-20.410699,-54.573089],[-20.410752,-54.57293],[-20.41107,-54.572747],[-20.411049,-54.572816],[-20.411067,-54.572844],[-20.411869,-54.573556],[-20.411898,-54.57361],[-20.411903,-54.573676],[-20.411879,-54.573758]],"Hércules Maymone":[[-20.470665,-54.588923],[-20.470366,-54.589035],[-20.470043,-54.589212],[-20.469861,-54.589322],[-20.469656,-54.589467],[-20.469573,-54.589545],[-20.469547,-54.58953],[-20.469636,-54.589258],[-20.46967,-54.589185],[-20.469735,-54.589111],[-20.470054,-54.588892],[-20.470237,-54.588793],[-20.470594,-54.588659],[-20.470587,-54.588727],[-20.470604,-54.588799],[-20.47064,-54.588888]]});
 const SEM_PT = 'Dentro do terminal não precisa de ponto.';
-function noTerminal(lat, lng){ return !!nearTerminal([lat, lng], 70); }
+function noTerminal(lat, lng){ return AREA_TERM.some(g => { let d = false; if(Math.abs(g[0][0]-lat) > .003 || Math.abs(g[0][1]-lng) > .003) return d; for(let i = 0, j = g.length-1; i < g.length; j = i++) if((g[i][0] > lat) !== (g[j][0] > lat) && lng < (g[j][1]-g[i][1])*(lat-g[i][0])/(g[j][0]-g[i][0]) + g[i][1]) d = !d; return d; }); }
+/* dentro do terminal ou a até 20 m dele */
+function naPorta(p){ return noTerminal(p[0], p[1]) || AREA_TERM.some(a => { if(hav(a[0], p) > 400) return false; const g = a.concat([a[0]]); return project(g, cumulative(g), p, 0, g.length-1).d <= 20; }); }
 function termZoom(){ const z = map.getZoom(); document.getElementById('map').classList.toggle('term-names', z>=15); if(z>=12){ if(!map.hasLayer(termLayer)) termLayer.addTo(map); } else if(map.hasLayer(termLayer)) map.removeLayer(termLayer); }
 map.on('zoomend', termZoom); termZoom();
 const arrowLayer = L.layerGroup().addTo(map);
@@ -2255,7 +2258,7 @@ function laneLinha(){ nav.og = navOg(nav.route.geometry); setArrows([{g:nav.og}]
 function laneDe(){ return nav && nav.laneAuto!=null ? nav.laneAuto : pref.get('lane','3'); }
 /* passou o último ponto e só falta o terminal: vai para o meio (30 m depois do ponto) e para a esquerda (80 m). Não muda a posição guardada, e se o motorista escolher outra vale a dele */
 function laneFim(){
-  if(nav.ultPonto===undefined){ const g = nav.route.geometry, l = nearTerminal(g[g.length-1]) ? nav.stops : []; nav.ultPonto = l.length ? Math.max(...l.map(s => s.along)) : null; }
+  if(nav.ultPonto===undefined){ const g = nav.route.geometry, u = nav.stops.length ? Math.max(...nav.stops.map(s => s.along)) : null; nav.ultPonto = u !== null && (naPorta(g[g.length-1]) || nearTerminal(g[g.length-1]) && g.some((q, i) => nav.cum[i] > u && noTerminal(q[0], q[1]))) ? u : null; }   /* só se depois do último ponto a linha entra no terminal ou acaba na porta dele */
   if(nav.ultPonto===null) return; const d = nav.along - nav.ultPonto; if(d < 0) nav.laneMao = false;
   const meu = +pref.get('lane','3') || 0, v = nav.laneMao || meu < 0 ? null : d > 80 ? '-3' : d > 30 && meu > 0 ? '0' : null;
   if(v === (nav.laneAuto ?? null)) return; nav.laneAuto = v; laneLinha(); ajIcones(); if(v==='-3') toast('Último ponto passou. Posição: Esquerda', 3500);
@@ -2800,7 +2803,7 @@ function renderRec(){
   $('#rStop').onclick = () => {
     if(held){ held = false; return; }
     if(!me){ toast('Ainda sem sinal de GPS.'); return; }
-    if(noTerminal(me.lat, me.lng)){ toast(SEM_PT); return; }
+    if(noTerminal(me.lat, me.lng) && rc.pts.slice(-4).filter(q => noTerminal(q[0], q[1])).length >= 3){ toast(SEM_PT); return; }   /* só quando o trajeto entrou mesmo: na rua ao lado o GPS pode cair uns metros para dentro */
     let b;
     if((me.speed||0)>1.5 && me.heading!=null && !isNaN(me.heading)) b = me.heading;
     else if(rc.pts.length>1) b = bearing(rc.pts.at(-2), rc.pts.at(-1));
@@ -3160,7 +3163,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '255';
+const APP_VER = '256';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
