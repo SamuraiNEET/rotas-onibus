@@ -303,12 +303,12 @@ body.rain.m3d #rain3{display:block}body.m3d #rain{display:none!important}
 .wxm span{display:block;font-weight:700;letter-spacing:.02em}
 #wxRow{position:absolute;z-index:940;left:10px;right:64px;top:calc(10px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
 body[data-view=nav] #wxRow{right:10px;top:var(--wxTop,120px)}
-#wxL{display:flex;align-items:center;min-width:0;max-width:calc(100% - 66px);border-radius:24px;background:#0f1722d9;color:#e8f0ff;box-shadow:0 3px 12px rgba(0,0,0,.45);transition:background .6s,color .6s}
+#wxL{display:flex;align-items:center;min-width:0;max-width:100%;border-radius:24px;background:#0f1722d9;color:#e8f0ff;box-shadow:0 3px 12px rgba(0,0,0,.45);transition:background .6s,color .6s}
 #wxL[hidden]{display:none}
 #wxIco{flex:none;width:44px;height:44px;font-size:24px;display:grid;place-items:center}
 #wxT{flex:none;font:700 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding-right:14px}#wxT:empty{display:none}
-#wxMsg{max-width:0;max-height:44px;overflow:hidden;font-size:13px;line-height:1.2;white-space:nowrap;transition:max-width .8s ease,padding .8s ease;padding-right:0}#wxMsg b,#wxMsg span{display:block;overflow:hidden;text-overflow:ellipsis}#wxMsg b{font-size:14px}#wxMsg span:empty{display:none}
-#wxMsg.on{max-width:230px;padding-right:16px}
+#wxMsg{max-width:0;max-height:44px;overflow:hidden;font-size:13px;line-height:1.2;white-space:nowrap;transition:max-width .8s ease,padding .8s ease;padding-right:0}#wxMsg i,#wxMsg b,#wxMsg span{display:block;overflow:hidden;text-overflow:ellipsis}#wxMsg b{font-size:14px}#wxMsg span:empty,#wxMsg i:empty{display:none}#wxMsg i{font-style:normal;opacity:.85}
+#wxMsg.on{max-width:285px;max-height:60px;padding:4px 16px 4px 0}
 body.rain1 #wxL{background:#a8dcff;color:#06304f}body.rain2 #wxL{background:#2a67ad;color:#fff}
 #stopRow{position:relative;width:44px;height:44px}#stopRow:has(#nStop[hidden]){display:none}
 #spdCol{position:absolute;right:54px;bottom:0;display:flex;flex-direction:row-reverse;gap:8px;pointer-events:none}#spd[hidden],#vel[hidden]{display:none}
@@ -403,7 +403,7 @@ body:has(#hud[hidden]) #detBar{top:calc(10px + env(safe-area-inset-top))}
   <div class="arrow" id="hArrow">↑</div>
   <div class="txt"><div class="dist" id="hDist">--</div><div class="what" id="hWhat"></div><div class="street" id="hStreet"></div><div class="stop" id="hStop"></div></div>
 </div>
-<div id="wxRow"><div id="wxL" hidden><span id="wxIco" aria-hidden="true"></span><span id="wxT"></span><div id="wxMsg"><b></b><span></span></div></div></div>
+<div id="wxRow"><div id="wxL" hidden><span id="wxIco" aria-hidden="true"></span><span id="wxT"></span><div id="wxMsg"><i></i><b></b><span></span></div></div></div>
 <canvas id="rain" aria-hidden="true"></canvas>
 <canvas id="rain3" aria-hidden="true"></canvas>
 <canvas id="veh3d" aria-hidden="true"></canvas>
@@ -2367,7 +2367,7 @@ function startNav(r, quiet, combo){
   setHud('↑', fmtDist(nav.total), 'Siga a linha no mapa', r.name);
   map.fitBounds(L.latLngBounds(g), {padding:[30,30], paddingTop:120, paddingBottomRight:[30, 260], animate:false});
   $('#bCompass').hidden = false;
-  motorRota(); renderNav(); wxUi(); setTimeout(wxLegenda, 1500);
+  motorRota(); renderNav(); wxUi(); setTimeout(() => wxCheck(), 1500);
   if(!quiet) say('Navegação iniciada. ' + r.name);
   const ws = wantSim; wantSim = false;
   if(ws && simOk() && !quiet){ simStart(); onPos({sim:true, coords:{latitude:SIM.lat, longitude:SIM.lng, accuracy:3, heading:SIM.hd, speed:0}}); }
@@ -3213,7 +3213,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '258';
+const APP_VER = '259';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3773,7 +3773,7 @@ function applyRemote(kind, snap){
 window.addEventListener('online', syncPush);
 
 /* ========== clima da sua posição (clima.js; fonte: Open-Meteo) ========== */
-let wxForce = null, wxDados = null, wxAgora = null, wxUlt = null;   /* wxUlt: o tempo que a última legenda mostrou */
+let wxForce = null, wxDados = null, wxAgora = null, wxUlt = null, wxLugar = {nome:'', lat:null, lng:null}, wxPts = null, wxRota = null;   /* wxLugar: bairro em que se está; wxPts: previsão em pontos da rota; wxRota: chuva prevista mais à frente; wxUlt: o tempo que a última legenda mostrou */
 function setWx(l){
   const was = wxLvl; wxLvl = pref.get('clima','1')==='1' ? l : 0;
   const b = document.body; b.classList.toggle('rain', wxLvl>0); b.classList.toggle('rain1', wxLvl===1); b.classList.toggle('rain2', wxLvl===2);
@@ -3785,7 +3785,7 @@ let wxMsgT = 0;
 function wxUi(){
   const row = $('#wxL'), o = wxAgora; row.hidden = !(o && pref.get('clima','1')==='1' && (nav || wxLvl || document.body.classList.contains('cloudy'))); if(row.hidden) return;
   const [ico, txt] = Clima.texto(o, sunAlt(new Date(), me ? me.lat : -20.4697, me ? me.lng : -54.6201) < -.8), poe = (el, t) => { if(el.dataset.t !== t){ el.dataset.t = t; el.textContent = t; } };
-  poe($('#wxIco'), ico); poe($('#wxT'), o.temp==null ? '' : o.temp + '°'); poe($('#wxMsg b'), txt); poe($('#wxMsg span'), o.depois || (o.nivel ? '⚠️ Pista molhada' : ''));
+  poe($('#wxIco'), ico); poe($('#wxT'), o.temp==null ? '' : o.temp + '°'); poe($('#wxMsg i'), wxLugar.nome); poe($('#wxMsg b'), txt); poe($('#wxMsg span'), wxRota ? wxRota.txt + (wxRota.nome ? ': ' + wxRota.nome : '') : o.depois || (o.nivel ? '⚠️ Pista molhada' : ''));
 }
 function wxLegenda(){ if($('#wxL').hidden || !wxAgora) return; wxUlt = wxAgora; const m = $('#wxMsg'); m.classList.add('on'); clearTimeout(wxMsgT); wxMsgT = setTimeout(() => m.classList.remove('on'), 9000); }
 let wxSaidAt = 0; const wxSaid = () => { const n = Date.now(); if(n - wxSaidAt < 600000) return true; wxSaidAt = n; return false; };
@@ -3795,13 +3795,34 @@ async function wxFetch(){
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
   try{ const r = await fetch(Clima.url(lat, lng), {signal:ctl.signal}); if(r.ok) wxDados = Clima.ler(await r.json()) || wxDados; }catch(e){} finally { clearTimeout(tm); }   /* sem internet: segue com a previsão já guardada, até ela vencer */
 }
+/* bairro em que se está, pelo próprio mapa: confere de novo a cada 150 m */
+async function wxOnde(){
+  if(!me || !osmMeu || wxLugar.lat!==null && hav([me.lat, me.lng], [wxLugar.lat, wxLugar.lng]) < 150) return;
+  const l = wxLugar = {...wxLugar, lat:me.lat, lng:me.lng}; try{ l.nome = await MapaBrasil.lugar(l.lat, l.lng); }catch(e){ l.lat = null; } wxUi();
+}
+/* previsão em pontos da rota à frente, a cada 5 km (a previsão tem malha de uns 10 km), no máximo 10 */
+async function wxBuscaRota(){
+  const n = nav; if(!n) return; const a = n.along || 0, g = n.route.geometry, ps = []; for(let s = a + 3000; s < n.total - 1500 && ps.length < 9; s += 5000) ps.push({at:s}); if(n.total - a > 1000) ps.push({at:ps.length < 9 ? n.total : a + 48000});
+  if(!ps.length){ wxPts = null; return; } ps.forEach(p => { [p.lat, p.lng] = pointAt(g, n.cum, p.at); });
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
+  try{ const r = await fetch(Clima.urls(ps.map(p => [p.lat, p.lng])), {signal:ctl.signal}); if(r.ok){ const j = await r.json(); [].concat(j).forEach((q, i) => { if(ps[i]) ps[i].d = Clima.ler(q); }); if(nav===n) wxPts = {nav:n, l:ps.filter(p => p.d)}; } }catch(e){} finally { clearTimeout(tm); }
+}
+/* vai chover onde o veículo estará? Conta a hora de chegada em cada ponto pelo ritmo da viagem */
+function wxFrente(){
+  const ant = wxRota; if(!nav || !wxPts || wxPts.nav!==nav || !wxAgora || wxForce!==null || pref.get('clima','1')!=='1'){ wxRota = null; return; }
+  const e = nav.et, ritmo = e ? Math.min(.4, Math.max(1/16, e.tm/e.dm + e.tp/e.dp)) : .183, a = nav.along || 0;
+  wxRota = Clima.frente(wxPts.l.filter(p => p.at > a + 500).map(p => ({...p, p, m:p.at - a, seg:(p.at - a)*ritmo})), wxAgora.nivel, Date.now()); if(!wxRota) return;
+  const r = wxRota, p = r.p, n = nav; r.nome = p.nome || '';
+  const avisa = () => { if(nav!==n || n.wxDito || wxRota!==r && !(wxRota && wxRota.p===p)) return; n.wxDito = true; wxUi(); wxLegenda(); say('Previsão de ' + (r.nivel===2 ? 'chuva forte' : 'chuva') + ' mais à frente na rota, em ' + Math.max(1, Math.round(r.m/1000)) + ' quilômetros.'); };
+  if(p.nome===undefined){ p.nome = ''; MapaBrasil.lugar(p.lat, p.lng).catch(() => '').then(t => { p.nome = t; if(wxRota && wxRota.p===p) wxRota.nome = t; wxUi(); avisa(); }); } else if(!ant) avisa();
+}
 /* confere a previsão guardada com o relógio: a chuva prevista entra no aviso na hora em que começa */
 function wxPasso(){
   const on = pref.get('clima','1')==='1'; wxAgora = wxForce!==null ? {nivel:wxForce, cod:[0,61,65][wxForce], temp:wxAgora ? wxAgora.temp : null, nuvens:0, depois:''} : Clima.em(wxDados, Date.now());
   document.body.classList.toggle('cloudy', on && !!wxAgora && (wxAgora.nuvens >= 70 || wxAgora.cod >= 3 && wxAgora.cod <= 48));
-  setWx(wxAgora ? wxAgora.nivel : 0); wxUi(); if(Clima.drastica(wxUlt, wxAgora)) wxLegenda();
+  wxOnde(); wxFrente(); setWx(wxAgora ? wxAgora.nivel : 0); wxUi(); if(Clima.drastica(wxUlt, wxAgora)) wxLegenda();
 }
-async function wxCheck(noFetch){ if(wxForce===null && !noFetch && pref.get('clima','1')==='1') await wxFetch(); wxPasso(); if(!noFetch) wxLegenda(); }
+async function wxCheck(noFetch){ if(wxForce===null && !noFetch && pref.get('clima','1')==='1') await Promise.all([wxFetch(), wxBuscaRota()]); wxPasso(); if(!noFetch) wxLegenda(); }
 { const q = new URLSearchParams(location.search).get('clima'); if(q) wxForce = {fraca:1, forte:2, off:0}[q] ?? null; }
 window.setWxTest = l => { wxForce = l; wxPasso(); };
 setInterval(() => { if(!document.hidden) wxPasso(); }, 10000);
