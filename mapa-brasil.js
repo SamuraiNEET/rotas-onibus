@@ -336,5 +336,15 @@ async function velocidade(lat, lng, rumo, raio = 20){
       const t = Math.max(0, Math.min(1, ((px-u.x)*vx + (py-u.y)*vy)/(L*L))), s = Math.hypot(u.x+vx*t-px, u.y+vy*t-py)*k + (tp === 'serv' ? 4 : 0); if(s < melhor){ melhor = s; a = {p:f.props, volta:al < 0}; } } }
   if(!a) return null; const p = a.p, v = a.volta && p.vb ? p.vb : p.v || (p.o === -1 ? p.vb : 0); return {v:v >= 10 && v <= 130 ? v : null, nome:p.n || ''};
 }
-window.MapaBrasil = {abrir, camada, placas, velocidade, interno:{visoes, TIPO, DIA, NOITE, FONTE, LARGURA, icone, texto26}};
+/* nome do lugar: o bairro com o nome mais perto no mapa (até 2 km); fora da cidade, a cidade ou vila mais perto (até 12 km).
+   O mapa tem só o ponto do nome, não o limite do bairro: perto da divisa pode sair o vizinho */
+async function lugar(lat, lng){
+  if(!fontes) return ''; const RAD = Math.PI/180, n = 2**12, fx = (lng+180)/360*n, fy = (1 - Math.asinh(Math.tan(lat*RAD))/Math.PI)/2*n, m = 40075016.7*Math.cos(lat*RAD)/n;
+  for(const [tipos, raio] of [[['bairro'], 2000], [['cidade', 'vila'], 12000]]){ const r = raio/m; let melhor = raio, nome = '';
+    for(let x = Math.floor(fx-r); x <= Math.floor(fx+r); x++) for(let y = Math.floor(fy-r); y <= Math.floor(fy+r); y++){ let d; try{ d = await visoes('base').tileCache.get({z:12, x, y}); }catch(e){ continue; }
+      for(const f of d.get('nomes') || []) if(f.props.n && tipos.includes(f.props.k)){ const p = f.geom[0][0], s = Math.hypot(x + p.x/512 - fx, y + p.y/512 - fy)*m; if(s < melhor){ melhor = s; nome = f.props.n; } } }
+    if(nome) return nome; }
+  return '';
+}
+window.MapaBrasil = {abrir, camada, placas, velocidade, lugar, interno:{visoes, TIPO, DIA, NOITE, FONTE, LARGURA, icone, texto26}};
 })();

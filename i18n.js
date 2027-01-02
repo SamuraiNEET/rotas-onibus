@@ -138,6 +138,7 @@
     [/^(\d+) pontos encontrados$/, '$1 paradas encontradas'], [/^(\d+) pontos encontrados, os (\d+) mais perto$/, '$1 paradas encontradas, las $2 más cercanas'],
     [/^1 ponto saiu da rua para a calçada\.$/, '1 parada pasó de la calle a la acera.'], [/^(\d+) pontos saíram da rua para a calçada\.$/, '$1 paradas pasaron de la calle a la acera.'],
     [/^Versão (\d+)$/, 'Versión $1'],
+    [/^Chuva na rota em (\d+) km(: .+)?$/, 'Lluvia en la ruta en $1 km$2'], [/^Chuva forte na rota em (\d+) km(: .+)?$/, 'Lluvia fuerte en la ruta en $1 km$2'], [/^Previsão de chuva mais à frente na rota, em (\d+) quilômetros\.$/, 'Lluvia prevista más adelante en la ruta, en $1 kilómetros.'], [/^Previsão de chuva forte mais à frente na rota, em (\d+) quilômetros\.$/, 'Lluvia fuerte prevista más adelante en la ruta, en $1 kilómetros.'],
     [/^Chuva em (\d+) min$/, 'Lluvia en $1 min'], [/^Chuva forte em (\d+) min$/, 'Lluvia fuerte en $1 min'], [/^A chuva para em (\d+) min$/, 'La lluvia para en $1 min'],
     [/^Linha (.+)$/, 'Línea $1'],
     [/^Seguir (.+)$/, 'Seguir $1'],

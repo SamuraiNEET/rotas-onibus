@@ -9,7 +9,7 @@ function nivel(mm, cod){
   return (cod >= 51 && cod <= 67) || (cod >= 80 && cod <= 82) || cod >= 95 || mm >= .2 ? 1 : 0;
 }
 /* a posição vai arredondada para cerca de 1 km, o bastante para o tempo */
-const url = (lat, lng) => 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(2) + '&longitude=' + lng.toFixed(2) + '&current=cloud_cover&minutely_15=temperature_2m,precipitation,weather_code&past_minutely_15=1&forecast_minutely_15=24&timeformat=unixtime';
+const url = (lat, lng) => urls([[lat, lng]]), urls = ps => 'https://api.open-meteo.com/v1/forecast?latitude=' + ps.map(p => p[0].toFixed(2)).join() + '&longitude=' + ps.map(p => p[1].toFixed(2)).join() + '&current=cloud_cover&minutely_15=temperature_2m,precipitation,weather_code&past_minutely_15=1&forecast_minutely_15=24&timeformat=unixtime';
 function ler(j){
   const m = j && j.minutely_15; if(!m || !Array.isArray(m.time)) return null;
   const p = m.time.map((t, i) => ({t, temp:m.temperature_2m[i], mm:+m.precipitation[i] || 0, cod:m.weather_code[i]})).filter(q => q.temp != null && q.cod != null);
@@ -36,5 +36,11 @@ function texto(o, noite){
 /* mudança drástica: chuva começa, para, aperta ou afrouxa; temporal; neblina; 5 graus ou mais desde a última legenda */
 const classe = o => o.cod >= 95 ? 3 : o.nivel ? o.nivel : o.cod === 45 || o.cod === 48 ? 4 : 0;
 const drastica = (a, b) => !!a && !!b && (classe(a) !== classe(b) || Math.abs(a.temp - b.temp) >= 5);
-window.Clima = {url, ler, em, texto, drastica};
+/* chuva prevista mais à frente: ps = [{d: previsão do ponto, m: metros até ele, seg: segundos até chegar}], em ordem.
+   Devolve o primeiro ponto em que vai chover na hora da passagem, ou chover mais forte do que aqui */
+function frente(ps, aqui, ms){
+  for(const p of ps){ const o = em(p.d, ms + p.seg*1000); if(o && o.nivel > aqui) return {...p, nivel:o.nivel, txt:(o.nivel === 2 ? 'Chuva forte' : 'Chuva') + ' na rota em ' + Math.max(1, Math.round(p.m/1000)) + ' km'}; }
+  return null;
+}
+window.Clima = {url, urls, frente, ler, em, texto, drastica};
 })();
