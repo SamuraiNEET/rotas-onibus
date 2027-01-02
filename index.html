@@ -166,10 +166,10 @@ input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;
 @media (max-width:819px){body[data-view=nav] #fabs{bottom:calc(var(--sheetH,120px) + 50px)}}
 @media (min-width:820px){#viaNome{bottom:18px}}
 #ajBubble{position:fixed;left:64px;z-index:960;width:min(calc(100vw - 76px),330px);padding:6px 14px 10px;border-radius:18px;background:#0f1722;box-shadow:0 8px 26px rgba(0,0,0,.65);border:1px solid var(--line)}#ajBubble[hidden]{display:none}
-#ajBubble::after{content:'';position:absolute;left:-9px;bottom:13px;width:16px;height:16px;background:#0f1722;border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
+#ajBubble::after{content:'';position:absolute;left:-9px;bottom:calc(var(--py,22px) - 9px);width:16px;height:16px;background:#0f1722;border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
 #ajBubble .sets{margin:0;padding:0;border:0;max-height:78vh;overflow-y:auto;overflow-x:hidden}
 #ajBubble .opt{padding:6px 0;font-size:15px}
-#ajBubble .opt.lane{gap:6px}#ajBubble .opt.lane>span{flex:0 0 auto}
+#ajBubble .ajT{display:block;font-size:15px;margin-top:2px}#ajBubble .sw2{margin:4px 0}#ajBubble .opt.lane{gap:6px}#ajBubble .opt.lane>span{flex:0 0 auto}
 #ajBubble .lanes{flex:1;min-width:0;gap:6px;justify-content:flex-end}
 #ajBubble .lanes .lb{flex:1 1 0;min-width:0;max-width:62px;width:auto;height:46px}
 #ajBubble .ang{grid-template-columns:auto minmax(0,1fr) 40px;gap:2px 8px;font-size:14px;padding:2px 0 4px}
@@ -1705,7 +1705,7 @@ function renderEdit(){
   $('#eLabel').oninput = e => { edit.label = e.target.value; $('#eNum').textContent = rotaNum(); };
   $('#eNA').oninput = e => { edit.nameA = e.target.value; drawEdit(); }; $('#eNB').oninput = e => { edit.nameB = e.target.value; drawEdit(); };
   sheet.querySelectorAll('input[name=col]').forEach(i => i.onchange = () => { edit.color=i.value; drawEdit(); });
-  $('#eSnap').onchange = e => { edit.snap = e.target.checked; push(); syncRows(); recompute(); };
+  $('#eSnap').onchange = e => { push(); edit.snap = e.target.checked; syncRows(); recompute(); };
   if(!TURN[edit.turnKind] || edit.turnKind==='uturn') edit.turnKind = 'open-right';
   const turnShow = () => { $('#turnSel').value = edit.turnKind; $('#turnIco').textContent = TURN[edit.turnKind].icon; };
   $('#turnSel').onchange = e => { edit.turnKind = e.target.value; turnShow(); };
@@ -2281,16 +2281,27 @@ document.addEventListener('visibilitychange', () => { if(nav && document.visibil
 /* linha da navegação: fixa na rota desenhada, grossa (≈ metade da rua: do centro até o meio-fio) e deslocada para a direita do sentido de marcha */
 const NAV_W = 3.4;
 const navOg = g => { const f = +laneDe() || 0; return offsetRight(g, f > 0 ? NAV_W/2 : f < 0 ? -NAV_W/2 : 0); };   /* a linha fica do lado escolhido em Posição */
-function laneMuda(v){ pref.set('lane', v); if(!nav) return; nav.laneMao = nav.laneAuto!=null; nav.laneAuto = null; laneLinha(); if(me) navUpdate(); }
+function laneMuda(v){ pref.set('lane', v); if(!nav) return; if(nav.laneId) (nav.laneMao = nav.laneMao || new Set()).add(nav.laneId); nav.laneAuto = null; laneLinha(); if(me) navUpdate(); }
 function laneLinha(){ nav.og = navOg(nav.route.geometry); setArrows([{g:nav.og}]); nav.rest.setLatLngs(nav.og); }
 /* posição que vale agora: a automática do fim da linha ou a escolhida */
 function laneDe(){ return nav && nav.laneAuto!=null ? nav.laneAuto : pref.get('lane','3'); }
-/* passou o último ponto e só falta o terminal: vai para o meio (30 m depois do ponto) e para a esquerda (80 m). Não muda a posição guardada, e se o motorista escolher outra vale a dele */
+/* Posição automática: antes da curva, rotatória, retorno ou bifurcação vai para o lado da manobra (a mesma conta da seta) e depois volta para a posição escolhida.
+   Com ponto de ônibus no caminho, só sai da direita depois dele. Passou o último ponto e só falta o terminal: esquerda.
+   Da direita para a esquerda passa pelo meio. Não muda a posição guardada; se o motorista escolher outra no meio da manobra, vale a dele até ela acabar */
+const laneLig = () => pref.get('laneauto','1')!=='0';
+function laneLiga(on){ pref.set('laneauto', on ? '1' : '0'); if(!nav) return; nav.laneMao = null; if(on) laneFim(); else if(nav.laneAuto!=null){ nav.laneAuto = null; laneLinha(); } if(me) navUpdate(); }
 function laneFim(){
+  if(!laneLig()){ nav.laneId = null; return; }
   if(nav.ultPonto===undefined){ const g = nav.route.geometry, u = nav.stops.length ? Math.max(...nav.stops.map(s => s.along)) : null; nav.ultPonto = u !== null && (naPorta(g[g.length-1]) || nearTerminal(g[g.length-1]) && g.some((q, i) => nav.cum[i] > u && noTerminal(q[0], q[1]))) ? u : null; }   /* só se depois do último ponto a linha entra no terminal ou acaba na porta dele */
-  if(nav.ultPonto===null) return; const d = nav.along - nav.ultPonto; if(d < 0) nav.laneMao = false;
-  const meu = +pref.get('lane','3') || 0, v = nav.laneMao || meu < 0 ? null : d > 80 ? '-3' : d > 30 && meu > 0 ? '0' : null;
-  if(v === (nav.laneAuto ?? null)) return; nav.laneAuto = v; laneLinha(); ajIcones(); if(v==='-3') toast('Último ponto passou. Posição: Esquerda', 3500);
+  const d = nav.along, meu = +pref.get('lane','3') || 0, x = sinais().find(x => x.lado && d <= x.ate + 20), antes = Math.max(90, Math.min(180, ((me && me.speed) || 0)*12));
+  let alvo = meu, id = null;
+  if(x && d >= x.de - antes && !(x.lado < 0 && d < x.de && nav.stops.some(s => s.along > d - 10 && s.along < x.de))){ alvo = x.lado*3; id = 'm' + Math.round(x.de); }
+  else if(nav.ultPonto!==null && d > nav.ultPonto + 30){ alvo = -3; id = 'fim'; }
+  nav.laneId = id; if(id!==null && nav.laneMao && nav.laneMao.has(id)) alvo = meu;
+  const ja = +laneDe() || 0; if(alvo===ja) return;
+  if(ja===0 && nav.laneEm!=null && d >= nav.laneEm && d - nav.laneEm < 25) return;   /* um pouco no meio antes de ir para o outro lado */
+  const v = Math.abs(alvo - ja) > 3 ? 0 : alvo; nav.laneEm = v===0 && alvo!==0 ? d : null;
+  nav.laneAuto = v===meu ? null : String(v); laneLinha(); ajIcones(); if(id==='fim' && v===-3 && !nav.laneDisse){ nav.laneDisse = true; toast('Último ponto passou. Posição: Esquerda', 3500); }
 }
 function offsetRight(g, d){
   const n = g.length, K = 111320, dirs = []; let prev = null;
@@ -2907,8 +2918,9 @@ function laneBtns(){
   return [['-3','Esquerda','l'],['0','Centro','c'],['3','Direita','r']].map(([v,t,c]) => `<button type="button" data-v="${v}" class="lb ${c} ${laneVal()===v?'on':''}" title="${t}" aria-label="${t}"><b class="ln"></b>${ar}<b class="ln"></b></button>`).join('');
 }
 function ajusteHtml(){
-  return `<div class="ajTop"><span id="ajGps"></span>${nav ? '<button id="ajLogin" class="lg" type="button" hidden></button>' : ''}</div><div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
-    <button class="opt btn" id="oIcon" type="button"><span>Ícone</span><span class="icprev">${iconThumb()}</span></button>
+  return `<div class="ajTop"><span id="ajGps"></span>${nav ? '<button id="ajLogin" class="lg" type="button" hidden></button>' : ''}</div><strong class="ajT">Ícone</strong><div class="opt lane"><span>Posição</span><div class="lanes" id="oLane">${laneBtns()}</div></div>
+    <div class="sw2"><label><span>Posição automática</span><input type="checkbox" role="switch" id="oAuto" ${laneLig()?'checked':''}><i></i></label></div>
+    <button class="opt btn" id="oIcon" type="button" title="Selecionar veículo"><span>Seu veículo</span><span class="icprev">${iconThumb()}</span></button>
     <div class="ang" id="oAng"><strong style="grid-column:1/-1">Ângulo na navegação</strong><label for="aReta">Reta</label><input id="aReta" type="range" min="30" max="64"><output id="oReta"></output><label for="aCurva">Curva</label><input id="aCurva" type="range" min="45" max="68"><output id="oCurva"></output><label for="aZoom">Zoom</label><input id="aZoom" type="range" min="17.5" max="22" step="0.1"><output id="oZoom"></output><button class="ghost" id="aRec" type="button">Voltar ao recomendado</button></div>`;
 }
 /* instalar o site como app: só aparece para quem abriu pelo navegador */
@@ -3136,7 +3148,15 @@ function ajAbre(){
   const b = $('#ajBubble'), a = $('#bAdj'); if(!b || !a) return;
   b.innerHTML = `<div class="sets">${ajusteHtml()}</div>`; b.hidden = false; a.classList.add('on');
   const r = a.getBoundingClientRect(); bindAjuste(() => { ajFecha(); iconDeBalao = true; $('#authModal').hidden = false; openIcons(); });
-  b.querySelector('.sets').style.maxHeight = (innerHeight - 36) + 'px'; b.style.bottom = Math.max(8, Math.min(innerHeight - r.bottom, innerHeight - 8 - b.offsetHeight)) + 'px';
+  b.querySelector('.sets').style.maxHeight = (innerHeight - 36) + 'px'; b.style.bottom = Math.max(8, Math.min(innerHeight - r.bottom, innerHeight - 8 - b.offsetHeight)) + 'px'; ajSegue();
+}
+/* enquanto está aberto, o balão acompanha o botão > e a ponta fica sempre virada para ele, mesmo se o botão sair do lugar */
+let ajRaf = 0;
+function ajSegue(){
+  cancelAnimationFrame(ajRaf); const b = $('#ajBubble'), a = $('#bAdj'); if(!b || b.hidden || !a) return; const r = a.getBoundingClientRect();
+  if(r.width){ const h = b.offsetHeight, baixo = Math.max(8, Math.min(innerHeight - r.bottom, innerHeight - 8 - h)).toFixed(1) + 'px', esq = (r.right + 10).toFixed(1) + 'px'; if(b.style.bottom !== baixo) b.style.bottom = baixo; if(b.style.left !== esq) b.style.left = esq;
+    const c = b.getBoundingClientRect(), y = Math.max(20, Math.min(h - 20, c.bottom - (r.top + r.height/2))).toFixed(1) + 'px'; if(b.style.getPropertyValue('--py') !== y) b.style.setProperty('--py', y); }
+  ajRaf = requestAnimationFrame(ajSegue);
 }
 /* a cor ficou pronta com o balão aberto: troca só os desenhos */
 function ajIcones(){ const b = $('#ajBubble'); if(!b || b.hidden) return; const p = b.querySelector('.icprev'), l = $('#oLane'); if(p) p.innerHTML = iconThumb(); if(l) l.innerHTML = laneBtns(); }
@@ -3151,6 +3171,7 @@ function bindAjuste(onIcon){
     R.oninput = () => ver(MapaNavegar.angulos({reta:R.value, curva:C.value})); C.oninput = () => ver(MapaNavegar.angulos({reta:Math.min(R.value, C.value), curva:C.value})); $('#aRec').onclick = () => { ver(MapaNavegar.angulos({})); const Z = $('#aZoom'); if(Z){ Z.value = ZOOM_PADRAO; $('#oZoom').textContent = ZOOM_PADRAO.toFixed(1); ajZoom(ZOOM_PADRAO); } }; ver(MapaNavegar.angulos()); }
   { const Z = $('#aZoom'); if(Z){ if(!nav) Z.min = 10; const z0 = Math.max(+Z.min, Math.min(22, (nav && nav.userZoom) || map.getZoom() || 19)); Z.value = z0; $('#oZoom').textContent = (+Z.value).toFixed(1);
     Z.oninput = () => { const z = +Z.value; $('#oZoom').textContent = z.toFixed(1); ajZoom(z); }; } }
+  $('#oAuto').onchange = e => { laneLiga(e.target.checked); ajIcones(); };
   $('#oLane').onclick = e => { const b = e.target.closest('button'); if(!b) return; laneMuda(b.dataset.v); $('#oLane').querySelectorAll('button').forEach(x => x.classList.toggle('on', x===b)); };
 }
 function langBtn(){ const c = i18n.LANGS.find(l => l.id===i18n.lang); $('#amLang').textContent = c.s + ' ▾'; $('#amLang').setAttribute('lang', c.tag); }
@@ -3192,7 +3213,7 @@ $('#amFile').onchange = e => {
   im.onerror = () => { URL.revokeObjectURL(u); toast('Não consegui abrir essa foto.'); };
   im.src = u;
 };
-const APP_VER = '257';
+const APP_VER = '258';
 async function updateApp(){
   const b = $('#amUp'); if(b) b.classList.add('spin'); toast('Atualizando…');
   try{
@@ -3461,6 +3482,7 @@ function vozAjuste(frase){
     const cx = VOZ_COR.find(x => x[0].test(t)), orig = tem(/\boriginal\b/);
     return aj(() => { if(!v && !cx && !orig){ iconDeBalao = true; $('#authModal').hidden = false; openIcons(); return; }
       if(v) pref.set('veh', v[0]); if(cx || orig) pref.set('vehColor', cx ? PALETTE[cx[1]][1] : ''); applyMeIcon(); applyTiles(); fabState(); toast('Ícone: ' + VEH[vehKind()].n + (cx ? ' ' + PALETTE[cx[1]][0].split('-')[0].toLowerCase() : '')); }); }
+  if(tem(/\b(posicao|posicion)\b/) && tem(/\bautomatic[oa]\b/)){ const on = !tem(/\b(deslig\w*|desativ\w*|apag\w*|sem|tira\w*|desactiv\w*)\b/); return aj(() => { laneLiga(on); ajIcones(); toast(on ? 'Posição automática ligada.' : 'Posição automática desligada.'); }); }
   if(tem(/\b(posicao|posicion|faixa|canal|lado)\b/)){ const l = tem(/\b(esquerd\w*|izquierd\w*)\b/) ? ['-3','Esquerda'] : tem(/\b(centr\w*|meio|medio)\b/) ? ['0','Centro'] : tem(/\b(direit\w*|derech\w*)\b/) ? ['3','Direita'] : null; if(l) return aj(() => { laneMuda(l[0]); toast('Posição: ' + l[1]); }); }
   if(tem(/\b(mapa|modo|tema)\b/)){ const m = tem(/\b(noite|noturno|escuro|noche|nocturno|oscuro)\b/) ? ['night','sempre noite'] : tem(/\b(dia|diurno|claro)\b/) ? ['day','sempre dia'] : tem(/\bautomatico\b/) ? ['auto','automático'] : null; if(m) return aj(() => { tmode = m[0]; applyTiles(); toast('Mapa: ' + m[1]); }); }
   if(liga || desl){ const on = !desl;

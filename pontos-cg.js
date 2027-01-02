@@ -163,8 +163,8 @@ function procura(q){
   return r.sort((a, b) => a.k-b.k || a.d-b.d);
 }
 function fecha(){ clearInterval(relogio); relogio = 0; if(painel){ painel.hidden = true; painel.classList.remove('alto'); painel.style.maxHeight = ''; } }
-/* com o teclado aberto, o painel sobe para o alto da tela e cabe no que sobrou */
-function cabe(){ if(painel && painel.classList.contains('alto')) painel.style.maxHeight = Math.max(180, (window.visualViewport ? visualViewport.height : innerHeight) - 20) + 'px'; }
+/* o painel já abre no alto da tela: ao tocar na pesquisa o teclado sobe e ele só encolhe, sem pular */
+function cabe(){ if(painel && painel.classList.contains('alto')) painel.style.maxHeight = Math.max(180, Math.min(Math.round(screen.height*.8), (window.visualViewport ? visualViewport.height : innerHeight) - 20)) + 'px'; }
 function mostra(){
   if(!podeCorrigir()){ o.toast('Abra Minhas linhas ou o desenho de uma linha para usar os pontos.'); return; }
   if(editando) edicao(false); o.map.closePopup();
@@ -172,10 +172,10 @@ function mostra(){
     painel = cria('div'); painel.id = 'pcgPainel'; painel.setAttribute('role', 'dialog'); painel.setAttribute('aria-label', 'Pontos de ônibus'); document.body.append(painel);
     const cab = cria('div', 'cab'); cab.append(cria('b', '', 'Pontos de ônibus'), Object.assign(botao('×', fecha, 'ghost'), {ariaLabel:'Fechar'}));
     busca = cria('input'); Object.assign(busca, {type:'search', placeholder:'Rua, linha ou número do ponto', autocomplete:'off', spellcheck:false, enterKeyHint:'search', maxLength:40}); busca.setAttribute('autocorrect', 'off'); busca.setAttribute('aria-label', 'Procurar ponto');
-    busca.oninput = () => { lista.scrollTop = 0; pintaPainel(); }; busca.onkeydown = e => { if(e.key === 'Enter') busca.blur(); }; busca.onfocus = () => { painel.classList.add('alto'); cabe(); }; if(window.visualViewport) visualViewport.addEventListener('resize', cabe);
+    busca.oninput = () => { lista.scrollTop = 0; pintaPainel(); }; busca.onkeydown = e => { if(e.key === 'Enter') busca.blur(); }; busca.onfocus = cabe; if(window.visualViewport) visualViewport.addEventListener('resize', cabe);
     lista = cria('div', 'lista'); const r = cria('div', 'lin'); r.append(botao('Corrigir pontos', () => edicao(true)), botao('Exportar arquivo', exporta)); painel.append(cab, busca, lista, r);
   }
-  busca.value = ''; painel.hidden = false; o.gps(); carregaRuas(); pintaPainel(); clearInterval(relogio); relogio = setInterval(pintaPainel, 1500);
+  busca.value = ''; painel.hidden = false; painel.classList.add('alto'); cabe(); o.gps(); carregaRuas(); pintaPainel(); clearInterval(relogio); relogio = setInterval(pintaPainel, 1500);
 }
 let ultimo = '';
 function pintaPainel(){

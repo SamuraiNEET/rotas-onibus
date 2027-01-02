@@ -115,6 +115,7 @@
     'Esse ponto já existe. Marquei para esta rota.':'Esa parada ya existe. La marqué para esta ruta.',
     'Dentro do terminal não precisa de ponto.':'Dentro del terminal no hace falta parada.', 
     'Toque na linha para marcar. Arraste para mover.':'Toca la línea para marcar. Arrastra para mover.', 'Solte mais perto da linha.':'Suelta más cerca de la línea.', 'Pontos desta rota limpos. Para voltar, toque em Desfazer.':'Paradas de esta ruta quitadas. Para volver, toca Deshacer.',
+    'Posição automática':'Posición automática', 'Seu veículo':'Tu vehículo', 'Selecionar veículo':'Elegir vehículo', 'Posição automática ligada.':'Posición automática activada.', 'Posição automática desligada.':'Posición automática desactivada.',
     'Instale como um aplicativo':'Instálalo como una aplicación', 'Abre em tela cheia, direto do ícone.':'Abre en pantalla completa, directo desde el ícono.', 'Instalar':'Instalar', 'Criar atalho':'Crear acceso directo',
     'App instalado. Abra pelo ícone na tela inicial.':'App instalada. Ábrela desde el ícono en la pantalla de inicio.',
     'Toque em Compartilhar (o quadrado com a seta para cima) e depois em Adicionar à Tela de Início.':'Toca Compartir (el cuadrado con la flecha hacia arriba) y luego Agregar a inicio.',
